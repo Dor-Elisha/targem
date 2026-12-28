@@ -1,0 +1,94 @@
+{
+  "category": "name-as-word",
+  "cases": [
+    {
+      "id": "name-hope",
+      "characters": [
+        {
+          "source": "Hope",
+          "hebrew": "הופ",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Hope is late again."
+        },
+        {
+          "eng": "She missed the bus."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "הופ"
+          ],
+          "noneOf": [
+            "תקווה",
+            "התקווה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "name-will",
+      "characters": [
+        {
+          "source": "Will",
+          "hebrew": "ויל",
+          "gender": "m",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Will! Get down from the roof!"
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "ויל"
+          ],
+          "noneOf": [
+            "צוואה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "name-sunny",
+      "characters": [
+        {
+          "source": "Sunny",
+          "hebrew": "סאני",
+          "gender": "m",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Sunny is here."
+        },
+        {
+          "eng": "In this rain? He's crazy."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "סאני"
+          ],
+          "noneOf": [
+            "שמשי",
+            "שמש"
+          ]
+        }
+      ]
+    }
+  ]
+}

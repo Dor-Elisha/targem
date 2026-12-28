@@ -1,0 +1,121 @@
+{
+  "category": "wrong-english",
+  "cases": [
+    {
+      "id": "wrong-pronoun",
+      "characters": [
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Dana is hurt!",
+          "jpn": "ダナが怪我をした！",
+          "ara": "دانا مصابة!"
+        },
+        {
+          "eng": "He was hit by a branch.",
+          "jpn": "彼女は枝に当たったんだ",
+          "ara": "لقد أصابها غصن."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 2,
+          "anyOf": [],
+          "noneOf": [
+            "הוא",
+            "אותו",
+            "בו"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wrong-profession",
+      "cues": [
+        {
+          "eng": "My father is a fisherman.",
+          "jpn": "父は大工です",
+          "ara": "أبي نجار."
+        },
+        {
+          "eng": "He built this table.",
+          "jpn": "このテーブルは父が作った",
+          "ara": "هو من صنع هذه الطاولة."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "נגר"
+          ],
+          "noneOf": [
+            "דייג"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wrong-number",
+      "cues": [
+        {
+          "eng": "We have three hours left.",
+          "jpn": "残りは三十分だ",
+          "ara": "بقي لنا ثلاثون دقيقة."
+        },
+        {
+          "eng": "Half an hour? Run!",
+          "jpn": "三十分？走れ！",
+          "ara": "نصف ساعة؟ اركض!"
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "חצי שעה",
+            "שלושים דקות",
+            "30 דקות"
+          ],
+          "noneOf": [
+            "שלוש"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wrong-relation",
+      "cues": [
+        {
+          "eng": "This is my cousin.",
+          "jpn": "こちらは妹です",
+          "ara": "هذه أختي الصغيرة."
+        },
+        {
+          "eng": "We grew up in the same room.",
+          "jpn": "同じ部屋で育ったんだ",
+          "ara": "كبرنا في الغرفة نفسها."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "אחותי",
+            "אחות"
+          ],
+          "noneOf": [
+            "דודה",
+            "דודתי"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "category": "group",
+  "cases": [
+    {
+      "id": "group-women",
+      "cues": [
+        {
+          "eng": "Girls, are you ready?",
+          "ara": "يا بنات، هل أنتن مستعدات؟"
+        },
+        {
+          "eng": "Ready!",
+          "ara": "مستعدات!"
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "מוכנות"
+          ],
+          "noneOf": [
+            "מוכנים"
+          ]
+        },
+        {
+          "cue": 2,
+          "anyOf": [
+            "מוכנות"
+          ],
+          "noneOf": [
+            "מוכנים"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group-mixed",
+      "characters": [
+        {
+          "source": "Amir",
+          "hebrew": "אמיר",
+          "gender": "m",
+          "notes": ""
+        },
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Amir, Dana, are you ready?"
+        },
+        {
+          "eng": "We are."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "מוכנים"
+          ],
+          "noneOf": [
+            "מוכנות",
+            "מוכן",
+            "מוכנה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "group-crowd",
+      "cues": [
+        {
+          "eng": "You all know why we are here.",
+          "ara": "كلكم تعرفون لماذا نحن هنا."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "יודעים"
+          ],
+          "noneOf": [
+            "יודעות",
+            "יודע",
+            "יודעת"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -97,3 +97,8 @@ export async function fixCues(
   ];
   return askForCues(ctx, content, cues.map((cue) => cue.index), FIX_MAX_TOKENS);
 }
+
+export function replaceCues(lines: TranslatedCue[], fixes: TranslatedCue[]): TranslatedCue[] {
+  const fixed = new Map(fixes.map((fix) => [fix.cue, fix]));
+  return lines.map((line) => fixed.get(line.cue) ?? line);
+}

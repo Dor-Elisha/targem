@@ -3,7 +3,7 @@ import { alignCues } from "./align";
 import { analysisSchema, analyze } from "./agents/analyze";
 import { locate, type LocatedFiles } from "./agents/locate";
 import { review } from "./agents/review";
-import { fixCues, translateScene, type TranslatedCue, type TranslationInput } from "./agents/translate";
+import { fixCues, replaceCues, translateScene, type TranslatedCue, type TranslationInput } from "./agents/translate";
 import { Budget } from "./budget";
 import { fileCheckpoint, locateCheckpoint, reviewCheckpoint, sceneCheckpoint } from "./checkpoints";
 import { RunStopped } from "./errors";
@@ -18,7 +18,7 @@ import { clock } from "./render";
 import type { RunRecord, RunSummary } from "./run";
 import type { EpisodeRef, Lang, ReviewIssue, RunEvent, RunEventBody, StepName } from "./types";
 
-const REVIEW_ROUNDS = 2;
+export const REVIEW_ROUNDS = 2;
 const VERIFY_ATTEMPTS = 6;
 const VERIFY_DELAY_MS = 10_000;
 const REPORTED_ERRORS = 5;
@@ -37,11 +37,6 @@ const isSame = (a: EpisodeRef, b: EpisodeRef) =>
   a.imdb === b.imdb && a.season === b.season && a.episode === b.episode;
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
-
-function replaceLines(lines: TranslatedCue[], fixes: TranslatedCue[]): TranslatedCue[] {
-  const fixed = new Map(fixes.map((fix) => [fix.cue, fix]));
-  return lines.map((line) => fixed.get(line.cue) ?? line);
-}
 
 function missingReferences(refs: LocatedFiles["refs"]): Lang[] {
   const missing: Lang[] = [];
@@ -209,7 +204,7 @@ class EpisodeRun {
     for (const { cue, lines: after } of fixes) {
       this.emit({ type: "fix", cue, before: before.get(cue) ?? [], after });
     }
-    return replaceLines(lines, fixes);
+    return replaceCues(lines, fixes);
   }
 
   private async summarize(

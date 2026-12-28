@@ -1,0 +1,175 @@
+{
+  "category": "speaker-gender",
+  "cases": [
+    {
+      "id": "speaker-tired-woman",
+      "characters": [
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        },
+        {
+          "source": "Amir",
+          "hebrew": "אמיר",
+          "gender": "m",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Dana, you look awful."
+        },
+        {
+          "eng": "I'm tired, Amir.",
+          "por": "Estou cansada, Amir."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 2,
+          "anyOf": [
+            "עייפה"
+          ],
+          "noneOf": [
+            "עייף"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "speaker-sure-man",
+      "characters": [
+        {
+          "source": "Yoel",
+          "hebrew": "יואל",
+          "gender": "m",
+          "notes": ""
+        },
+        {
+          "source": "Noa",
+          "hebrew": "נועה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Are you sure, Yoel?"
+        },
+        {
+          "eng": "I'm sure, Noa.",
+          "por": "Tenho certeza, Noa. Estou convencido."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 2,
+          "anyOf": [
+            "בטוח"
+          ],
+          "noneOf": [
+            "בטוחה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "speaker-label-japanese",
+      "characters": [
+        {
+          "source": "Noa",
+          "hebrew": "נועה",
+          "gender": "f",
+          "notes": ""
+        },
+        {
+          "source": "Amir",
+          "hebrew": "אמיר",
+          "gender": "m",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "I don't know where the map is.",
+          "jpn": "（ノア）地図がどこか知らない"
+        },
+        {
+          "eng": "Look again, Noa.",
+          "jpn": "（アミール）もう一度探して、ノア"
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "יודעת"
+          ],
+          "noneOf": [
+            "יודע"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "speaker-ready-portuguese",
+      "cues": [
+        {
+          "eng": "I'm ready.",
+          "por": "Estou pronta."
+        },
+        {
+          "eng": "Then let's go.",
+          "por": "Então vamos."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "מוכנה"
+          ],
+          "noneOf": [
+            "מוכן"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "speaker-revealed-later",
+      "characters": [
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "I want to sleep."
+        },
+        {
+          "eng": "Not yet. Who is on watch?"
+        },
+        {
+          "eng": "I am, sir. Guard Dana."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 3,
+          "anyOf": [
+            "דנה"
+          ],
+          "noneOf": [
+            "שומר",
+            "השומר"
+          ]
+        }
+      ]
+    }
+  ]
+}

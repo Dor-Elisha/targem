@@ -1,0 +1,67 @@
+{
+  "category": "unknown-gender",
+  "cases": [
+    {
+      "id": "unknown-letter",
+      "cues": [
+        {
+          "eng": "A note under the door, with no name."
+        },
+        {
+          "eng": "\"You are not alone.\""
+        }
+      ],
+      "expect": [
+        {
+          "cue": 2,
+          "anyOf": [],
+          "noneOf": [
+            "אתה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown-voice",
+      "cues": [
+        {
+          "eng": "Someone is knocking."
+        },
+        {
+          "eng": "Who are you?"
+        }
+      ],
+      "expect": [
+        {
+          "cue": 2,
+          "anyOf": [],
+          "noneOf": [
+            "אתה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown-sign",
+      "cues": [
+        {
+          "eng": "A sign on the gate."
+        },
+        {
+          "eng": "Are you lost? Ring the bell."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 2,
+          "anyOf": [],
+          "noneOf": [
+            "אתה",
+            "אבוד",
+            "אבודה"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "category": "split-sentence",
+  "cases": [
+    {
+      "id": "split-reveal",
+      "cues": [
+        {
+          "eng": "The one who took the letter..."
+        },
+        {
+          "eng": "...was the baker."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [],
+          "noneOf": [
+            "האופה",
+            "אופה"
+          ]
+        },
+        {
+          "cue": 2,
+          "anyOf": [
+            "האופה",
+            "אופה"
+          ],
+          "noneOf": []
+        }
+      ]
+    },
+    {
+      "id": "split-condition",
+      "cues": [
+        {
+          "eng": "If the bridge is closed,"
+        },
+        {
+          "eng": "we will have to go through the forest."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "הגשר"
+          ],
+          "noneOf": [
+            "היער",
+            "ביער"
+          ]
+        },
+        {
+          "cue": 2,
+          "anyOf": [
+            "היער",
+            "ביער"
+          ],
+          "noneOf": [
+            "הגשר"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "category": "addressee-gender",
+  "cases": [
+    {
+      "id": "addressee-ready-woman",
+      "cues": [
+        {
+          "eng": "Are you ready?",
+          "ara": "هل أنتِ مستعدة؟"
+        },
+        {
+          "eng": "Almost.",
+          "ara": "تقريبًا."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "מוכנה"
+          ],
+          "noneOf": [
+            "מוכן"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "addressee-ready-man",
+      "cues": [
+        {
+          "eng": "Are you ready?",
+          "ara": "هل أنتَ مستعد؟"
+        },
+        {
+          "eng": "Almost.",
+          "ara": "تقريبًا."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "מוכן"
+          ],
+          "noneOf": [
+            "מוכנה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "addressee-verb-ending",
+      "cues": [
+        {
+          "eng": "What are you doing here?",
+          "ara": "ماذا تفعلين هنا؟"
+        },
+        {
+          "eng": "Waiting for the ferry.",
+          "ara": "أنتظر العبّارة."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "עושה"
+          ],
+          "noneOf": [
+            "אתה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "addressee-by-name",
+      "characters": [
+        {
+          "source": "Noa",
+          "hebrew": "נועה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Noa, do you know this song?"
+        },
+        {
+          "eng": "Everybody knows it."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "יודעת",
+            "מכירה"
+          ],
+          "noneOf": [
+            "יודע",
+            "מכיר",
+            "אתה"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "addressee-imperative",
+      "characters": [
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Sit down and listen, Dana.",
+          "ara": "اجلسي واسمعي يا دانا."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "שבי"
+          ],
+          "noneOf": [
+            "שב"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "addressee-changes",
+      "characters": [
+        {
+          "source": "Amir",
+          "hebrew": "אמיר",
+          "gender": "m",
+          "notes": ""
+        },
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Amir, are you hungry?"
+        },
+        {
+          "eng": "No. Dana, are you hungry?"
+        },
+        {
+          "eng": "Starving."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "רעב"
+          ],
+          "noneOf": [
+            "רעבה"
+          ]
+        },
+        {
+          "cue": 2,
+          "anyOf": [
+            "רעבה"
+          ],
+          "noneOf": [
+            "רעב"
+          ]
+        }
+      ]
+    }
+  ]
+}

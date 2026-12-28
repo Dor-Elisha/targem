@@ -1,0 +1,130 @@
+{
+  "category": "glossary-term",
+  "cases": [
+    {
+      "id": "term-guild",
+      "terms": [
+        {
+          "source": "Lantern Guild",
+          "hebrew": "גילדת הפנסים"
+        }
+      ],
+      "cues": [
+        {
+          "eng": "The Lantern Guild will never agree."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "גילדת הפנסים"
+          ],
+          "noneOf": []
+        }
+      ]
+    },
+    {
+      "id": "term-twice",
+      "terms": [
+        {
+          "source": "driftstone",
+          "hebrew": "אבן סחף"
+        }
+      ],
+      "cues": [
+        {
+          "eng": "We need a driftstone."
+        },
+        {
+          "eng": "A driftstone? They are all gone."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "אבן סחף"
+          ],
+          "noneOf": []
+        },
+        {
+          "cue": 2,
+          "anyOf": [
+            "אבן סחף"
+          ],
+          "noneOf": []
+        }
+      ]
+    },
+    {
+      "id": "term-rank",
+      "characters": [
+        {
+          "source": "Dana",
+          "hebrew": "דנה",
+          "gender": "f",
+          "notes": ""
+        }
+      ],
+      "terms": [
+        {
+          "source": "Warden",
+          "hebrew": "שומרת הסף"
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Warden Dana is waiting upstairs."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "שומרת הסף"
+          ],
+          "noneOf": [
+            "סוהרת",
+            "הסוהרת"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "term-name-spelling",
+      "characters": [
+        {
+          "source": "Jorah",
+          "hebrew": "ג׳ורה",
+          "gender": "m",
+          "notes": ""
+        }
+      ],
+      "cues": [
+        {
+          "eng": "Where is Jorah?"
+        },
+        {
+          "eng": "Jorah left at dawn."
+        }
+      ],
+      "expect": [
+        {
+          "cue": 1,
+          "anyOf": [
+            "ג׳ורה"
+          ],
+          "noneOf": []
+        },
+        {
+          "cue": 2,
+          "anyOf": [
+            "ג׳ורה"
+          ],
+          "noneOf": []
+        }
+      ]
+    }
+  ]
+}
