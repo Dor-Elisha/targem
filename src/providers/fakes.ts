@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { ModelClient, ModelParams } from "@/engine/ports";
-import type { AgentName } from "@/engine/types";
+import type { EpisodeInfo, ModelClient, ModelParams, SeriesHit, SubtitleFile, SubtitleSource } from "@/engine/ports";
+import type { AgentName, EpisodeRef } from "@/engine/types";
 
 export type FakeReply = Anthropic.Message | Error | ((params: ModelParams) => Anthropic.Message);
 
@@ -54,5 +54,40 @@ export class FakeModel implements ModelClient {
     if (!reply) throw new Error(`No scripted reply left for ${agent}`);
     if (reply instanceof Error) throw reply;
     return typeof reply === "function" ? reply(params) : reply;
+  }
+}
+
+export type FakeSubtitle = { file: SubtitleFile; ref: EpisodeRef; text: string | Error };
+
+/** A catalog and subtitle library held in memory. */
+export class FakeSource implements SubtitleSource {
+  constructor(
+    private readonly data: {
+      series: SeriesHit[];
+      episodes: (EpisodeInfo & { imdb: string })[];
+      subtitles: FakeSubtitle[];
+    },
+  ) {}
+
+  async searchSeries(): Promise<SeriesHit[]> {
+    return this.data.series;
+  }
+
+  async listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]> {
+    return this.data.episodes
+      .filter((episode) => episode.imdb === imdb && episode.season === season)
+      .map(({ season, episode, name, released }) => ({ season, episode, name, released }));
+  }
+
+  async listSubtitles({ imdb, season, episode }: EpisodeRef): Promise<SubtitleFile[]> {
+    return this.data.subtitles
+      .filter(({ ref }) => ref.imdb === imdb && ref.season === season && ref.episode === episode)
+      .map(({ file }) => file);
+  }
+
+  async download({ id }: SubtitleFile): Promise<string> {
+    const text = this.data.subtitles.find(({ file }) => file.id === id)?.text ?? new Error("No such file");
+    if (text instanceof Error) throw text;
+    return text;
   }
 }
