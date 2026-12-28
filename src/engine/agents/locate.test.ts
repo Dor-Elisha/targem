@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { FakeSource, toolReply, type FakeReply, type FakeSubtitle } from "@/providers/fakes";
 import { testContext } from "@tests/fixtures/context";
 import { cue, shifted, toSrt, twentyCues } from "@tests/fixtures/cues";
-import { hasEpisodeNumber, locate } from "./locate";
+import { locate } from "./locate";
 
 const imdb = "tt1000001";
 const target = { imdb, season: 2, episode: 1 };
@@ -42,8 +42,6 @@ const choice = (changes: Record<string, unknown> = {}) => ({
   input: {
     outcome: "found",
     explanation: "The file opens with the episode title.",
-    title: "Quiet Harbor",
-    target,
     source,
     kitsuId: "501",
     fileId: "good",
@@ -54,24 +52,9 @@ const choice = (changes: Record<string, unknown> = {}) => ({
 
 function run(...replies: FakeReply[]) {
   const test = testContext({ locate: replies });
-  return { ...test, result: locate(test.ctx, library, "Quiet Harbor S02E01") };
+  return { ...test, result: locate(test.ctx, library, { title: "Quiet Harbor", target }) };
 }
 const sentAt = (test: ReturnType<typeof run>, call: number) => JSON.stringify(test.model.calls[call]?.params.messages.at(-1));
-
-it.each([
-  ["Black Clover S02E13", true],
-  ["Black Clover 2x13", true],
-  ["season 2 episode 13", true],
-  ["פרק 13", true],
-  ["Black Clover ep. 13", true],
-  ["Black Clover 170", true],
-  ["91 Days 4", true],
-  ["91 Days", false],
-  ["Black Clover season 2", false],
-  ["בלאק קלובר עונה 2", false],
-  ["Black Clover", false],
-  ["  ", false],
-])("reads an episode number in %j: %s", (input, expected) => expect(hasEpisodeNumber(input)).toBe(expected));
 
 it("keeps the Stremio episode apart from the one in the subtitle library", async () => {
   const { result } = run(toolReply(look), toolReply(inspect("good")), toolReply([choice()]));
@@ -104,9 +87,8 @@ it.each([
   ["a file it never listed", { fileId: "invented" }, "not in any list"],
   ["a file that is not English", { fileId: "arabic" }, "not English"],
   ["a file that is too short", { fileId: "short" }, "19 cues"],
-  ["an episode missing from the catalog", { target: { ...target, episode: 40 } }, "not in the catalog"],
   ["a source other than the file's", { source: target }, "listed under"],
-  ["missing details", { title: null }, "needs"],
+  ["missing details", { evidence: null }, "needs"],
   ["a Kitsu id that no search returned", { kitsuId: "kitsu:999" }, "Kitsu"],
   ["the IMDb id as a Kitsu id", { kitsuId: imdb }, "Kitsu"],
 ])("sends back %s and accepts a correction", async (_, changes, problem) => {
@@ -127,9 +109,9 @@ it("asks for a look inside the file before it is chosen", async () => {
 });
 
 it.each(["no_match", "no_english"] as const)("stops with the explanation on %s", async (outcome) => {
-  const nothing = { title: null, target: null, source: null, kitsuId: null, fileId: null, evidence: null };
-  const { result } = run(toolReply([choice({ ...nothing, outcome, explanation: "Season 9 does not exist." })]));
-  await expect(result).rejects.toMatchObject({ reason: outcome, message: "Season 9 does not exist." });
+  const nothing = { source: null, kitsuId: null, fileId: null, evidence: null };
+  const { result } = run(toolReply([choice({ ...nothing, outcome, explanation: "The files belong to another episode." })]));
+  await expect(result).rejects.toMatchObject({ reason: outcome, message: "The files belong to another episode." });
 });
 
 /** Another episode: the same number of cues, at unrelated times. */
@@ -142,7 +124,7 @@ function locateWith(...references: FakeSubtitle[]) {
     subtitles: [subtitle("good", "eng", toSrt(twentyCues)), ...references],
   });
   const test = testContext({ locate: [toolReply(look), toolReply(inspect("good")), toolReply([choice()])] });
-  return { ...test, result: locate(test.ctx, files, "Quiet Harbor S02E01") };
+  return { ...test, result: locate(test.ctx, files, { title: "Quiet Harbor", target }) };
 }
 
 it("does not use a reference from another episode, but tells the agent how badly it fits", async () => {
@@ -159,4 +141,21 @@ it("tries the next file when the first one is broken or belongs to another episo
   ).result;
   expect(refs.jpn).toHaveLength(20);
   expect(refs.jpn?.[0]?.lines).toEqual(["Line 1"]);
+});
+
+it("tells the agent what the catalog knows about the episode", async () => {
+  const test = run(toolReply(look), toolReply(inspect("good")), toolReply([choice()]));
+  await test.result;
+  const request = JSON.stringify(test.model.calls[0]?.params.messages[0]);
+  for (const fact of ["Quiet Harbor", imdb, "The Lamp", "2025-01-05"]) expect(request).toContain(fact);
+});
+
+it("does not call the model for an episode the catalog does not have", async () => {
+  const { ctx, model } = testContext({ locate: [] });
+  const missing = { title: "Quiet Harbor", target: { ...target, episode: 40 } };
+  await expect(locate(ctx, library, missing)).rejects.toMatchObject({
+    reason: "no_match",
+    message: "The catalog does not list Quiet Harbor S02E40.",
+  });
+  expect(model.calls).toEqual([]);
 });

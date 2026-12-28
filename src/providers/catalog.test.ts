@@ -65,3 +65,26 @@ it("rejects an answer of the wrong shape", async () => {
   const listing = new StremioSource(fetchFn).listSubtitles({ imdb: "tt1000001", season: 1, episode: 1 });
   await expect(listing).rejects.toThrow("unexpected answer");
 });
+
+it("suggests series of any kind, with posters from the catalog only", async () => {
+  const poster = "https://images.metahub.space/poster/small/tt1000001/img";
+  const metas = [
+    { id: "tt1000001", name: "Quiet Harbor", releaseInfo: "2024-", poster },
+    { id: "tt1000002", name: "Quiet Hours", poster: "https://evil.example/x.png" },
+    { id: "custom:1", name: "Not from IMDb" },
+  ];
+  const { fetchFn } = stubFetch({ "https://v3-cinemeta.strem.io/catalog/": jsonResponse({ metas }) });
+  await expect(new StremioSource(fetchFn).suggestSeries("quiet")).resolves.toEqual([
+    { imdb: "tt1000001", name: "Quiet Harbor", year: "2024-", poster },
+    { imdb: "tt1000002", name: "Quiet Hours", year: null, poster: null },
+  ]);
+});
+
+it("lists every episode of a series", async () => {
+  const videos = [
+    { season: 1, episode: 1, name: "First" },
+    { season: 2, episode: 1, name: "Second" },
+  ];
+  const { fetchFn } = stubFetch({ "https://v3-cinemeta.strem.io/meta/": jsonResponse({ meta: { videos } }) });
+  await expect(new StremioSource(fetchFn).listAllEpisodes("tt1000001")).resolves.toHaveLength(2);
+});

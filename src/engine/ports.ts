@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import type { Budget } from "./budget";
+import type { Episode } from "./episode";
 import type { Glossary } from "./glossary";
 import type { RunRecord } from "./run";
 import type { AgentName, EpisodeRef, RunEvent, RunEventBody } from "./types";
@@ -44,10 +45,9 @@ export interface Addon {
   read(ref: EpisodeRef): Promise<string | null>;
 }
 
-export type NewRun = Pick<RunRecord, "input">;
 
 export interface RunStore {
-  create(run: NewRun): Promise<RunRecord>;
+  create(episode: Episode): Promise<RunRecord>;
   get(id: string): Promise<RunRecord | null>;
   /** Newest first. */
   list(): Promise<RunRecord[]>;

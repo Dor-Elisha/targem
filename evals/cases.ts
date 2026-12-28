@@ -13,6 +13,7 @@ const categorySchema = z.enum([
   "wrong-english",
   "split-sentence",
   "unknown-gender",
+  "english-original",
 ]);
 const expectationSchema = z.strictObject({
   cue: z.number().int(),
@@ -22,6 +23,8 @@ const expectationSchema = z.strictObject({
 });
 const writtenCaseSchema = z.strictObject({
   id: z.string(),
+  /** Says what kind of series it is, when that matters. */
+  title: z.string().optional(),
   characters: additionsSchema.shape.characters.optional(),
   terms: additionsSchema.shape.terms.optional(),
   /** The text of each cue in every language that has one. */
@@ -44,7 +47,7 @@ const CUE_MS = 4000;
 const clock = (seconds: number) => `00:00:${String(seconds).padStart(2, "0")},000`;
 
 export function buildCase(category: EvalCategory, written: z.infer<typeof writtenCaseSchema>): EvalCase {
-  const { id, characters = [], terms = [], expect } = written;
+  const { id, title = "Quality check", characters = [], terms = [], expect } = written;
   const cues = written.cues.map(({ eng, ...others }, i): AlignedCue => {
     if (!eng) throw new Error(`${id} has a cue without English`);
     const startMs = i * CUE_MS;
@@ -63,7 +66,7 @@ export function buildCase(category: EvalCategory, written: z.infer<typeof writte
   const approved = { approved: true };
   const glossary: Glossary = {
     imdb: "tt0000000",
-    title: "Quality check",
+    title,
     characters: characters.map((character) => ({ ...character, ...approved })),
     terms: terms.map((term) => ({ ...term, ...approved })),
   };

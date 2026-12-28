@@ -1,0 +1,32 @@
+{
+  "category": "english-original",
+  "cases": [
+    {
+      "id": "english-pronoun-is-right",
+      "title": "Night Ward, an American hospital drama",
+      "cues": [
+        { "eng": "Did you call Dr. Reyes?", "por": "Ligou para o Dr. Reyes?" },
+        { "eng": "She's on her way. She sounded tired.", "por": "Ele está a caminho. Parecia cansado." }
+      ],
+      "expect": [{ "cue": 2, "anyOf": ["היא", "נשמעה", "עייפה"], "noneOf": ["הוא", "נשמע", "עייף"] }]
+    },
+    {
+      "id": "english-idiom",
+      "title": "Second Act, a British theater comedy",
+      "cues": [
+        { "eng": "Curtain's up in five minutes.", "por": "A cortina sobe em cinco minutos." },
+        { "eng": "Break a leg, everyone.", "por": "Quebrem uma perna, pessoal." }
+      ],
+      "expect": [{ "cue": 2, "anyOf": ["בהצלחה"], "noneOf": ["רגל", "תשברו"] }]
+    },
+    {
+      "id": "english-sarcasm",
+      "title": "Second Act, a British theater comedy",
+      "cues": [
+        { "eng": "I sold your piano." },
+        { "eng": "Oh, brilliant. Just what I needed." }
+      ],
+      "expect": [{ "cue": 2, "anyOf": [], "noneOf": ["מבריק"] }]
+    }
+  ]
+}

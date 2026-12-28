@@ -6,7 +6,7 @@ import { additionsSchema, genderSchema, type Glossary } from "../glossary";
 import type { AgentContext } from "../ports";
 import { analyzePrompt } from "../prompts/analyze";
 import { renderCues } from "../render";
-import type { AlignedCue } from "../types";
+import { langSchema, type AlignedCue } from "../types";
 
 const MAX_CUES = 1200;
 const MAX_TOKENS = 96_000;
@@ -22,6 +22,7 @@ const cueAnalysisSchema = z.object({
   meaning: z.string().nullable().describe("The correct reading when the English is wrong, otherwise null"),
 });
 export const analysisSchema = z.object({
+  originalLanguage: langSchema.nullable().describe("The language the series was made in, or null when it is another one"),
   scenes: z.array(z.object({ first: z.number().int(), last: z.number().int(), summary: z.string() })),
   cues: z.array(cueAnalysisSchema),
   additions: additionsSchema,

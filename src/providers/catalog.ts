@@ -1,13 +1,15 @@
 import { z } from "zod";
 import type { EpisodeInfo, SeriesHit, SubtitleFile, SubtitleSource } from "@/engine/ports";
 import type { EpisodeRef } from "@/engine/types";
+import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import { fetchText } from "./http";
 
 const MAX_HITS = 8;
+const POSTER_ADDRESS = "https://images.metahub.space/";
 const BLU_RAY = /blu-?ray|bdrip/i;
 
 const cinemetaSearch = z.object({
-  metas: z.array(z.object({ id: z.string(), name: z.string(), releaseInfo: z.string().nullish() })).default([]),
+  metas: z.array(z.object({ id: z.string(), name: z.string(), releaseInfo: z.string().nullish(), poster: z.string().nullish() })).default([]),
 });
 const cinemetaSeries = z.object({
   meta: z.object({
@@ -44,7 +46,7 @@ const subtitleList = z.object({
 });
 
 /** Finds series in Cinemeta and Kitsu, and subtitles in OpenSubtitles, through Stremio's public addresses. */
-export class StremioSource implements SubtitleSource {
+export class StremioSource implements SubtitleSource, SeriesCatalog {
   constructor(private readonly fetchFn: typeof fetch = fetch) {}
 
   async searchSeries(title: string): Promise<SeriesHit[]> {
@@ -55,18 +57,32 @@ export class StremioSource implements SubtitleSource {
     return hits;
   }
 
-  async listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]> {
+  async suggestSeries(query: string): Promise<SeriesSuggestion[]> {
+    const metas = await this.cinemeta(query);
+    return metas
+      .filter(({ id }) => id.startsWith("tt"))
+      .map(({ id, name, releaseInfo, poster }) => ({
+        imdb: id,
+        name,
+        year: releaseInfo ?? null,
+        poster: poster?.startsWith(POSTER_ADDRESS) ? poster : null,
+      }));
+  }
+
+  async listAllEpisodes(imdb: string): Promise<EpisodeInfo[]> {
     const address = `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdb)}.json`;
     const { meta } = await this.getJson(address, cinemetaSeries);
-    return meta.videos
-      .filter((video) => video.season === season)
-      .map((video) => ({
-        season,
-        episode: video.episode ?? video.number ?? 0,
-        name: video.name ?? video.title ?? "",
-        released: video.released?.slice(0, 10) ?? null,
-      }))
-      .sort((a, b) => a.episode - b.episode);
+    return meta.videos.map((video) => ({
+      season: video.season,
+      episode: video.episode ?? video.number ?? 0,
+      name: video.name ?? video.title ?? "",
+      released: video.released?.slice(0, 10) ?? null,
+    }));
+  }
+
+  async listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]> {
+    const all = await this.listAllEpisodes(imdb);
+    return all.filter((episode) => episode.season === season).sort((a, b) => a.episode - b.episode);
   }
 
   async listSubtitles({ imdb, season, episode }: EpisodeRef): Promise<SubtitleFile[]> {
@@ -82,14 +98,18 @@ export class StremioSource implements SubtitleSource {
     return fetchText(file.url, this.fetchFn);
   }
 
-  private async searchCinemeta(title: string): Promise<SeriesHit[]> {
+  private async cinemeta(title: string) {
     const address = `https://v3-cinemeta.strem.io/catalog/series/top/search=${encodeURIComponent(title)}.json`;
-    const { metas } = await this.getJson(address, cinemetaSearch);
-    return metas.slice(0, MAX_HITS).map((meta) => ({
+    return (await this.getJson(address, cinemetaSearch)).metas.slice(0, MAX_HITS);
+  }
+
+  private async searchCinemeta(title: string): Promise<SeriesHit[]> {
+    const metas = await this.cinemeta(title);
+    return metas.map(({ id, name, releaseInfo }) => ({
       source: "imdb",
-      id: meta.id,
-      name: meta.name,
-      year: meta.releaseInfo ?? null,
+      id,
+      name,
+      year: releaseInfo ?? null,
       episodes: null,
     }));
   }

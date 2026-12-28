@@ -9,6 +9,7 @@ import type {
   SubtitleFile,
   SubtitleSource,
 } from "@/engine/ports";
+import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import type { AgentName, EpisodeRef } from "@/engine/types";
 
 export type FakeReply = Anthropic.Message | Error | ((params: ModelParams) => Anthropic.Message);
@@ -69,7 +70,7 @@ export class FakeModel implements ModelClient {
 export type FakeSubtitle = { file: SubtitleFile; ref: EpisodeRef; text: string | Error };
 
 /** A catalog and subtitle library held in memory. */
-export class FakeSource implements SubtitleSource {
+export class FakeSource implements SubtitleSource, SeriesCatalog {
   constructor(
     private readonly data: {
       series: SeriesHit[];
@@ -82,9 +83,19 @@ export class FakeSource implements SubtitleSource {
     return this.data.series;
   }
 
+  async suggestSeries(query: string): Promise<SeriesSuggestion[]> {
+    return this.data.series
+      .filter(({ source, name }) => source === "imdb" && name.toLowerCase().includes(query.toLowerCase()))
+      .map(({ id, name, year }) => ({ imdb: id, name, year, poster: null }));
+  }
+
   async listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]> {
+    return (await this.listAllEpisodes(imdb)).filter((episode) => episode.season === season);
+  }
+
+  async listAllEpisodes(imdb: string): Promise<EpisodeInfo[]> {
     return this.data.episodes
-      .filter((episode) => episode.imdb === imdb && episode.season === season)
+      .filter((episode) => episode.imdb === imdb)
       .map(({ season, episode, name, released }) => ({ season, episode, name, released }));
   }
 

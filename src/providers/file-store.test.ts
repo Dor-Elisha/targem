@@ -10,14 +10,14 @@ let root: string;
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), "targem-"));
 });
-const newRun = { input: "Quiet Harbor S02E01" };
+const newRun = { title: "Quiet Harbor", target: { imdb: "tt1000001", season: 2, episode: 1 } };
 
 describe("runs", () => {
   it("creates, saves and lists runs, newest first", async () => {
     const runs = new FileRunStore(root);
     await expect(runs.list()).resolves.toEqual([]);
     const first = await runs.create(newRun);
-    const second = await runs.create({ ...newRun, input: "Quiet Harbor S02E02" });
+    const second = await runs.create({ ...newRun, title: "Quiet Harbor S02E02" });
     await runs.save({ ...first, createdAt: "2020-01-01T00:00:00.000Z", spentUsd: 1.5 });
     expect((await runs.list()).map((run) => run.id)).toEqual([second.id, first.id]);
     await expect(runs.get(first.id)).resolves.toMatchObject({ ...newRun, spentUsd: 1.5, status: "running" });

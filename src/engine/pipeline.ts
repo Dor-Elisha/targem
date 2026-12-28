@@ -1,15 +1,16 @@
 import type { z } from "zod";
 import { alignCues } from "./align";
-import { analysisSchema, analyze } from "./agents/analyze";
+import { analysisSchema, analyze, type Analysis } from "./agents/analyze";
 import { locate, type LocatedFiles } from "./agents/locate";
 import { review } from "./agents/review";
 import { fixCues, replaceCues, translateScene, type TranslatedCue, type TranslationInput } from "./agents/translate";
 import { Budget } from "./budget";
 import { fileCheckpoint, locateCheckpoint, reviewCheckpoint, sceneCheckpoint } from "./checkpoints";
+import { episodeName, isSameEpisode, type Episode } from "./episode";
 import { RunStopped } from "./errors";
 import { buildSrt, type FileProblem } from "./file-rules";
 import { mergeGlossary, type GlossaryAdditions } from "./glossary";
-import type { AddonEntry, AgentContext, EngineDeps } from "./ports";
+import type { AgentContext, EngineDeps } from "./ports";
 import { analyzePrompt } from "./prompts/analyze";
 import { locatePrompt } from "./prompts/locate";
 import { reviewPrompt } from "./prompts/review";
@@ -33,34 +34,17 @@ const promptVersions = {
 type Review = { lines: TranslatedCue[]; unchecked: number[] };
 type CheckedFile = z.infer<typeof fileCheckpoint>;
 
-const isSame = (a: EpisodeRef, b: EpisodeRef) =>
-  a.imdb === b.imdb && a.season === b.season && a.episode === b.episode;
-
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 
-const plainTitle = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const alreadyUploaded = (episode: Episode) =>
+  new RunStopped("already_uploaded", `${episodeName(episode)} is already in the cloud.`);
 
-/** Recognises a request for an uploaded episode by its text alone, before any model call is paid for. */
-function findRequested(input: string, uploaded: AddonEntry[]): AddonEntry | undefined {
-  const match = /^(.+?)\bs?(\d+)\s*[ex](\d+)\s*$/i.exec(input);
-  if (!match) return undefined;
-  const title = plainTitle(match[1] ?? "");
-  const [season, episode] = [Number(match[2]), Number(match[3])];
-  return uploaded.find(
-    (entry) => title !== "" && plainTitle(entry.title) === title && entry.season === season && entry.episode === episode,
-  );
-}
-
-function alreadyUploaded({ title, season, episode }: AddonEntry): RunStopped {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return new RunStopped("already_uploaded", `${title} S${pad(season)}E${pad(episode)} is already in the cloud.`);
-}
-
-function missingReferences(refs: LocatedFiles["refs"]): Lang[] {
+/** Languages that would have helped: the original for meaning, Arabic and Portuguese for gender. */
+function missingReferences(refs: LocatedFiles["refs"], original: Lang | null): Lang[] {
   const missing: Lang[] = [];
-  if (!refs.jpn) missing.push("jpn");
-  if (!refs.ara) missing.push("ara");
-  if (!refs.por && !refs.pob) missing.push("por");
+  if (original && original !== "eng" && !refs[original]) missing.push(original);
+  if (!refs.ara && original !== "ara") missing.push("ara");
+  if (!refs.por && !refs.pob && original !== "por" && original !== "pob") missing.push("por");
   return missing;
 }
 
@@ -105,26 +89,24 @@ class EpisodeRun {
 
   private async steps(): Promise<void> {
     // A wrong password should surface now, not after a translation was paid for.
-    const uploaded = await this.deps.addon.list();
-    const known = findRequested(this.run.input, uploaded);
-    if (known && !this.run.uploadStarted) throw alreadyUploaded(known);
+    // An episode that is already in the cloud should not cost anything either.
+    await this.assertNotUploaded();
 
     const files = await this.step("locate", () => this.locate());
-    const { input, additions } = await this.step("analyze", () => this.analyze(files));
+    const input = await this.step("analyze", () => this.analyze(files));
     const draft = await this.step("translate", () => this.translate(input));
     const reviewed = await this.step("review", () => this.review(input, draft));
     const file = await this.step("check", () => this.check(input, reviewed.lines));
-    this.run.summary = await this.summarize(files, reviewed, file, additions);
-    await this.step("publish", () => this.publish(files, file, additions));
+    this.run.summary = await this.summarize(files, input.analysis, reviewed, file);
+    await this.step("publish", () => this.publish(files, file, input.analysis.additions));
   }
 
   private async locate() {
     const files = await this.once("locate", locateCheckpoint, () =>
-      locate(this.ctx, this.deps.source, this.run.input),
+      locate(this.ctx, this.deps.source, this.run),
     );
     const { target, source, evidence } = files.located;
-    await this.assertNotUploaded(files.located);
-    const filedAt = isSame(target, source) ? "" : `, filed under season ${source.season} episode ${source.episode}`;
+    const filedAt = isSameEpisode(target, source) ? "" : `, filed under season ${source.season} episode ${source.episode}`;
     const summary = `Season ${target.season} episode ${target.episode}${filedAt}. ${evidence.detail}`;
     return { value: files, summary };
   }
@@ -136,7 +118,7 @@ class EpisodeRun {
     const { glossary, added } = mergeGlossary(known, analysis.additions);
     const input: TranslationInput = { cues, analysis, glossary };
     const summary = `${count(cues.length, "cue")} in ${count(analysis.scenes.length, "scene")}, ${count(added.length, "new glossary suggestion")}`;
-    return { value: { input, additions: analysis.additions }, summary };
+    return { value: input, summary };
   }
 
   private async translate(input: TranslationInput) {
@@ -185,7 +167,7 @@ class EpisodeRun {
 
   private async publish({ located }: LocatedFiles, { srt }: CheckedFile, additions: GlossaryAdditions) {
     const { target, title, kitsuId } = located;
-    await this.assertNotUploaded(located);
+    await this.assertNotUploaded();
     this.run.uploadStarted = true;
     this.saveRun();
     await this.flush();
@@ -207,10 +189,10 @@ class EpisodeRun {
     throw new RunStopped("provider_error", "The copy on the addon does not match the file yet. Resume to try again.");
   }
 
-  private async assertNotUploaded({ target, title }: LocatedFiles["located"]): Promise<void> {
-    if (this.run.uploadStarted) return;
+  private async assertNotUploaded(): Promise<void> {
     const uploaded = await this.deps.addon.list();
-    if (uploaded.some((entry) => isSame(entry, target))) throw alreadyUploaded({ ...target, title });
+    const isUploaded = uploaded.some((entry) => isSameEpisode(entry, this.run.target));
+    if (isUploaded && !this.run.uploadStarted) throw alreadyUploaded(this.run);
   }
 
   private async fix(input: TranslationInput, lines: TranslatedCue[], issues: ReviewIssue[]): Promise<TranslatedCue[]> {
@@ -224,9 +206,9 @@ class EpisodeRun {
 
   private async summarize(
     { located, base, refs }: LocatedFiles,
+    { additions, originalLanguage }: Analysis,
     { unchecked }: Review,
     file: CheckedFile,
-    additions: GlossaryAdditions,
   ): Promise<RunSummary> {
     const { target, title, evidence } = located;
     const { added, conflicts } = mergeGlossary(await this.deps.glossaries.load(target.imdb, title), additions);
@@ -247,7 +229,7 @@ class EpisodeRun {
       evidence,
       uncertain,
       warnings: file.warnings,
-      missingRefs: missingReferences(refs),
+      missingRefs: missingReferences(refs, originalLanguage),
       added,
       conflicts,
     };

@@ -1,15 +1,19 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
 import type { Analysis } from "@/engine/agents/analyze";
 import type { TranslatedCue } from "@/engine/agents/translate";
 import type { EngineDeps, GlossaryStore, ModelClient, ModelParams, RunStore } from "@/engine/ports";
-import type { AgentName, EpisodeRef, ReviewIssue } from "@/engine/types";
+import { episodeRefSchema, type AgentName, type EpisodeRef, type ReviewIssue } from "@/engine/types";
 import { FakeAddon, FakeSource, textReply, toolReply } from "./fakes";
 
 // A small invented series that lets the whole app run without a key, a network or a cost.
 
-const IMDB = "tt0000001";
-const TITLE = "Quiet Harbor";
-const EPISODES = 12;
+const SERIES = [
+  { id: "tt0000001", name: "Quiet Harbor", year: "2024", seasons: [12, 8] },
+  { id: "tt0000002", name: "The Quiet Hours", year: "2019", seasons: [6] },
+];
+/** Shows what happens when an episode cannot be translated. */
+const EPISODE_WITHOUT_ENGLISH = 12;
 const THINKING_MS = 120;
 const FIRST_SCENE_END = 12;
 const WRONG_CUE = 5;
@@ -71,6 +75,7 @@ const issue: ReviewIssue = {
 };
 
 const analysis: Analysis = {
+  originalLanguage: "eng",
   scenes: [
     { first: 1, last: FIRST_SCENE_END, summary: "Mira and Tomas find the lighthouse dark." },
     { first: FIRST_SCENE_END + 1, last: dialogue.length, summary: "They surprise Captain Orr in the tower." },
@@ -97,32 +102,35 @@ const analysis: Analysis = {
   },
 };
 
-function requestedEpisode(text: string): EpisodeRef {
-  const [, season, episode] = /S(\d+)E(\d+)/i.exec(text) ?? [];
-  return { imdb: IMDB, season: Number(season ?? 1), episode: Number(episode ?? 1) };
+const requestSchema = episodeRefSchema.extend({ title: z.string() });
+
+/** The request ends with the chosen episode as JSON. */
+function requestedEpisode(content: unknown) {
+  const text = typeof content === "string" ? content : "";
+  const { title, ...target } = requestSchema.parse(JSON.parse(text.slice(text.indexOf("{"))));
+  return { title, target };
 }
 
+const fileIdOf = ({ imdb, season, episode }: EpisodeRef) => `demo-${imdb}-${season}-${episode}`;
+
 function locateReply(messages: Anthropic.MessageParam[]): Anthropic.Message {
-  const target = requestedEpisode(JSON.stringify(messages[0]));
-  const fileId = `demo-${target.episode}`;
-  const exists = target.season === 1 && target.episode <= EPISODES;
+  const { title, target } = requestedEpisode(messages[0]?.content);
+  const fileId = fileIdOf(target);
   const submit = (input: Record<string, unknown>) => toolReply([{ name: "submit_choice", input }]);
 
   switch (messages.filter((message) => message.role === "assistant").length) {
     case 0:
-      return toolReply([{ name: "search_series", input: { title: TITLE } }]);
+      return toolReply([{ name: "search_series", input: { title } }]);
     case 1:
       return toolReply([
-        { name: "list_episodes", input: { imdb: IMDB, season: target.season } },
+        { name: "list_episodes", input: { imdb: target.imdb, season: target.season } },
         { name: "list_subtitles", input: target },
       ]);
     case 2:
-      if (exists) return toolReply([{ name: "inspect_subtitle", input: { fileId } }]);
+      if (target.episode !== EPISODE_WITHOUT_ENGLISH) return toolReply([{ name: "inspect_subtitle", input: { fileId } }]);
       return submit({
-        outcome: "no_match",
-        explanation: `${TITLE} has one season, so there is no season ${target.season}.`,
-        title: null,
-        target: null,
+        outcome: "no_english",
+        explanation: `Episode ${target.episode} has no English subtitles yet.`,
         source: null,
         kitsuId: null,
         fileId: null,
@@ -132,8 +140,6 @@ function locateReply(messages: Anthropic.MessageParam[]): Anthropic.Message {
       return submit({
         outcome: "found",
         explanation: "The file name carries the same episode number.",
-        title: TITLE,
-        target,
         source: target,
         kitsuId: null,
         fileId,
@@ -173,23 +179,30 @@ class DemoModel implements ModelClient {
   }
 }
 
-/** Everything the engine needs, with nothing real behind it. */
-export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossaryStore }): EngineDeps {
+/** Everything the app needs, with nothing real behind it. */
+export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossaryStore }) {
   const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-  const refs = Array.from({ length: EPISODES }, (_, i): EpisodeRef => ({ imdb: IMDB, season: 1, episode: i + 1 }));
+  const episodes = SERIES.flatMap(({ id, seasons }) =>
+    seasons.flatMap((length, i) =>
+      Array.from({ length }, (_, k) => ({
+        imdb: id,
+        season: i + 1,
+        episode: k + 1,
+        name: `Episode ${k + 1}`,
+        released: "2024-01-01",
+      })),
+    ),
+  );
   const source = new FakeSource({
-    series: [{ source: "imdb", id: IMDB, name: TITLE, year: "2024", episodes: null }],
-    episodes: refs.map((ref) => ({ ...ref, name: `Episode ${ref.episode}`, released: null })),
-    subtitles: refs.map((ref) => ({
-      ref,
-      text: subtitles,
-      file: {
-        id: `demo-${ref.episode}`,
-        lang: "eng",
-        fileName: `Quiet.Harbor.S01E${String(ref.episode).padStart(2, "0")}.srt`,
-        url: `https://subs.strem.io/demo-${ref.episode}`,
-      },
-    })),
+    series: SERIES.map(({ id, name, year }) => ({ source: "imdb", id, name, year, episodes: null })),
+    episodes,
+    subtitles: episodes
+      .filter(({ episode }) => episode !== EPISODE_WITHOUT_ENGLISH)
+      .map(({ imdb, season, episode }) => {
+        const ref = { imdb, season, episode };
+        const id = fileIdOf(ref);
+        return { ref, text: subtitles, file: { id, lang: "eng", fileName: `${id}.srt`, url: `https://subs.strem.io/${id}` } };
+      }),
   });
-  return { ...stores, wait, source, addon: new FakeAddon(), model: new DemoModel(wait) };
+  return { ...stores, wait, source, addon: new FakeAddon(), model: new DemoModel(wait) } satisfies EngineDeps;
 }

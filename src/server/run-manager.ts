@@ -1,6 +1,7 @@
 import { RUN_CAP_USD } from "@/engine/budget";
+import type { Episode } from "@/engine/episode";
 import { runPipeline } from "@/engine/pipeline";
-import type { EngineDeps, NewRun, RunStore } from "@/engine/ports";
+import type { EngineDeps, RunStore } from "@/engine/ports";
 import type { RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
 
@@ -45,8 +46,8 @@ export class RunManager {
     private readonly createDeps: () => EngineDeps,
   ) {}
 
-  start(run: NewRun): Promise<StartResult> {
-    return this.claim(() => this.runs.create(run));
+  start(episode: Episode): Promise<StartResult> {
+    return this.claim(() => this.runs.create(episode));
   }
 
   /** Fails with no active id when the run is unknown or already uploaded. */

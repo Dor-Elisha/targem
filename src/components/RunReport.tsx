@@ -1,13 +1,13 @@
+import { languageName } from "@/engine/render";
 import type { RunSummary } from "@/engine/run";
 import type { Lang } from "@/engine/types";
 import { HebrewLines } from "./HebrewLines";
 import { ReportSection } from "./ReportSection";
 
-const languages = new Intl.DisplayNames("en", { type: "language" });
 const listFormat = new Intl.ListFormat("en", { type: "disjunction" });
 
 function describeMissing(missing: Lang[]): string {
-  return `No ${listFormat.format(missing.map((lang) => languages.of(lang) ?? lang))} subtitles were available, so gender and meaning are less certain.`;
+  return `No ${listFormat.format(missing.map(languageName))} subtitles were available, so gender and meaning are less certain.`;
 }
 
 function TextList({ items }: { items: string[] }) {

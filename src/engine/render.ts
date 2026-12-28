@@ -1,11 +1,14 @@
 import type { Analysis, CueAnalysis } from "./agents/analyze";
 import type { HebrewLine } from "./file-rules";
 import type { Gender } from "./glossary";
-import { LANGS, type AlignedCue } from "./types";
+import { LANGS, type AlignedCue, type Lang } from "./types";
 
 // These texts are what the agents read. They are compact because every cue is sent several times.
 
 const LINE_SEPARATOR = " | ";
+
+const languages = new Intl.DisplayNames("en", { type: "language" });
+export const languageName = (lang: Lang): string => languages.of(lang) ?? lang;
 
 export function clock(ms: number): string {
   const tenths = Math.floor(ms / 100);
@@ -46,11 +49,11 @@ function renderCueAnalysis(cue: CueAnalysis): string {
   return `#${cue.cue} ${facts.join("; ") || "nothing known"}`;
 }
 
-export function renderAnalysis({ scenes, cues }: Analysis): string {
-  return scenes
-    .flatMap(({ first, last, summary }, i) => [
-      `Scene ${i + 1} (cues ${first}-${last}): ${summary}`,
-      ...cues.filter(({ cue }) => cue >= first && cue <= last).map(renderCueAnalysis),
-    ])
-    .join("\n");
+export function renderAnalysis({ originalLanguage, scenes, cues }: Analysis): string {
+  const header = originalLanguage ? [`Original language: ${languageName(originalLanguage)}`] : [];
+  const body = scenes.flatMap(({ first, last, summary }, i) => [
+    `Scene ${i + 1} (cues ${first}-${last}): ${summary}`,
+    ...cues.filter(({ cue }) => cue >= first && cue <= last).map(renderCueAnalysis),
+  ]);
+  return [...header, ...body].join("\n");
 }

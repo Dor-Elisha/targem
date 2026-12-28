@@ -37,8 +37,6 @@ const locateReplies: FakeReply[] = [
       input: {
         outcome: "found",
         explanation: "The title matches.",
-        title: "Quiet Harbor",
-        target,
         source,
         kitsuId: null,
         fileId: "good",
@@ -69,8 +67,7 @@ const library = new FakeSource({
   ],
 });
 
-const create = (changes: { input?: string } = {}) =>
-  runs.create({ input: "Quiet Harbor S02E01", ...changes });
+const create = () => runs.create({ title: "Quiet Harbor", target });
 
 async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
   const model = new FakeModel(script);
@@ -130,34 +127,19 @@ it("fails before any model call when the addon does not answer", async () => {
   expect(events.at(-1)).toMatchObject({ type: "stopped", reason: "provider_error" });
 });
 
-it("stops after locating an episode that is already uploaded", async () => {
+it("does not call the model for an episode that is already uploaded", async () => {
   addon.files.set("tt1000001:2:1", "old");
   const { record, agents } = await run((await create()).id, everything());
   expect(record.stop).toEqual({ reason: "already_uploaded", message: "Quiet Harbor S02E01 is already in the cloud." });
-  expect(new Set(agents)).toEqual(new Set(["locate"]));
+  expect(agents).toEqual([]);
   expect(addon.uploads).toEqual([]);
 });
 
-it.each(["Quiet Harbor S02E01", " quiet  harbor: s2 e1 ", "Quiet Harbor 2x01"])(
-  "pays for nothing when the cloud already lists %j",
-  async (input) => {
-    addon.files.set("tt1000001:2:1", "old");
-    addon.titles.set("tt1000001:2:1", "Quiet Harbor");
-    const { record, agents } = await run((await create({ input })).id, everything());
-    expect(record.stop?.message).toBe("Quiet Harbor S02E01 is already in the cloud.");
-    expect(agents).toEqual([]);
-  },
-);
-
-it.each(["Quiet Harbor S02E02", "Quiet Harbor Nights S02E01", "S02E01"])(
-  "does not mistake %j for an episode in the cloud",
-  async (input) => {
-    addon.files.set("tt1000001:2:1", "old");
-    addon.titles.set("tt1000001:2:1", "Quiet Harbor");
-    const { agents } = await run((await create({ input })).id, everything());
-    expect(agents).toContain("locate");
-  },
-);
+it("does not count Japanese as missing for a series made in English", async () => {
+  const analyzed = textReply({ ...analysis, originalLanguage: "eng" });
+  const { record } = await run((await create()).id, everything({ analyze: [analyzed] }));
+  expect(record.summary?.missingRefs).toEqual(["ara", "por"]);
+});
 
 it("does not overwrite an episode that was uploaded while it was working", async () => {
   const uploadMeanwhile = () => {

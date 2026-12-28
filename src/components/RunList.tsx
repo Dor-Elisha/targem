@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { episodeName } from "@/engine/episode";
 import type { RunRecord } from "@/engine/run";
 import { RunStatusText } from "./RunStatusText";
 
@@ -22,7 +23,7 @@ export function RunList({ runs }: { runs: RunRecord[] }) {
           {runs.map((run) => (
             <li key={run.id}>
               <Link href={`/runs/${run.id}`} className="grid gap-x-4 py-3 hover:bg-surface sm:grid-cols-[1fr_auto]">
-                <span className="min-w-0 font-medium break-words">{run.input}</span>
+                <span className="min-w-0 font-medium break-words">{episodeName(run)}</span>
                 <RunStatusText run={run} />
                 <span className="min-w-0 text-sm break-words text-muted">{noteOn(run)}</span>
               </Link>

@@ -19,7 +19,8 @@ const runSummarySchema = z.object({
 
 export const runRecordSchema = z.object({
   id: z.string(),
-  input: z.string(),
+  title: z.string(),
+  target: episodeRefSchema,
   capUsd: z.number(),
   spentUsd: z.number(),
   status: z.enum(["running", "interrupted", "stopped", "uploaded"]),

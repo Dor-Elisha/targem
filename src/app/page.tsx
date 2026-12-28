@@ -10,7 +10,7 @@ export default async function HomePage() {
     <>
       <h1 className="text-3xl font-semibold">Translate an episode to Hebrew</h1>
       <p className="mt-2 text-muted">
-        Type a series and an episode number. The subtitles appear in Stremio when the run ends.
+        Search for a series and choose an episode. The subtitles appear in Stremio when the run ends.
       </p>
       <StartForm />
       <RunList runs={runs} />

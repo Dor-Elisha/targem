@@ -22,10 +22,16 @@ it("writes scenes and only what is known about each cue", () => {
   ];
   expect(renderAnalysis(analysis)).toBe(
     [
+      "Original language: Japanese",
       "Scene 1 (cues 1-1): Scene 1",
       "#1 from Mira (f)",
       "Scene 2 (cues 2-2): Scene 2",
       "#2 to Tomas (m); about Lena; low confidence; really means: She left",
     ].join("\n"),
   );
+});
+
+it("leaves the original language out when it is not known", () => {
+  const analysis = { ...analysisOf(alignedCues.slice(0, 1)), originalLanguage: null };
+  expect(renderAnalysis(analysis)).toMatch(/^Scene 1/);
 });

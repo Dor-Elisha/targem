@@ -55,6 +55,7 @@ it("has valid cases in every category", async () => {
     "wrong-english": 4,
     "split-sentence": 2,
     "unknown-gender": 3,
+    "english-original": 3,
   });
   expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
 });

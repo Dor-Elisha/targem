@@ -1,6 +1,6 @@
 # Targem
 
-Type the name of an episode, and Targem finds its English subtitles, translates them to Hebrew, reviews the result and uploads it to a private Stremio addon. It runs on your own computer.
+Search for a series and choose an episode. Targem finds its English subtitles, translates them to Hebrew, reviews the result and uploads it to a private Stremio addon. It runs on your own computer.
 
 ![A finished run: the six steps and a line that the review corrected](docs/run.png)
 
@@ -15,9 +15,9 @@ npm install
 TARGEM_FAKE=1 npm run dev
 ```
 
-Open `http://127.0.0.1:3200` and translate `Quiet Harbor S01E02`.
+Open `http://127.0.0.1:3200` type `quiet`, and translate an episode of `Quiet Harbor`.
 
-For real episodes, copy `.env.example` to `.env.local` and fill it in. You need an Anthropic API key and an addon that offers these routes:
+Without `TARGEM_FAKE`, the search covers the whole Stremio catalog and needs no settings. To translate real episodes, copy `.env.example` to `.env.local` and fill it in. You need an Anthropic API key and an addon that offers these routes:
 
 | Route | Purpose |
 |---|---|
@@ -36,18 +36,18 @@ flowchart LR
 
 | Step | Who does it | What it does |
 |---|---|---|
-| Locate | Agent with tools | Finds the episode in the catalog and a matching English file |
+| Locate | Agent with tools | Finds an English file that belongs to the chosen episode |
 | Analyze | Model call | Reads the whole episode: scenes, speakers, gender, new names, wrong English |
 | Translate | Model calls | Translates scene by scene, with the analysis and all earlier Hebrew |
 | Review | Model calls | Reads the Hebrew as a viewer, then checks it against the analysis |
 | Check | Code | Verifies lines, characters and timing before anything is uploaded |
 | Publish | Code | Uploads, downloads the copy, compares it and updates the glossary |
 
-**Only one agent chooses its own actions.** Finding an episode needs judgment: catalogs disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](src/engine/tool-agent.ts), directly over the Anthropic SDK.
+**Only one agent chooses its own actions.** Finding the right file needs judgment: the catalog and the subtitle library can disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](src/engine/tool-agent.ts), directly over the Anthropic SDK.
 
 **Answers are checked, not trusted.** The agent can only choose a file it has listed and inspected. Each translation must cover every line exactly once. When an answer fails a check, the model is told what is wrong and gets one more try.
 
-**Nothing is translated twice.** Before the first paid call, the request is compared with the episodes already stored on the addon. It is checked again once the exact episode is known, and just before the upload.
+**Nothing is translated twice.** Episodes that are already stored on the addon are marked in the list and cannot be chosen. A run checks again before its first model call, and once more just before the upload.
 
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
 
@@ -59,7 +59,7 @@ flowchart LR
 
 ## Quality
 
-`evals/cases` holds 30 short dialogues written for this project, each aimed at one difficulty: gender of the speaker or the listener, groups, names that look like words, glossary terms, wrong English, split sentences and unknown gender. The score is computed in code from required and forbidden Hebrew forms. A model also grades how natural the text sounds; that grade is reported separately.
+`evals/cases` holds 33 short dialogues written for this project, each aimed at one difficulty: gender of the speaker or the listener, groups, names that look like words, glossary terms, wrong English, split sentences, unknown gender and series made in English. The score is computed in code from required and forbidden Hebrew forms. A model also grades how natural the text sounds; that grade is reported separately.
 
 ```bash
 npm run eval                                          # shows the number of cases and the cost cap
@@ -91,6 +91,6 @@ None of these calls a paid service.
 ## Limits
 
 - Timing is copied from the English file and is not checked against your video.
-- Without Japanese or Arabic subtitles for the episode, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
+- Without Arabic or Portuguese subtitles for the episode, or those in its original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
 - An episode without English subtitles is not translated.
 - One episode runs at a time.

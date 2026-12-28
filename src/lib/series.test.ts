@@ -1,0 +1,31 @@
+import { expect, it } from "vitest";
+import { groupSeasons } from "./series";
+
+const imdb = "tt1000001";
+const now = new Date("2026-06-01T12:00:00Z");
+const episode = (season: number, number: number, released: string | null = "2025-01-01") => ({
+  season,
+  episode: number,
+  name: `Name ${number}`,
+  released,
+});
+
+it("groups episodes by season, in order", () => {
+  const seasons = groupSeasons([episode(2, 1), episode(1, 2), episode(1, 1)], { imdb, uploaded: [], now });
+  expect(seasons.map((s) => [s.season, s.episodes.map((e) => e.episode)])).toEqual([[1, [1, 2]], [2, [1]]]);
+});
+
+it("leaves out specials and episodes that have not aired", () => {
+  const all = [episode(0, 1), episode(1, 0), episode(1, 1, "2026-06-01"), episode(1, 2, "2026-06-02"), episode(1, 3, null)];
+  const seasons = groupSeasons(all, { imdb, uploaded: [], now });
+  expect(seasons).toEqual([{ season: 1, episodes: [{ episode: 1, name: "Name 1", isUploaded: false }] }]);
+});
+
+it("marks what is already in the cloud, for this series only", () => {
+  const uploaded = [
+    { imdb, season: 1, episode: 2 },
+    { imdb: "tt2000002", season: 1, episode: 1 },
+  ];
+  const [season] = groupSeasons([episode(1, 1), episode(1, 2)], { imdb, uploaded, now });
+  expect(season?.episodes.map((e) => e.isUploaded)).toEqual([false, true]);
+});

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { episodeName } from "@/engine/episode";
 import type { RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
 import { Corrections } from "./Corrections";
@@ -44,7 +45,7 @@ export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents:
 
   return (
     <>
-      <h1 className="text-3xl font-semibold break-words">{run.input}</h1>
+      <h1 className="text-3xl font-semibold break-words">{episodeName(run)}</h1>
       <p className="mt-2">
         <RunStatusText run={run} />
       </p>

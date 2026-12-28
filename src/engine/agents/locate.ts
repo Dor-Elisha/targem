@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { findOffset } from "../align";
+import { episodeName, type Episode } from "../episode";
 import { RunStopped } from "../errors";
 import type { AgentContext, SubtitleFile, SubtitleSource } from "../ports";
 import { locatePrompt } from "../prompts/locate";
@@ -19,8 +20,6 @@ const SAMPLE_END = 5;
 const choice = z.object({
   outcome: z.enum(["found", "no_match", "no_english"]),
   explanation: z.string(),
-  title: z.string().nullable().describe("The series name in the catalog"),
-  target: episodeRefSchema.nullable().describe("The episode in the Stremio catalog"),
   source: episodeRefSchema.nullable().describe("Where the subtitle library files it"),
   kitsuId: z.string().nullable(),
   fileId: z.string().nullable(),
@@ -39,16 +38,6 @@ export type Located = {
 export type References = Partial<Record<Lang, Cue[]>>;
 export type LocatedFiles = { located: Located; base: Cue[]; refs: References };
 
-const EPISODE_NUMBER = [
-  /s\d+\s*e\d+/i,
-  /(?<!\d)\d+x\d+/i,
-  /(?:episode|\bep?|פרק)[\s.#]*\d+/i,
-  /(?<!(?:season|עונה)\s*)\s#?\d+\s*$/i,
-];
-
-/** Whether the request names an episode, and not only a season or a title with a number in it. */
-export const hasEpisodeNumber = (input: string): boolean => EPISODE_NUMBER.some((pattern) => pattern.test(input));
-
 const keyOf = ({ imdb, season, episode }: EpisodeRef) => `${imdb}:${season}:${episode}`;
 
 type Reference = { lang: Lang; cues: Cue[]; match: number };
@@ -56,7 +45,6 @@ type Reference = { lang: Lang; cues: Cue[]; match: number };
 /** Remembers what the agent has looked at, so its choice can be checked against facts. */
 class Library {
   private readonly kitsuIds = new Set<string>();
-  private readonly episodes = new Set<string>();
   private readonly files = new Map<string, { file: SubtitleFile; ref: EpisodeRef; siblings: SubtitleFile[] }>();
   private readonly downloads = new Map<string, Promise<Cue[]>>();
   private readonly inspected = new Map<string, Cue[]>();
@@ -71,7 +59,6 @@ class Library {
 
   async listEpisodes(imdb: string, season: number): Promise<string> {
     const episodes = await this.source.listEpisodes(imdb, season);
-    for (const { episode } of episodes) this.episodes.add(keyOf({ imdb, season, episode }));
     return episodes.length > 0 ? JSON.stringify(episodes) : "The catalog lists no episodes for that season.";
   }
 
@@ -132,18 +119,15 @@ class Library {
   }
 
   /** Returns what is wrong with a choice, or null. */
-  problemWith({ outcome, title, target, source, kitsuId, fileId, evidence }: Choice): string | null {
+  problemWith({ outcome, source, kitsuId, fileId, evidence }: Choice): string | null {
     if (outcome !== "found") return null;
-    if (!title || !target || !source || !fileId || !evidence) {
-      return 'The outcome "found" needs a title, target, source, fileId and evidence.';
+    if (!source || !fileId || !evidence) {
+      return 'The outcome "found" needs a source, fileId and evidence.';
     }
     const entry = this.files.get(fileId);
     if (!entry) return `File ${fileId} is not in any list you have asked for.`;
     if (entry.file.lang !== "eng") return `File ${fileId} is not English.`;
     if (keyOf(entry.ref) !== keyOf(source)) return `File ${fileId} is listed under ${keyOf(entry.ref)}.`;
-    if (!this.episodes.has(keyOf(target))) {
-      return `Episode ${keyOf(target)} is not in the catalog lists you have asked for.`;
-    }
     if (kitsuId !== null && !this.kitsuIds.has(kitsuId)) {
       return `No search returned the Kitsu id ${kitsuId}. Give the exact id of a Kitsu result, or null.`;
     }
@@ -160,14 +144,18 @@ class Library {
   }
 }
 
-/** Finds the requested episode in the catalog and an English subtitle file that belongs to it. */
-export async function locate(ctx: AgentContext, source: SubtitleSource, input: string): Promise<LocatedFiles> {
+/** Finds an English subtitle file that belongs to the chosen episode. */
+export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: Episode): Promise<LocatedFiles> {
+  const { title, target } = chosen;
+  const listed = await source.listEpisodes(target.imdb, target.season);
+  const known = listed.find(({ episode }) => episode === target.episode);
+  if (!known) throw new RunStopped("no_match", `The catalog does not list ${episodeName(chosen)}.`);
   const library = new Library(source);
 
   const result = await runToolAgent(ctx, {
     agent: "locate",
     system: locatePrompt.text,
-    input: `Find this episode: ${input}`,
+    input: `Find English subtitles for this episode:\n${JSON.stringify({ title, imdb: target.imdb, ...known })}`,
     maxSteps: MAX_STEPS,
     maxTokens: MAX_TOKENS,
     tools: [
@@ -204,9 +192,9 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, input: s
     },
   });
 
-  const { outcome, explanation, title, target, source: filedAt, fileId, evidence, kitsuId } = result;
+  const { outcome, explanation, source: filedAt, fileId, evidence, kitsuId } = result;
   if (outcome !== "found") throw new RunStopped(outcome, explanation);
-  if (!title || !target || !filedAt || !fileId || !evidence) throw new Error("An incomplete choice was accepted");
+  if (!filedAt || !fileId || !evidence) throw new Error("An incomplete choice was accepted");
   return {
     located: { title, target, source: filedAt, kitsuId, fileId, evidence: { status: evidence, detail: explanation } },
     base: library.chosen(fileId),

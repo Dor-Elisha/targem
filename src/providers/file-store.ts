@@ -3,9 +3,10 @@ import { appendFile, mkdir, readdir, readFile, rename, writeFile } from "node:fs
 import path from "node:path";
 import type { z } from "zod";
 import { RUN_CAP_USD } from "@/engine/budget";
+import type { Episode } from "@/engine/episode";
 import { RunStopped } from "@/engine/errors";
 import { glossarySchema, type Glossary } from "@/engine/glossary";
-import type { GlossaryStore, NewRun, RunStore } from "@/engine/ports";
+import type { GlossaryStore, RunStore } from "@/engine/ports";
 import { runRecordSchema, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
 
@@ -49,11 +50,12 @@ export class FileRunStore implements RunStore {
     this.folder = path.join(root, "runs");
   }
 
-  async create({ input }: NewRun): Promise<RunRecord> {
+  async create({ title, target }: Episode): Promise<RunRecord> {
     const createdAt = new Date().toISOString();
     const run: RunRecord = {
       id: `${createdAt.slice(0, 19).replace(/\D/g, "")}-${randomBytes(3).toString("hex")}`,
-      input,
+      title,
+      target,
       capUsd: RUN_CAP_USD,
       spentUsd: 0,
       status: "running",

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RunView } from "@/components/RunView";
+import { episodeName } from "@/engine/episode";
 import { runManager } from "@/server/services";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
   const run = await runManager().get((await params).id);
-  return { title: run?.input ?? "Run not found" };
+  return { title: run ? episodeName(run) : "Run not found" };
 }
 
 export default async function RunPage({ params }: PageProps<"/runs/[id]">) {

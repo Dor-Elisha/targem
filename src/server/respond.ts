@@ -1,7 +1,6 @@
 import { isOwnPost } from "./guard";
+import type { Parsed } from "./requests";
 import type { StartResult } from "./run-manager";
-
-type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const problem = (status: number, error: string, extra: object = {}) => Response.json({ error, ...extra }, { status });
 

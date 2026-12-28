@@ -27,6 +27,7 @@ const cueAnalysis = (cue: number): CueAnalysis => ({
 /** An analysis that covers every cue, split into scenes that end at the given cues. */
 export function analysisOf(cues: Cue[], sceneEnds: number[] = [cues.length]): Analysis {
   return {
+    originalLanguage: "jpn",
     scenes: sceneEnds.map((last, i) => ({ first: (sceneEnds[i - 1] ?? 0) + 1, last, summary: `Scene ${i + 1}` })),
     cues: cues.map((cue) => cueAnalysis(cue.index)),
     additions: { characters: [], terms: [] },

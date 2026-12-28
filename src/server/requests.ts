@@ -1,20 +1,17 @@
 import { z } from "zod";
-import { hasEpisodeNumber } from "@/engine/agents/locate";
+import type { Episode } from "@/engine/episode";
 
-const startSchema = z.object({
-  input: z
-    .string()
-    .trim()
-    .max(200, "Use a shorter name")
-    .refine(hasEpisodeNumber, "Add an episode number, for example S02E13"),
+export const IMDB_ID = /^tt\d{5,12}$/;
+
+const position = z.number().int().positive();
+const startSchema: z.ZodType<Episode> = z.object({
+  title: z.string().trim().min(1).max(200),
+  target: z.object({ imdb: z.string().regex(IMDB_ID), season: position, episode: position }),
 });
 
-type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
-function parse<T>(schema: z.ZodType<T>, body: unknown): Parsed<T> {
-  const result = schema.safeParse(body);
-  if (result.success) return { ok: true, value: result.data };
-  return { ok: false, error: result.error.issues[0]?.message ?? "The request is not valid" };
+export function parseStart(body: unknown): Parsed<Episode> {
+  const { success, data } = startSchema.safeParse(body);
+  return success ? { ok: true, value: data } : { ok: false, error: "Choose a series and an episode" };
 }
-
-export const parseStart = (body: unknown) => parse(startSchema, body);
