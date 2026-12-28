@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: "./e2e",
   // The server owns one active run, so tests take turns.
   workers: 1,
+  timeout: 20_000,
+  expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",
   use: {
