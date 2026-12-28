@@ -104,6 +104,7 @@ export class FakeSource implements SubtitleSource {
 /** An addon held in memory. It can fail, or serve old copies for a while, like the real one. */
 export class FakeAddon implements Addon {
   readonly files = new Map<string, string>();
+  readonly titles = new Map<string, string>();
   readonly uploads: Parameters<Addon["upload"]>[0][] = [];
   listError: Error | null = null;
   /** Thrown after the file was stored, as when the connection drops before the answer. */
@@ -114,13 +115,15 @@ export class FakeAddon implements Addon {
     if (this.listError) throw this.listError;
     return [...this.files.keys()].map((key) => {
       const [imdb = "", season, episode] = key.split(":");
-      return { imdb, season: Number(season), episode: Number(episode), title: "" };
+      return { imdb, season: Number(season), episode: Number(episode), title: this.titles.get(key) ?? "" };
     });
   }
 
   async upload(entry: Parameters<Addon["upload"]>[0]): Promise<void> {
     this.uploads.push(entry);
-    this.files.set(`${entry.imdb}:${entry.season}:${entry.episode}`, entry.srt);
+    const key = `${entry.imdb}:${entry.season}:${entry.episode}`;
+    this.files.set(key, entry.srt);
+    this.titles.set(key, entry.title);
     if (this.uploadError) throw this.uploadError;
   }
 

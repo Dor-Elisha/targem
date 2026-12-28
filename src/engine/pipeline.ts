@@ -9,7 +9,7 @@ import { fileCheckpoint, locateCheckpoint, reviewCheckpoint, sceneCheckpoint } f
 import { RunStopped } from "./errors";
 import { buildSrt, type FileProblem } from "./file-rules";
 import { mergeGlossary, type GlossaryAdditions } from "./glossary";
-import type { AgentContext, EngineDeps } from "./ports";
+import type { AddonEntry, AgentContext, EngineDeps } from "./ports";
 import { analyzePrompt } from "./prompts/analyze";
 import { locatePrompt } from "./prompts/locate";
 import { reviewPrompt } from "./prompts/review";
@@ -37,6 +37,24 @@ const isSame = (a: EpisodeRef, b: EpisodeRef) =>
   a.imdb === b.imdb && a.season === b.season && a.episode === b.episode;
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+
+const plainTitle = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Recognises a request for an uploaded episode by its text alone, before any model call is paid for. */
+function findRequested(input: string, uploaded: AddonEntry[]): AddonEntry | undefined {
+  const match = /^(.+?)\bs?(\d+)\s*[ex](\d+)\s*$/i.exec(input);
+  if (!match) return undefined;
+  const title = plainTitle(match[1] ?? "");
+  const [season, episode] = [Number(match[2]), Number(match[3])];
+  return uploaded.find(
+    (entry) => title !== "" && plainTitle(entry.title) === title && entry.season === season && entry.episode === episode,
+  );
+}
+
+function alreadyUploaded({ title, season, episode }: AddonEntry): RunStopped {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return new RunStopped("already_uploaded", `${title} S${pad(season)}E${pad(episode)} is already in the cloud.`);
+}
 
 function missingReferences(refs: LocatedFiles["refs"]): Lang[] {
   const missing: Lang[] = [];
@@ -87,7 +105,9 @@ class EpisodeRun {
 
   private async steps(): Promise<void> {
     // A wrong password should surface now, not after a translation was paid for.
-    await this.deps.addon.list();
+    const uploaded = await this.deps.addon.list();
+    const known = findRequested(this.run.input, uploaded);
+    if (known && !this.run.uploadStarted) throw alreadyUploaded(known);
 
     const files = await this.step("locate", () => this.locate());
     const { input, additions } = await this.step("analyze", () => this.analyze(files));
@@ -103,7 +123,7 @@ class EpisodeRun {
       locate(this.ctx, this.deps.source, this.run.input),
     );
     const { target, source, evidence } = files.located;
-    await this.assertNotUploaded(target);
+    await this.assertNotUploaded(files.located);
     const filedAt = isSame(target, source) ? "" : `, filed under season ${source.season} episode ${source.episode}`;
     const summary = `Season ${target.season} episode ${target.episode}${filedAt}. ${evidence.detail}`;
     return { value: files, summary };
@@ -165,7 +185,7 @@ class EpisodeRun {
 
   private async publish({ located }: LocatedFiles, { srt }: CheckedFile, additions: GlossaryAdditions) {
     const { target, title, kitsuId } = located;
-    await this.assertNotUploaded(target);
+    await this.assertNotUploaded(located);
     this.run.uploadStarted = true;
     this.saveRun();
     await this.flush();
@@ -187,15 +207,10 @@ class EpisodeRun {
     throw new RunStopped("provider_error", "The copy on the addon does not match the file yet. Resume to try again.");
   }
 
-  private async assertNotUploaded(target: EpisodeRef): Promise<void> {
-    if (this.run.replace || this.run.uploadStarted) return;
+  private async assertNotUploaded({ target, title }: LocatedFiles["located"]): Promise<void> {
+    if (this.run.uploadStarted) return;
     const uploaded = await this.deps.addon.list();
-    if (uploaded.some((entry) => isSame(entry, target))) {
-      throw new RunStopped(
-        "already_uploaded",
-        `Season ${target.season} episode ${target.episode} is already on the addon. To translate it again, start a run that replaces it.`,
-      );
-    }
+    if (uploaded.some((entry) => isSame(entry, target))) throw alreadyUploaded({ ...target, title });
   }
 
   private async fix(input: TranslationInput, lines: TranslatedCue[], issues: ReviewIssue[]): Promise<TranslatedCue[]> {

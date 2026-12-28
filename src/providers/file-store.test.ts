@@ -10,7 +10,7 @@ let root: string;
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), "targem-"));
 });
-const newRun = { input: "Quiet Harbor S02E01", replace: false, capUsd: 3 };
+const newRun = { input: "Quiet Harbor S02E01", capUsd: 3 };
 
 describe("runs", () => {
   it("creates, saves and lists runs, newest first", async () => {

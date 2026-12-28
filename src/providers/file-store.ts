@@ -48,12 +48,11 @@ export class FileRunStore implements RunStore {
     this.folder = path.join(root, "runs");
   }
 
-  async create({ input, replace, capUsd }: NewRun): Promise<RunRecord> {
+  async create({ input, capUsd }: NewRun): Promise<RunRecord> {
     const createdAt = new Date().toISOString();
     const run: RunRecord = {
       id: `${createdAt.slice(0, 19).replace(/\D/g, "")}-${randomBytes(3).toString("hex")}`,
       input,
-      replace,
       capUsd,
       spentUsd: 0,
       status: "running",

@@ -46,6 +46,7 @@ test("does not ask about cost before a run", async ({ page }) => {
   await page.goto("/");
   await expect(translate(page)).toBeVisible();
   await expect(page.getByLabel("Cost cap")).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
 test("stops with the agent's explanation when there is no such episode", async ({ page }) => {
@@ -56,19 +57,14 @@ test("stops with the agent's explanation when there is no such episode", async (
   await expect(page.getByLabel("Cost cap")).toHaveCount(0);
 });
 
-test("does not replace an uploaded episode unless asked to", async ({ page }) => {
+test("says when an episode is already in the cloud, and spends nothing", async ({ page }) => {
   await start(page, "Quiet Harbor S01E03");
   await expect(status(page)).toHaveText("Uploaded");
   await start(page, "Quiet Harbor S01E03");
-  await expect(status(page)).toHaveText("Stopped");
+  await expect(status(page)).toHaveText("Already uploaded");
+  await expect(page.getByText("Quiet Harbor S01E03 is already in the cloud.")).toBeVisible();
+  await expect(page.getByTestId("cost")).toHaveText("$0.00 of $3.00");
   await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
-
-  await page.goto("/");
-  await input(page).fill("Quiet Harbor S01E03");
-  await page.getByLabel("Replace the existing upload").check();
-  await translate(page).click();
-  await page.waitForURL(/\/runs\//);
-  await expect(status(page)).toHaveText("Uploaded");
 });
 
 test("shows every event once after a reload, and refuses a second run", async ({ page }) => {
@@ -115,7 +111,7 @@ test("fits a phone without scrolling sideways", async ({ page }) => {
 });
 
 test("refuses requests that do not come from the app", async ({ request }) => {
-  const data = { input: "Quiet Harbor S01E08", replace: false, capUsd: 3 };
+  const data = { input: "Quiet Harbor S01E08", capUsd: 3 };
   const foreign = await request.post("/api/runs", { data, headers: { origin: "https://evil.example" } });
   expect(foreign.status()).toBe(403);
 });

@@ -69,8 +69,8 @@ const library = new FakeSource({
   ],
 });
 
-const create = (changes: { replace?: boolean; capUsd?: number } = {}) =>
-  runs.create({ input: "Quiet Harbor S02E01", replace: false, capUsd: 3, ...changes });
+const create = (changes: { input?: string; capUsd?: number } = {}) =>
+  runs.create({ input: "Quiet Harbor S02E01", capUsd: 3, ...changes });
 
 async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
   const model = new FakeModel(script);
@@ -133,16 +133,31 @@ it("fails before any model call when the addon does not answer", async () => {
 it("stops after locating an episode that is already uploaded", async () => {
   addon.files.set("tt1000001:2:1", "old");
   const { record, agents } = await run((await create()).id, everything());
-  expect(record.stop?.reason).toBe("already_uploaded");
+  expect(record.stop).toEqual({ reason: "already_uploaded", message: "Quiet Harbor S02E01 is already in the cloud." });
   expect(new Set(agents)).toEqual(new Set(["locate"]));
   expect(addon.uploads).toEqual([]);
 });
 
-it("replaces an uploaded episode when asked to", async () => {
-  addon.files.set("tt1000001:2:1", "old");
-  const { record } = await run((await create({ replace: true })).id, everything());
-  expect(record.status).toBe("uploaded");
-});
+it.each(["Quiet Harbor S02E01", " quiet  harbor: s2 e1 ", "Quiet Harbor 2x01"])(
+  "pays for nothing when the cloud already lists %j",
+  async (input) => {
+    addon.files.set("tt1000001:2:1", "old");
+    addon.titles.set("tt1000001:2:1", "Quiet Harbor");
+    const { record, agents } = await run((await create({ input })).id, everything());
+    expect(record.stop?.message).toBe("Quiet Harbor S02E01 is already in the cloud.");
+    expect(agents).toEqual([]);
+  },
+);
+
+it.each(["Quiet Harbor S02E02", "Quiet Harbor Nights S02E01", "S02E01"])(
+  "does not mistake %j for an episode in the cloud",
+  async (input) => {
+    addon.files.set("tt1000001:2:1", "old");
+    addon.titles.set("tt1000001:2:1", "Quiet Harbor");
+    const { agents } = await run((await create({ input })).id, everything());
+    expect(agents).toContain("locate");
+  },
+);
 
 it("does not overwrite an episode that was uploaded while it was working", async () => {
   const uploadMeanwhile = () => {

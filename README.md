@@ -47,6 +47,8 @@ flowchart LR
 
 **Answers are checked, not trusted.** The agent can only choose a file it has listed and inspected. Each translation must cover every line exactly once. When an answer fails a check, the model is told what is wrong and gets one more try.
 
+**Nothing is translated twice.** Before the first paid call, the request is compared with the episodes already stored on the addon. It is checked again once the exact episode is known, and just before the upload.
+
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
 
 **Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. A run that reaches it stops, and continues after you raise the cap. An answer that breaks off midway is counted at its highest possible price.

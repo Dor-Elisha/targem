@@ -39,13 +39,14 @@ function useRunEvents(run: RunRecord, initialEvents: RunEvent[]): RunEvent[] {
 export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents: RunEvent[] }) {
   const { steps, corrections, spentUsd } = readProgress(useRunEvents(run, initialEvents));
   const working = steps.find((step) => step.status === "working");
-  const canResume = run.status === "interrupted" || (run.status === "stopped" && run.stop?.reason !== "already_uploaded");
+  const isInCloud = run.stop?.reason === "already_uploaded";
+  const canResume = run.status === "interrupted" || (run.status === "stopped" && !isInCloud);
 
   return (
     <>
       <h1 className="text-3xl font-semibold break-words">{run.input}</h1>
       <p className="mt-2 flex flex-wrap gap-x-6">
-        <RunStatusText status={run.status} />
+        <RunStatusText run={run} />
         <span data-testid="cost" className="text-muted tabular-nums">
           ${spentUsd.toFixed(2)} of ${run.capUsd.toFixed(2)}
         </span>
@@ -54,7 +55,7 @@ export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents:
         {run.status === "running" && working ? `${stepNames[working.name]} started` : `Run ${run.status}`}
       </p>
 
-      {run.stop && <p className="mt-6 border-s-4 border-bad ps-4 break-words">{run.stop.message}</p>}
+      {run.stop && <p className={`mt-6 border-s-4 ps-4 break-words ${isInCloud ? "border-good" : "border-bad"}`}>{run.stop.message}</p>}
       {run.status === "interrupted" && (
         <p className="mt-6 border-s-4 border-bad ps-4">The app closed before this run ended.</p>
       )}

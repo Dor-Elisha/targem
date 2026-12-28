@@ -24,7 +24,7 @@ export function RunList({ runs }: { runs: RunRecord[] }) {
               <Link href={`/runs/${run.id}`} className="grid gap-x-4 py-3 hover:bg-surface sm:grid-cols-[1fr_auto]">
                 <span className="min-w-0 font-medium break-words">{run.input}</span>
                 <span>
-                  <RunStatusText status={run.status} />
+                  <RunStatusText run={run} />
                   <span className="ms-3 text-muted tabular-nums">${run.spentUsd.toFixed(2)}</span>
                 </span>
                 <span className="min-w-0 text-sm break-words text-muted">{noteOn(run)}</span>

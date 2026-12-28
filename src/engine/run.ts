@@ -20,7 +20,6 @@ const runSummarySchema = z.object({
 export const runRecordSchema = z.object({
   id: z.string(),
   input: z.string(),
-  replace: z.boolean(),
   capUsd: z.number(),
   spentUsd: z.number(),
   status: z.enum(["running", "interrupted", "stopped", "uploaded"]),

@@ -8,7 +8,7 @@ import { FakeAddon, FakeModel, FakeSource } from "@/providers/fakes";
 import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { RunManager } from "./run-manager";
 
-const newRun = { input: "Quiet Harbor S01E02", replace: false, capUsd: 3 };
+const newRun = { input: "Quiet Harbor S01E02", capUsd: 3 };
 let runs: FileRunStore;
 let addon: FakeAddon;
 let deps: EngineDeps;

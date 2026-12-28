@@ -13,7 +13,6 @@ const startSchema = z.object({
     .trim()
     .max(200, "Use a shorter name")
     .refine(hasEpisodeNumber, "Add an episode number, for example S02E13"),
-  replace: z.boolean(),
   capUsd,
 });
 const resumeSchema = z.object({ capUsd });

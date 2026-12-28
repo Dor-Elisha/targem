@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { parseResume, parseStart } from "./requests";
 
-const body = { input: " Quiet Harbor S01E02 ", replace: false, capUsd: 3 };
+const body = { input: " Quiet Harbor S01E02 ", capUsd: 3 };
 
 it("accepts a complete request", () => {
   expect(parseStart(body)).toEqual({ ok: true, value: { ...body, input: "Quiet Harbor S01E02" } });
@@ -21,7 +21,7 @@ it.each(["Quiet Harbor", "", "  "])("asks for an episode number in %j", (input) 
   });
 });
 
-it.each([null, "text", { ...body, replace: "yes" }, { ...body, input: `1${"a".repeat(200)}` }])(
+it.each([null, "text", { ...body, input: `1${"a".repeat(200)}` }])(
   "rejects %j",
   (value) => expect(parseStart(value).ok).toBe(false),
 );
