@@ -6,6 +6,7 @@ import type { AgentName } from "@/engine/types";
 export const MODEL = "claude-sonnet-5-6";
 
 function explain(error: unknown): string {
+  if (error instanceof Anthropic.APIUserAbortError) return "This step took too long. Resume to try again.";
   if (error instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected.";
   if (error instanceof Anthropic.PermissionDeniedError) return "The Anthropic API key may not use this model.";
   if (error instanceof Anthropic.RateLimitError) {
@@ -29,13 +30,17 @@ function worstCaseUsage({ usage, stop_reason }: Anthropic.Message, maxTokens: nu
 }
 
 export class AnthropicModel implements ModelClient {
-  constructor(private readonly client: Anthropic) {}
+  /** The signal ends a call that would outlast the request it runs in, while there is still time to record it. */
+  constructor(
+    private readonly client: Anthropic,
+    private readonly deadline?: AbortSignal,
+  ) {}
 
   async send(_agent: AgentName, params: ModelParams): Promise<Anthropic.Message> {
     let received: Anthropic.Message | null = null;
     try {
       // Streaming keeps long answers from hitting the request timeout.
-      const stream = this.client.messages.stream({ ...params, model: MODEL });
+      const stream = this.client.messages.stream({ ...params, model: MODEL }, { signal: this.deadline });
       stream.on("streamEvent", (_event, snapshot) => {
         received = snapshot;
       });

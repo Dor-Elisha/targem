@@ -68,3 +68,17 @@ it.each([
     usage: { input_tokens: 40, output_tokens: outputTokens },
   });
 });
+
+it("gives up at the deadline, before the server would cut it off", async () => {
+  const client = new Anthropic({
+    apiKey: "secret-key",
+    maxRetries: 0,
+    fetch: (_url, init) =>
+      new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")))),
+  });
+  const model = new AnthropicModel(client, AbortSignal.timeout(20));
+  await expect(model.send("analyze", params)).rejects.toMatchObject({
+    reason: "provider_error",
+    message: "This step took too long. Resume to try again.",
+  });
+});

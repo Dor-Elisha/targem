@@ -127,7 +127,9 @@ class EpisodeRun {
   private async analyze({ located, base, refs }: LocatedFiles) {
     const cues = alignCues(base, refs);
     const known = await this.deps.glossaries.load(located.target.imdb, located.title);
-    const analysis = await this.once("analyze", analysisSchema, () => analyze(this.ctx, cues, known));
+    const analysis = await this.once("analyze", analysisSchema, () =>
+      analyze(this.ctx, cues, known, (name, work) => this.once(name, analysisSchema, work)),
+    );
     const { glossary, added } = mergeGlossary(known, analysis.additions);
     const input: TranslationInput = { cues, analysis, glossary };
     const summary = `${count(cues.length, "cue")} in ${count(analysis.scenes.length, "scene")}, ${count(added.length, "new glossary suggestion")}`;

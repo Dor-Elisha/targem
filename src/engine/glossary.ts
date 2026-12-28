@@ -60,3 +60,15 @@ export function mergeGlossary(
     conflicts: [...characters.conflicts, ...terms.conflicts],
   };
 }
+
+/** Joins what two parts of an episode added. The first spelling of a name wins. */
+export function mergeAdditions(first: GlossaryAdditions, next: GlossaryAdditions): GlossaryAdditions {
+  const joinEntries = <T extends Entry>(known: T[], more: T[]) => {
+    const seen = new Set(known.map(keyOf));
+    return [...known, ...more.filter((entry) => !seen.has(keyOf(entry)))];
+  };
+  return {
+    characters: joinEntries(first.characters, next.characters),
+    terms: joinEntries(first.terms, next.terms),
+  };
+}
