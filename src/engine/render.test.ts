@@ -1,0 +1,31 @@
+import { expect, it } from "vitest";
+import { cue } from "@tests/fixtures/cues";
+import { alignedCues, analysisOf } from "@tests/fixtures/episode";
+import { renderAnalysis, renderCues, renderHebrew } from "./render";
+
+it("writes each cue with its time and every language", () => {
+  const cues = [{ ...cue(12, 41_250, 43_000, "Where were you?", "Tell me."), refs: { ara: ["أين كنتِ؟"] } }];
+  expect(renderCues(cues)).toBe("#12 00:41.2 ENG Where were you? | Tell me. / ARA أين كنتِ؟");
+});
+
+it("writes the Hebrew with its display lines", () => {
+  expect(renderHebrew([{ cue: 3, lines: ["איפה היית?", "ספרי לי."] }])).toBe("#3 איפה היית? | ספרי לי.");
+});
+
+it("writes scenes and only what is known about each cue", () => {
+  const analysis = analysisOf(alignedCues.slice(0, 2), [1, 2]);
+  const [first, second] = analysis.cues;
+  if (!first || !second) throw new Error("expected two cues");
+  analysis.cues = [
+    first,
+    { ...second, speaker: null, speakerGender: "unknown", addressee: "Tomas", addresseeGender: "m", about: "Lena", confidence: "low", meaning: "She left" },
+  ];
+  expect(renderAnalysis(analysis)).toBe(
+    [
+      "Scene 1 (cues 1-1): Scene 1",
+      "#1 from Mira (f)",
+      "Scene 2 (cues 2-2): Scene 2",
+      "#2 to Tomas (m); about Lena; low confidence; really means: She left",
+    ].join("\n"),
+  );
+});

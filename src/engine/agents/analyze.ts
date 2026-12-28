@@ -5,7 +5,8 @@ import { RunStopped } from "../errors";
 import { additionsSchema, genderSchema, type Glossary } from "../glossary";
 import type { AgentContext } from "../ports";
 import { analyzePrompt } from "../prompts/analyze";
-import { LANGS, type AlignedCue } from "../types";
+import { renderCues } from "../render";
+import type { AlignedCue } from "../types";
 
 const MAX_CUES = 1200;
 const MAX_TOKENS = 96_000;
@@ -28,25 +29,6 @@ export const analysisSchema = z.object({
 
 export type CueAnalysis = z.infer<typeof cueAnalysisSchema>;
 export type Analysis = z.infer<typeof analysisSchema>;
-
-function clock(ms: number): string {
-  const tenths = Math.floor(ms / 100);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(Math.floor(tenths / 600))}:${pad(Math.floor(tenths / 10) % 60)}.${tenths % 10}`;
-}
-
-/** One line for each cue: number, start time and the text in every language. */
-export function renderCues(cues: AlignedCue[]): string {
-  return cues
-    .map((cue) => {
-      const texts = LANGS.flatMap((lang) => {
-        const lines = lang === "eng" ? cue.lines : cue.refs[lang];
-        return lines ? [`${lang.toUpperCase()} ${lines.join(" | ")}`] : [];
-      });
-      return `#${cue.index} ${clock(cue.startMs)} ${texts.join(" / ")}`;
-    })
-    .join("\n");
-}
 
 function sceneProblem(scenes: Analysis["scenes"], lastCue: number): string | null {
   let next = 1;

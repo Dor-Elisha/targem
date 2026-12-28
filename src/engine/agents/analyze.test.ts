@@ -3,18 +3,13 @@ import { textReply } from "@/providers/fakes";
 import { testContext } from "@tests/fixtures/context";
 import { cue } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, glossary } from "@tests/fixtures/episode";
-import { analyze, renderCues, type Analysis } from "./analyze";
+import { analyze, type Analysis } from "./analyze";
 
 const good = analysisOf(alignedCues, [8, 20]);
 const withCues = (cues: Analysis["cues"]): Analysis => ({ ...good, cues });
 const withScenes = (...ranges: [number, number][]): Analysis => ({
   ...good,
   scenes: ranges.map(([first, last]) => ({ first, last, summary: "" })),
-});
-
-it("writes each cue with its time and every language", () => {
-  const cues = [{ ...cue(12, 41_250, 43_000, "Where were you?", "Tell me."), refs: { ara: ["أين كنتِ؟"] } }];
-  expect(renderCues(cues)).toBe("#12 00:41.2 ENG Where were you? | Tell me. / ARA أين كنتِ؟");
 });
 
 it("sends the glossary before the cues", async () => {

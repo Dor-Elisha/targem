@@ -1,4 +1,5 @@
 import type { Analysis, CueAnalysis } from "@/engine/agents/analyze";
+import type { TranslatedCue } from "@/engine/agents/translate";
 import type { Glossary } from "@/engine/glossary";
 import type { AlignedCue, Cue } from "@/engine/types";
 import { twentyCues } from "./cues";
@@ -30,4 +31,14 @@ export function analysisOf(cues: Cue[], sceneEnds: number[] = [cues.length]): An
     cues: cues.map((cue) => cueAnalysis(cue.index)),
     additions: { characters: [], terms: [] },
   };
+}
+
+/** A finished translation of the cues from `first` to `last`. */
+export function hebrewFor(first: number, last: number): TranslatedCue[] {
+  return Array.from({ length: last - first + 1 }, (_, i) => ({
+    cue: first + i,
+    lines: [`שורה ${first + i}`],
+    confidence: "high",
+    note: null,
+  }));
 }
