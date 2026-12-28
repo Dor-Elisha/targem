@@ -22,18 +22,20 @@ export function parseSrt(text: string): Cue[] {
   for (const block of blocks) {
     const match = TIMING.exec(block);
     if (!match) continue;
-    const body = block.slice(match.index + match[0].length);
+    const lines = block
+      .slice(match.index + match[0].length)
+      .replace(MARKUP, "")
+      .replace(DIRECTION_MARKS, "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length === 0) continue;
     cues.push({
       index: cues.length + 1,
       time: match[0].trim(),
       startMs: toMs(match[1], match[2], match[3], match[4]),
       endMs: toMs(match[5], match[6], match[7], match[8]),
-      lines: body
-        .replace(MARKUP, "")
-        .replace(DIRECTION_MARKS, "")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean),
+      lines,
     });
   }
   return cues;

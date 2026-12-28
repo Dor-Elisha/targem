@@ -24,3 +24,9 @@ it("drops direction marks and blank display lines", () => {
 it("returns no cues for an ASS file", () => {
   expect(parseSrt("[Script Info]\nTitle: x\n\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Hi")).toEqual([]);
 });
+
+it("skips a cue that shows nothing, so nothing has to be translated for it", () => {
+  const cues = parseSrt("1\n00:00:01,000 --> 00:00:02,000\n<i></i>\n\n2\n00:00:03,000 --> 00:00:04,000\nHi");
+  expect(cues).toHaveLength(1);
+  expect(cues[0]).toMatchObject({ index: 1, lines: ["Hi"] });
+});
