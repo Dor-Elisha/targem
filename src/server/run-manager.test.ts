@@ -1,127 +1,186 @@
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { RUN_CAP_USD } from "@/engine/budget";
 import { RunStopped } from "@/engine/errors";
+import { newRun } from "@/engine/new-run";
 import type { EngineDeps } from "@/engine/ports";
-import { FakeAddon, FakeModel, FakeSource } from "@/providers/fakes";
-import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
-import { RunManager } from "./run-manager";
+import type { RunRecord } from "@/engine/run";
+import { createDemoDeps } from "@/providers/demo";
+import { FakeAddon } from "@/providers/fakes";
+import { MemoryKv } from "@/providers/kv";
+import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
+import { Access, type Guest } from "./access";
+import { RunManager, type Person, type StartResult } from "./run-manager";
 
-const newRun = { title: "Quiet Harbor", target: { imdb: "tt1000001", season: 1, episode: 2 } };
-let runs: FileRunStore;
+const owner: Person = { kind: "owner" };
+const asGuest = (guest: Guest): Person => ({ kind: "guest", guest });
+const episode = (number = 1, imdb = "tt0000001") => ({ title: "Quiet Harbor", target: { imdb, season: 1, episode: number } });
+/** The invented series has no English subtitles for this one. */
+const withoutEnglish = episode(12);
+
+let now: number;
+let runs: KvRunStore;
+let access: Access;
 let addon: FakeAddon;
-let deps: EngineDeps;
+let launched: string[];
+let manager: RunManager;
+let createDeps: () => EngineDeps;
 
-beforeEach(async () => {
-  const root = await mkdtemp(path.join(tmpdir(), "targem-"));
-  runs = new FileRunStore(root);
+beforeEach(() => {
+  now = 0;
+  const kv = new MemoryKv(() => now);
+  runs = new KvRunStore(kv);
+  access = new Access(kv);
   addon = new FakeAddon();
-  addon.listError = new RunStopped("provider_error", "Offline");
-  deps = {
-    model: new FakeModel({}),
-    source: new FakeSource({ series: [], episodes: [], subtitles: [] }),
-    addon,
-    runs,
-    glossaries: new FileGlossaryStore(root),
-    wait: async () => undefined,
-  };
+  launched = [];
+  const deps = { ...createDemoDeps({ runs, glossaries: new KvGlossaryStore(kv) }, 0), addon };
+  createDeps = () => deps;
+  manager = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch: async (id) => void launched.push(id) });
 });
 
-/** Holds the run at its first step until released. */
-function hold() {
-  const gate = Promise.withResolvers<void>();
-  const list = addon.list.bind(addon);
-  addon.list = async () => {
-    await gate.promise;
-    return list();
-  };
-  return gate.resolve;
+const invite = async (episodes = 3) => (await access.invite("Noa", episodes)).guest;
+const usage = async () => (await access.list()).map(({ used }) => used);
+
+function idOf(result: StartResult): string {
+  if (!result.ok) throw new Error(`expected the run to start: ${result.error}`);
+  return result.id;
 }
 
-async function collect(manager: RunManager, id: string, from = 0) {
-  const received = [];
-  for await (const item of manager.follow(id, from)) received.push(item);
-  return received;
+async function finish(id: string): Promise<RunRecord> {
+  for (let isFirst = true; !(await manager.advance(id, isFirst)); isFirst = false);
+  const run = await runs.get(id);
+  if (!run) throw new Error("expected a run");
+  return run;
 }
-const idOf = (result: Awaited<ReturnType<RunManager["start"]>>) => {
-  if (!result.ok) throw new Error("expected the run to start");
-  return result.id;
+
+const stopWith = async (run: RunRecord, reason: "budget" | "provider_error") => {
+  await runs.save({ ...run, spentUsd: 2.5, status: "stopped", stop: { reason, message: "" } });
 };
 
-it("starts only one of two runs requested at the same moment", async () => {
-  const release = hold();
-  const manager = new RunManager(runs, () => deps);
-  const [first, second] = await Promise.all([manager.start(newRun), manager.start(newRun)]);
-  expect(first.ok).toBe(true);
-  expect(second).toEqual({ ok: false, activeId: idOf(first) });
+it("launches one of two runs that a guest asked for at the same moment", async () => {
+  const mine = manager.as(asGuest(await invite()));
+  const [first, second] = await Promise.all([mine.start(episode(1)), mine.start(episode(2, "tt0000002"))]);
+  expect(second).toEqual({ ok: false, activeId: idOf(first), error: "Another episode is being translated" });
   expect(await runs.list()).toHaveLength(1);
-  release();
-  await collect(manager, idOf(first));
+  expect(launched).toEqual([idOf(first)]);
 });
 
-it("sends stored and live events once each, from any point", async () => {
-  const release = hold();
-  const manager = new RunManager(runs, () => deps);
-  const id = idOf(await manager.start(newRun));
-  const early = collect(manager, id);
-  release();
-  const all = await early;
-  expect(all.map((item) => item.event.type)).toEqual(["stopped"]);
-
-  await manager.resume(id);
-  const resumed = await collect(manager, id);
-  expect(resumed.map((item) => [item.id, item.event.type])).toEqual([[0, "stopped"], [1, "stopped"]]);
-  expect(await collect(manager, id)).toEqual(resumed);
-  expect((await collect(manager, id, 1)).map((item) => item.id)).toEqual([1]);
+it("translates a series for one person at a time, without telling who", async () => {
+  const [noa, amit] = [manager.as(asGuest(await invite())), manager.as(asGuest(await invite()))];
+  const first = idOf(await noa.start(episode(1)));
+  const refused = { ok: false, activeId: null, error: "This series is being translated right now. Try again in a few minutes" };
+  await expect(amit.start(episode(2))).resolves.toEqual(refused);
+  await expect(amit.start(episode(1, "tt0000002"))).resolves.toMatchObject({ ok: true });
+  await finish(first);
+  await expect(noa.start(episode(3))).resolves.toMatchObject({ ok: true });
 });
 
-it("is free again when a run ends", async () => {
-  const manager = new RunManager(runs, () => deps);
-  const id = idOf(await manager.start(newRun));
-  await collect(manager, id);
-  await expect(manager.get(id)).resolves.toMatchObject({ status: "stopped" });
-  await expect(manager.start(newRun)).resolves.toMatchObject({ ok: true });
+it("counts an episode once its subtitles were found, and stops at the last one", async () => {
+  const guest = await invite(1);
+  const mine = manager.as(asGuest(guest));
+  const failed = await finish(idOf(await mine.start(withoutEnglish)));
+  expect(failed.stop?.reason).toBe("no_english");
+  expect(await usage()).toEqual([0]);
+
+  const id = idOf(await mine.start(episode(1)));
+  expect(await usage()).toEqual([0]);
+  await manager.advance(id, true);
+  expect(await usage()).toEqual([1]);
+  expect((await finish(id)).status).toBe("uploaded");
+  expect(await usage()).toEqual([1]);
+
+  const noneLeft = { ok: false, activeId: null, error: "You have used all your episodes" };
+  await expect(mine.start(episode(2))).resolves.toEqual(noneLeft);
+  // The run that found no subtitles was never counted, so it cannot be used to get another episode.
+  await expect(mine.resume(failed.id)).resolves.toEqual(noneLeft);
+  await expect(manager.as(owner).start(episode(2))).resolves.toMatchObject({ ok: true });
 });
 
-it("shows a run left over from an earlier process as interrupted", async () => {
-  const { id } = await runs.create(newRun);
-  const manager = new RunManager(runs, () => deps);
-  await expect(manager.get(id)).resolves.toMatchObject({ status: "interrupted" });
-  await expect(manager.list()).resolves.toMatchObject([{ status: "interrupted" }]);
+it("lets a guest resume a counted run without counting it again", async () => {
+  const mine = manager.as(asGuest(await invite(1)));
+  const id = idOf(await mine.start(episode(1)));
+  await manager.advance(id, true);
+  now += 601_000;
+  await expect(mine.get(id)).resolves.toMatchObject({ status: "interrupted" });
+  await expect(mine.resume(id)).resolves.toEqual({ ok: true, id });
+  expect((await finish(id)).status).toBe("uploaded");
+  expect(await usage()).toEqual([1]);
 });
 
-it("resumes any run except a finished or unknown one", async () => {
-  const run = await runs.create(newRun);
-  const manager = new RunManager(runs, () => deps);
-  await expect(manager.resume(run.id)).resolves.toEqual({ ok: true, id: run.id });
-  await collect(manager, run.id);
+it("raises the limit of a run only for the owner, and only when it was reached", async () => {
+  const guest = await invite();
+  const run = newRun(episode(), guest.id);
+  await stopWith(run, "budget");
+  await expect(manager.as(asGuest(guest)).resume(run.id)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("one run allows") });
+  expect(launched).toEqual([]);
 
-  await runs.save({ ...run, status: "uploaded" });
-  await expect(manager.resume(run.id)).resolves.toEqual({ ok: false, activeId: null });
-  await expect(manager.resume("unknown")).resolves.toEqual({ ok: false, activeId: null });
-  await expect(manager.start(newRun)).resolves.toMatchObject({ ok: true });
+  await expect(manager.as(owner).resume(run.id)).resolves.toMatchObject({ ok: true });
+  await expect(runs.get(run.id)).resolves.toMatchObject({ capUsd: 2.5 + RUN_CAP_USD, status: "running", startedBy: guest.id });
+  await finish(run.id);
+
+  const other = newRun(episode(3));
+  await stopWith(other, "provider_error");
+  await manager.as(owner).resume(other.id);
+  await expect(runs.get(other.id)).resolves.toMatchObject({ capUsd: RUN_CAP_USD });
 });
 
-it("gives a run that reached its limit a new allowance, and only then", async () => {
-  const run = await runs.create(newRun);
-  const manager = new RunManager(runs, () => deps);
-  await runs.save({ ...run, spentUsd: 2.5, status: "stopped", stop: { reason: "provider_error", message: "" } });
-  await manager.resume(run.id);
-  await collect(manager, run.id);
-  await expect(manager.get(run.id)).resolves.toMatchObject({ capUsd: RUN_CAP_USD });
+it("shows guests their own runs and the owner all of them", async () => {
+  const [noa, amit] = [await invite(), await invite()];
+  const id = idOf(await manager.as(asGuest(noa)).start(episode()));
+  await finish(id);
+  const stranger = manager.as(asGuest(amit));
+  await expect(stranger.get(id)).resolves.toBeNull();
+  await expect(stranger.list()).resolves.toEqual([]);
+  await expect(stranger.events(id)).resolves.toEqual([]);
+  await expect(stranger.resume(id)).resolves.toMatchObject({ ok: false, activeId: null });
+  await expect(manager.as(owner).list()).resolves.toMatchObject([{ id }]);
+  await expect(manager.as(asGuest(noa)).get(id)).resolves.toMatchObject({ status: "uploaded" });
+});
 
-  await runs.save({ ...run, spentUsd: 2.5, status: "stopped", stop: { reason: "budget", message: "" } });
-  await manager.resume(run.id);
-  await collect(manager, run.id);
-  await expect(manager.get(run.id)).resolves.toMatchObject({ capUsd: 2.5 + RUN_CAP_USD });
+it("keeps a long run alive by renewing its place with every slice", async () => {
+  const mine = manager.as(owner);
+  const id = idOf(await mine.start(episode()));
+  await manager.advance(id, true);
+  now += 500_000;
+  await manager.advance(id, false);
+  now += 500_000;
+  await expect(mine.get(id)).resolves.toMatchObject({ status: "running" });
+});
+
+it("drops a late slice of a run whose place was taken", async () => {
+  const mine = manager.as(owner);
+  const old = idOf(await mine.start(episode(1)));
+  now += 601_000;
+  const current = idOf(await mine.start(episode(2)));
+  await expect(manager.advance(old, false)).resolves.toBe(true);
+  await expect(runs.events(old)).resolves.toEqual([]);
+  await expect(mine.get(current)).resolves.toMatchObject({ status: "running" });
+});
+
+it("does not resume a run that is active, finished or unknown", async () => {
+  const mine = manager.as(owner);
+  const id = idOf(await mine.start(episode()));
+  await expect(mine.resume(id)).resolves.toMatchObject({ ok: false, activeId: id });
+  await finish(id);
+  await expect(mine.resume(id)).resolves.toMatchObject({ ok: false, activeId: null });
+  await expect(mine.resume("unknown")).resolves.toMatchObject({ ok: false, activeId: null });
+  expect(launched).toEqual([id]);
+});
+
+it("is free again when a run stops or could not be launched", async () => {
+  addon.listError = new RunStopped("provider_error", "Offline");
+  const mine = manager.as(owner);
+  expect((await finish(idOf(await mine.start(episode())))).status).toBe("stopped");
+
+  const broken = new RunManager({ runs, access, kv: new MemoryKv(), createDeps, launch: async () => Promise.reject(new Error("queue")) });
+  await expect(broken.as(owner).start(episode())).rejects.toThrow("queue");
+  expect((await broken.as(owner).list()).map(({ status }) => status).sort()).toEqual(["interrupted", "stopped"]);
+  await expect(broken.as(owner).start(episode())).rejects.toThrow("queue");
 });
 
 it("creates nothing when the settings are missing", async () => {
-  const manager = new RunManager(runs, () => {
+  createDeps = () => {
     throw new Error("Missing settings");
-  });
-  await expect(manager.start(newRun)).rejects.toThrow("Missing settings");
+  };
+  await expect(manager.as(owner).start(episode())).rejects.toThrow("Missing settings");
   expect(await runs.list()).toEqual([]);
 });

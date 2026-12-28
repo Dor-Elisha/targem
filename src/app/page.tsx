@@ -1,14 +1,18 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { AccessPanel } from "@/components/AccessPanel";
+import { LockedButton } from "@/components/LockedButton";
 import { RunList } from "@/components/RunList";
 import { StartForm } from "@/components/StartForm";
 import { episodeName } from "@/engine/episode";
-import { demoRun, runManager } from "@/server/services";
+import { countEpisodes } from "@/lib/invites";
+import { currentViewer, servicesFor, settings } from "@/server/services";
 
 export default async function HomePage() {
   await connection();
-  const runs = await runManager().list();
-  const demo = demoRun();
+  const viewer = await currentViewer();
+  const { runs, demo } = servicesFor(viewer);
+  const left = viewer.kind === "guest" ? Math.max(0, viewer.guest.episodes - viewer.guest.used) : null;
   return (
     <>
       <h1 className="text-3xl font-semibold">Translate an episode to Hebrew</h1>
@@ -17,9 +21,31 @@ export default async function HomePage() {
           ? `This is a demo. It replays a real translation of ${episodeName(demo)} in about 40 seconds instead of 4 minutes. Nothing new is translated or uploaded.`
           : "Search for a series and choose an episode. The subtitles appear in Stremio when the run ends."}
       </p>
-      <StartForm shortcut={demo && { label: episodeName(demo), series: demo.series }} />
-      <RunList runs={runs} />
-      {demo && <AccessPanel />}
+      {viewer.kind === "guest" && left !== null && (
+        <p className="mt-2 font-medium">
+          {left} of {countEpisodes(viewer.guest.episodes)} left
+        </p>
+      )}
+      {viewer.kind === "owner" && settings().access && (
+        <p className="mt-2">
+          <Link href="/admin" className="inline-flex min-h-11 items-center text-accent underline underline-offset-4">
+            Manage access
+          </Link>
+        </p>
+      )}
+      <StartForm shortcut={demo && { label: episodeName(demo), series: demo.series }} canTranslate={left !== 0} />
+      <RunList runs={await runs.list()} />
+      {viewer.kind === "visitor" && !viewer.hadInvite && (
+        <AccessPanel title="Want to use it for real?" reason="Translating other episodes is locked.">
+          <LockedButton>Use real scenario</LockedButton>
+        </AccessPanel>
+      )}
+      {viewer.kind === "visitor" && viewer.hadInvite && (
+        <AccessPanel title="Your invite no longer works" reason="You are back in the demo." />
+      )}
+      {left === 0 && (
+        <AccessPanel title="You have used all your episodes" reason="Your subtitles stay here, and you can still download them." />
+      )}
     </>
   );
 }

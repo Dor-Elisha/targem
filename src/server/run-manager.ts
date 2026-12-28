@@ -1,132 +1,142 @@
 import { RUN_CAP_USD } from "@/engine/budget";
 import type { Episode } from "@/engine/episode";
-import { runPipeline } from "@/engine/pipeline";
+import { newRun } from "@/engine/new-run";
+import { advanceRun } from "@/engine/pipeline";
 import type { EngineDeps, RunStore } from "@/engine/ports";
-import type { RunRecord } from "@/engine/run";
+import { OWNER, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
+import type { Kv } from "@/providers/kv";
+import type { Access, Guest } from "./access";
 
-export type StartResult = { ok: true; id: string } | { ok: false; activeId: string | null; error?: string };
-export type NumberedEvent = { id: number; event: RunEvent };
+export type Person = { kind: "owner" } | { kind: "guest"; guest: Guest };
+export type StartResult = { ok: true; id: string } | { ok: false; activeId: string | null; error: string };
 
 /** What pages and routes need, whether runs are real or replayed. */
-export type Runs = Pick<RunManager, "start" | "resume" | "get" | "list" | "events" | "follow">;
-
-/** The run in progress. Its list starts with the stored events, so positions match the file. */
-class ActiveRun {
-  readonly events: RunEvent[] = [];
-  id: string | null = null;
-  done = false;
-  private signal = Promise.withResolvers<void>();
-
-  constructor(readonly prepared: Promise<string | null>) {}
-
-  get changed(): Promise<void> {
-    return this.signal.promise;
-  }
-
-  add(event: RunEvent): void {
-    this.events.push(event);
-    this.notify();
-  }
-
-  finish(): void {
-    this.done = true;
-    this.notify();
-  }
-
-  private notify(): void {
-    this.signal.resolve();
-    this.signal = Promise.withResolvers<void>();
-  }
+export interface Runs {
+  start(episode: Episode): Promise<StartResult>;
+  resume(id: string): Promise<StartResult>;
+  get(id: string): Promise<RunRecord | null>;
+  list(): Promise<RunRecord[]>;
+  events(id: string, from?: number): Promise<RunEvent[]>;
 }
 
-/** Runs one episode at a time and lets any number of pages follow it. */
+type Options = {
+  runs: RunStore;
+  access: Access;
+  kv: Kv;
+  createDeps: () => EngineDeps;
+  /** Gets `advance` called until the run is done, without waiting for it. */
+  launch: (runId: string) => Promise<void>;
+};
+
+/** Longer than any slice may take. A run that stays silent for this long was cut off. */
+const LOCK_SECONDS = 600;
+
+const personLock = (startedBy: string) => `lock:by:${startedBy}`;
+const seriesLock = (imdb: string) => `lock:series:${imdb}`;
+const idOf = (person: Person) => (person.kind === "owner" ? OWNER : person.guest.id);
+const refuse = (error: string, activeId: string | null = null): StartResult => ({ ok: false, activeId, error });
+
+/** Decides who may run what, and does the work of a run slice by slice. */
 export class RunManager {
-  private active: ActiveRun | null = null;
+  constructor(private readonly options: Options) {}
 
-  constructor(
-    private readonly runs: RunStore,
-    private readonly createDeps: () => EngineDeps,
-  ) {}
-
-  start(episode: Episode): Promise<StartResult> {
-    return this.claim(() => this.runs.create(episode));
+  /** Everything one person may see and do. */
+  as(person: Person): Runs {
+    const { runs } = this.options;
+    const canSee = (run: RunRecord) => person.kind === "owner" || run.startedBy === person.guest.id;
+    const find = async (id: string) => {
+      const run = await runs.get(id);
+      return run && canSee(run) ? run : null;
+    };
+    return {
+      start: (episode) => this.begin(newRun(episode, idOf(person)), person),
+      resume: async (id) => this.resume(await find(id), person),
+      get: async (id) => {
+        const run = await find(id);
+        return run && ((await this.withLiveStatus([run]))[0] ?? null);
+      },
+      list: async () => this.withLiveStatus((await runs.list()).filter(canSee)),
+      events: async (id, from) => ((await find(id)) ? runs.events(id, from) : []),
+    };
   }
 
-  /** Fails with no active id when the run is unknown or already uploaded. */
-  resume(id: string): Promise<StartResult> {
-    return this.claim(async () => {
-      const run = await this.runs.get(id);
-      if (!run || run.status === "uploaded") return null;
-      const capUsd = run.stop?.reason === "budget" ? run.spentUsd + RUN_CAP_USD : run.capUsd;
-      const resumed: RunRecord = { ...run, capUsd, status: "running", stop: null };
-      await this.runs.save(resumed);
-      return resumed;
-    });
+  /** Does the next piece of work. True when nothing is left to do. */
+  async advance(id: string, isFirst: boolean): Promise<boolean> {
+    const { runs, access, createDeps } = this.options;
+    const run = await runs.get(id);
+    if (!run || !(await this.renew(run))) return true;
+    const { isDone } = await advanceRun(createDeps(), id, { isFirst });
+    if (isDone) await this.release(run);
+    // The first slice ends when the subtitles were found. From here on the episode costs something.
+    else if (run.startedBy !== OWNER) await access.charge(run.startedBy, id);
+    return isDone;
   }
 
-  async get(id: string): Promise<RunRecord | null> {
-    const run = await this.runs.get(id);
-    return run && this.withLiveStatus(run);
+  /** Frees the place of a run that failed in an unexpected way, so that it can be resumed at once. */
+  async abandon(id: string): Promise<void> {
+    const run = await this.options.runs.get(id);
+    if (run) await this.release(run);
   }
 
-  async list(): Promise<RunRecord[]> {
-    return (await this.runs.list()).map((run) => this.withLiveStatus(run));
+  private async resume(run: RunRecord | null, person: Person): Promise<StartResult> {
+    if (!run || run.status === "uploaded") return refuse("This run cannot be resumed");
+    const isOverLimit = run.stop?.reason === "budget";
+    if (isOverLimit && person.kind === "guest") return refuse("This episode needs more work than one run allows");
+    const capUsd = isOverLimit ? run.spentUsd + RUN_CAP_USD : run.capUsd;
+    return this.begin({ ...run, capUsd, status: "running", stop: null }, person);
   }
 
-  events(id: string): Promise<RunEvent[]> {
-    return this.runs.events(id);
-  }
-
-  /** Yields the events of a run from a position on. For the active run it goes on until the run ends. */
-  async *follow(id: string, from = 0): AsyncGenerator<NumberedEvent> {
-    const { active } = this;
-    const live = active?.id === id ? active : null;
-    const events = live?.events ?? (await this.runs.events(id));
-    let next = from;
-    for (;;) {
-      for (let event = events[next]; event; event = events[next]) yield { id: next++, event };
-      if (!live || live.done) return;
-      await live.changed;
+  private async begin(run: RunRecord, person: Person): Promise<StartResult> {
+    const { runs, access, kv, createDeps, launch } = this.options;
+    // Fails here when a setting is missing, before anything is stored.
+    createDeps();
+    const lock = { onlyIfNew: true, ttlSeconds: LOCK_SECONDS };
+    if (!(await kv.set(personLock(run.startedBy), run.id, lock))) {
+      return refuse("Another episode is being translated", await kv.get(personLock(run.startedBy)));
     }
-  }
-
-  private async claim(prepare: () => Promise<RunRecord | null>): Promise<StartResult> {
-    if (this.active) return { ok: false, activeId: await this.active.prepared };
-    const deps = this.createDeps();
-    // Set before the first await, so a second request in the same moment finds it.
-    const active = new ActiveRun(prepare().then((run) => run?.id ?? null));
-    this.active = active;
     try {
-      const id = await active.prepared;
-      if (id === null) {
-        this.active = null;
-        return { ok: false, activeId: null };
+      if (!(await kv.set(seriesLock(run.target.imdb), run.id, lock))) {
+        await this.release(run);
+        return refuse("This series is being translated right now. Try again in a few minutes");
       }
-      active.events.push(...(await this.runs.events(id)));
-      active.id = id;
-      void this.execute(active, id, deps);
-      return { ok: true, id };
+      // Checked while holding the place, so two requests cannot both take the last episode.
+      if (person.kind === "guest" && !(await access.canUse(person.guest, run.id))) {
+        await this.release(run);
+        return refuse("You have used all your episodes");
+      }
+      await runs.save(run);
+      await launch(run.id);
+      return { ok: true, id: run.id };
     } catch (error) {
-      this.active = null;
+      await this.release(run);
       throw error;
     }
   }
 
-  private async execute(active: ActiveRun, id: string, deps: EngineDeps): Promise<void> {
-    try {
-      await runPipeline(deps, id, (event) => active.add(event));
-    } catch (error) {
-      // The record could not be written. It stays "running" on disk, which reads as interrupted.
-      console.error(`Run ${id} could not be saved:`, error);
-    } finally {
-      this.active = null;
-      active.finish();
-    }
+  /** False when another run has taken the place of this one in the meantime. */
+  private async renew(run: RunRecord): Promise<boolean> {
+    const { kv } = this.options;
+    const keys = [personLock(run.startedBy), seriesLock(run.target.imdb)];
+    const holders = await kv.getMany(keys);
+    if (holders.some((holder) => holder !== null && holder !== run.id)) return false;
+    await Promise.all(keys.map((key) => kv.set(key, run.id, { ttlSeconds: LOCK_SECONDS })));
+    return true;
   }
 
-  private withLiveStatus(run: RunRecord): RunRecord {
-    const isLeftOver = run.status === "running" && this.active?.id !== run.id;
-    return isLeftOver ? { ...run, status: "interrupted" } : run;
+  private async release(run: RunRecord): Promise<void> {
+    const { kv } = this.options;
+    await kv.release(personLock(run.startedBy), run.id);
+    await kv.release(seriesLock(run.target.imdb), run.id);
+  }
+
+  /** A stored run that says "running" but holds no place was cut off. */
+  private async withLiveStatus(runs: RunRecord[]): Promise<RunRecord[]> {
+    const running = runs.filter((run) => run.status === "running");
+    const holders = await this.options.kv.getMany(running.map((run) => personLock(run.startedBy)));
+    return runs.map((run) => {
+      const isLeftOver = run.status === "running" && holders[running.indexOf(run)] !== run.id;
+      return isLeftOver ? { ...run, status: "interrupted" } : run;
+    });
   }
 }

@@ -17,8 +17,12 @@ const runSummarySchema = z.object({
   conflicts: z.array(z.string()),
 });
 
+/** Who started a run, when it was not a guest. */
+export const OWNER = "owner";
+
 export const runRecordSchema = z.object({
   id: z.string(),
+  startedBy: z.string().default(OWNER),
   title: z.string(),
   target: episodeRefSchema,
   capUsd: z.number(),

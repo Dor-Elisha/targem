@@ -1,7 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import type { Budget } from "./budget";
-import type { Episode } from "./episode";
 import type { Glossary } from "./glossary";
 import type { RunRecord } from "./run";
 import type { AgentName, EpisodeRef, RunEvent, RunEventBody } from "./types";
@@ -47,7 +46,6 @@ export interface Addon {
 
 
 export interface RunStore {
-  create(episode: Episode): Promise<RunRecord>;
   get(id: string): Promise<RunRecord | null>;
   /** Newest first. */
   list(): Promise<RunRecord[]>;
@@ -56,7 +54,8 @@ export interface RunStore {
   readCheckpoint<T>(id: string, name: string, schema: z.ZodType<T>): Promise<T | null>;
   writeCheckpoint(id: string, name: string, value: unknown): Promise<void>;
   appendEvent(id: string, event: RunEvent): Promise<void>;
-  events(id: string): Promise<RunEvent[]>;
+  /** All events, or those from a position on. */
+  events(id: string, from?: number): Promise<RunEvent[]>;
 }
 
 export interface GlossaryStore {

@@ -8,12 +8,14 @@ import { SeriesSearch } from "./SeriesSearch";
 type StartFormProps = {
   /** The one episode the demo can play, offered without searching. */
   shortcut?: { label: string; series: SeriesSuggestion };
+  /** False when a guest has no episodes left. Finished episodes can still be downloaded. */
+  canTranslate: boolean;
 };
 
 /** Two stages: find the series, then choose one of its episodes. */
-export function StartForm({ shortcut }: StartFormProps) {
+export function StartForm({ shortcut, canTranslate }: StartFormProps) {
   const [series, setSeries] = useState<SeriesSuggestion | null>(null);
-  if (series) return <ChosenSeries series={series} onChange={() => setSeries(null)} />;
+  if (series) return <ChosenSeries series={series} canTranslate={canTranslate} onChange={() => setSeries(null)} />;
   return (
     <>
       <SeriesSearch onChoose={setSeries} />

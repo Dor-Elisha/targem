@@ -156,10 +156,10 @@ function translateReply(request: string): Anthropic.Message {
 }
 
 class DemoModel implements ModelClient {
-  constructor(private readonly wait: EngineDeps["wait"]) {}
+  constructor(private readonly think: () => Promise<void>) {}
 
   async send(agent: AgentName, { messages }: ModelParams): Promise<Anthropic.Message> {
-    await this.wait(THINKING_MS);
+    await this.think();
     const content = messages[0]?.content;
     const texts = Array.isArray(content) ? content.flatMap((block) => (block.type === "text" ? [block.text] : [])) : [];
     switch (agent) {
@@ -180,7 +180,7 @@ class DemoModel implements ModelClient {
 }
 
 /** Everything the app needs, with nothing real behind it. */
-export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossaryStore }) {
+export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossaryStore }, thinkingMs = THINKING_MS) {
   const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const episodes = SERIES.flatMap(({ id, seasons }) =>
     seasons.flatMap((length, i) =>
@@ -204,5 +204,5 @@ export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossarySto
         return { ref, text: subtitles, file: { id, lang: "eng", fileName: `${id}.srt`, url: `https://subs.strem.io/${id}` } };
       }),
   });
-  return { ...stores, wait, source, addon: new FakeAddon(), model: new DemoModel(wait) } satisfies EngineDeps;
+  return { ...stores, wait, source, addon: new FakeAddon(), model: new DemoModel(() => wait(thinkingMs)) } satisfies EngineDeps;
 }

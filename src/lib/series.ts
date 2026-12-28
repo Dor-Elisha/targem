@@ -13,7 +13,7 @@ export interface SeriesCatalog {
   listAllEpisodes(imdb: string): Promise<EpisodeInfo[]>;
 }
 
-/** `cloud`: already uploaded. `demo`: not the episode that the demo plays. */
+/** Why an episode cannot be translated. `cloud`: already uploaded, so it can be downloaded. `demo`: not the one the demo plays. */
 export type EpisodeBlock = "cloud" | "demo";
 export type EpisodeOption = { episode: number; name: string; blockedBy: EpisodeBlock | null };
 export type Season = { season: number; episodes: EpisodeOption[] };

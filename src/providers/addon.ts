@@ -2,6 +2,7 @@ import { z } from "zod";
 import { RunStopped } from "@/engine/errors";
 import type { Addon, AddonEntry } from "@/engine/ports";
 import type { EpisodeRef } from "@/engine/types";
+import { subtitleFileName } from "@/lib/subtitles";
 
 const TIMEOUT_MS = 45_000;
 
@@ -12,12 +13,6 @@ const listing = z.object({
 });
 
 const failure = (message: string) => new RunStopped("provider_error", message);
-
-function fileName({ title, season, episode }: AddonEntry): string {
-  const words = title.replace(/[^A-Za-z0-9]+/g, ".").replace(/^\.|\.$/g, "") || "episode";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${words}.S${pad(season)}E${pad(episode)}.he.srt`;
-}
 
 /** The private Stremio addon. Its address contains a key, so it never appears in an error. */
 export class StremioAddon implements Addon {
@@ -39,7 +34,7 @@ export class StremioAddon implements Addon {
 
   async upload(entry: AddonEntry & { srt: string; kitsuId: string | null }): Promise<void> {
     const { imdb, season, episode, title, srt, kitsuId } = entry;
-    await this.post("upload", { imdb, season, episode, title, name: fileName(entry), kitsu: kitsuId, text: srt });
+    await this.post("upload", { imdb, season, episode, title, name: subtitleFileName(entry), kitsu: kitsuId, text: srt });
   }
 
   async read({ imdb, season, episode }: EpisodeRef): Promise<string | null> {

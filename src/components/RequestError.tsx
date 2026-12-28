@@ -1,9 +1,7 @@
 import Link from "next/link";
-import type { PostResult } from "@/lib/post-run";
+import type { Failure } from "@/lib/send-json";
 
-type RequestErrorProps = { failure: Extract<PostResult, { ok: false }> | null };
-
-export function RequestError({ failure }: RequestErrorProps) {
+export function RequestError({ failure }: { failure: Failure | null }) {
   return (
     <div role="alert" className="text-bad">
       {failure && (

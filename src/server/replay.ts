@@ -2,19 +2,14 @@ import { episodeName, isSameEpisode, type Episode } from "@/engine/episode";
 import type { RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
 import type { Recording } from "@/recordings";
-import type { NumberedEvent, Runs, StartResult } from "./run-manager";
-
-type Clock = { now: () => number; wait: (ms: number) => Promise<void> };
+import type { Runs, StartResult } from "./run-manager";
 
 /** The recorded run took over four minutes. Every wait is shortened by the same factor. */
 export const REPLAY_MS = 40_000;
 
 const RUN_ID = /^demo-([0-9a-z]{8})$/;
 
-const systemClock: Clock = {
-  now: Date.now,
-  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-};
+export const isReplay = (id: string): boolean => RUN_ID.test(id);
 
 /**
  * Plays a recorded run in a shorter time, with the original proportions. The id of a replay holds the moment it started, and everything
@@ -27,7 +22,7 @@ export class ReplayRuns implements Runs {
 
   constructor(
     private readonly recording: Recording,
-    private readonly clock: Clock = systemClock,
+    private readonly now: () => number = Date.now,
   ) {
     this.recordedAt = Date.parse(recording.run.createdAt);
     const recorded = recording.events.map(({ at }) => Date.parse(at) - this.recordedAt);
@@ -40,12 +35,12 @@ export class ReplayRuns implements Runs {
     if (!isSameEpisode(target, run.target)) {
       return { ok: false, activeId: null, error: `Only ${episodeName(run)} is in the demo` };
     }
-    return { ok: true, id: this.idOf(this.clock.now()) };
+    return { ok: true, id: this.idOf(this.now()) };
   }
 
   /** A replay never stops early, so there is nothing to resume. */
   async resume(): Promise<StartResult> {
-    return { ok: false, activeId: null };
+    return { ok: false, activeId: null, error: "This run cannot be resumed" };
   }
 
   async get(id: string): Promise<RunRecord | null> {
@@ -62,22 +57,10 @@ export class ReplayRuns implements Runs {
     return original ? [original] : [];
   }
 
-  async events(id: string): Promise<RunEvent[]> {
+  async events(id: string, from = 0): Promise<RunEvent[]> {
     const startedAt = this.startOf(id);
     if (startedAt === null) return [];
-    return this.eventsFrom(startedAt).slice(0, this.countPast(startedAt));
-  }
-
-  async *follow(id: string, from = 0): AsyncGenerator<NumberedEvent> {
-    const startedAt = this.startOf(id);
-    if (startedAt === null) return;
-    for (const [index, event] of this.eventsFrom(startedAt).entries()) {
-      if (index < from) continue;
-      const due = Date.parse(event.at);
-      // A timer may fire slightly early.
-      while (this.clock.now() < due) await this.clock.wait(due - this.clock.now());
-      yield { id: index, event };
-    }
+    return this.eventsFrom(startedAt).slice(from, this.countPast(startedAt));
   }
 
   private idOf(startedAt: number): string {
@@ -87,11 +70,11 @@ export class ReplayRuns implements Runs {
   private startOf(id: string): number | null {
     const encoded = RUN_ID.exec(id)?.[1];
     const startedAt = encoded === undefined ? NaN : parseInt(encoded, 36);
-    return startedAt <= this.clock.now() ? startedAt : null;
+    return startedAt <= this.now() ? startedAt : null;
   }
 
   private countPast(startedAt: number): number {
-    const elapsed = this.clock.now() - startedAt;
+    const elapsed = this.now() - startedAt;
     return this.offsets.filter((offset) => offset <= elapsed).length;
   }
 

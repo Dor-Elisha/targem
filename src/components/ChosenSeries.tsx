@@ -5,11 +5,11 @@ import { EpisodeForm } from "./EpisodeForm";
 import { Poster } from "./Poster";
 import { useSeasons } from "./use-seasons";
 
-type ChosenSeriesProps = { series: SeriesSuggestion; onChange: () => void };
+type ChosenSeriesProps = { series: SeriesSuggestion; canTranslate: boolean; onChange: () => void };
 
 const linkButton = "min-h-11 px-2 text-accent underline underline-offset-4";
 
-export function ChosenSeries({ series, onChange }: ChosenSeriesProps) {
+export function ChosenSeries({ series, canTranslate, onChange }: ChosenSeriesProps) {
   const { answer, hasFailed, retry } = useSeasons(series.imdb);
   return (
     <div className="mt-8">
@@ -23,7 +23,7 @@ export function ChosenSeries({ series, onChange }: ChosenSeriesProps) {
           Change
         </button>
       </div>
-      {answer && <EpisodeForm series={series} answer={answer} />}
+      {answer && <EpisodeForm series={series} answer={answer} canTranslate={canTranslate} />}
       <div role="status" className="text-muted">
         {!answer && !hasFailed && <p className="mt-6">Loading seasons…</p>}
         {hasFailed && (

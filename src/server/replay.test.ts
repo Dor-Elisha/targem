@@ -8,11 +8,9 @@ const recordedMs = (index: number) => Date.parse(events[index]!.at) - Date.parse
 const scale = REPLAY_MS / recordedMs(events.length - 1);
 const offset = (index: number) => Math.round(recordedMs(index) * scale);
 
-/** Time moves only when the replay waits. */
 function setUp() {
   const clock = { now: Date.parse("2030-01-01T00:00:00.000Z") };
-  const wait = async (ms: number) => void (clock.now += ms);
-  return { clock, runs: new ReplayRuns(recording, { now: () => clock.now, wait }) };
+  return { clock, runs: new ReplayRuns(recording, () => clock.now) };
 }
 
 async function start(runs: ReplayRuns): Promise<string> {
@@ -25,13 +23,15 @@ it("replays every event within 40 seconds, in the recorded proportions", async (
   const { clock, runs } = setUp();
   const begin = clock.now;
   const id = await start(runs);
-  const seen: number[] = [];
-  for await (const { id: position, event } of runs.follow(id)) {
-    expect(event).toEqual({ ...events[position], at: new Date(begin + offset(position)).toISOString() });
-    seen.push(clock.now - begin);
+  for (const [index, event] of events.entries()) {
+    clock.now = begin + offset(index) - 1;
+    const before = await runs.events(id);
+    clock.now += 1;
+    const after = await runs.events(id);
+    expect(before.length).toBeLessThanOrEqual(index);
+    expect(after[index]).toEqual({ ...event, at: new Date(begin + offset(index)).toISOString() });
   }
-  expect(seen).toEqual(events.map((_, index) => offset(index)));
-  expect(seen.at(-1)).toBe(40_000);
+  expect(offset(events.length - 1)).toBe(40_000);
 });
 
 it("shows only what has happened so far", async () => {
@@ -53,8 +53,11 @@ it("continues from a position and keeps visitors apart", async () => {
   clock.now += 5_000;
   const second = await start(runs);
   expect(second).not.toBe(first);
-  const next = await runs.follow(second, 3).next();
-  expect(next.value).toMatchObject({ id: 3, event: { type: events[3]!.type } });
+  clock.now += REPLAY_MS - 5_000;
+  const all = await runs.events(first);
+  expect(all).toHaveLength(events.length);
+  expect(await runs.events(first, 3)).toEqual(all.slice(3));
+  expect((await runs.events(second)).length).toBeLessThan(events.length);
 });
 
 it("lists the original run as finished", async () => {
@@ -73,7 +76,7 @@ it("refuses other episodes, resuming and ids it did not make", async () => {
     activeId: null,
     error: "Only Black Clover S02E12 is in the demo",
   });
-  await expect(runs.resume()).resolves.toEqual({ ok: false, activeId: null });
+  await expect(runs.resume()).resolves.toMatchObject({ ok: false, activeId: null });
   const future = `demo-${(clock.now + 3_600_000).toString(36)}`;
   for (const id of ["", "demo-", "demo-!", "../x", future]) await expect(runs.get(id)).resolves.toBeNull();
 });

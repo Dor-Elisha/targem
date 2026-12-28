@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readConfig } from "./config";
+import { readAddonLink, readConfig, readDatabase } from "./config";
 
 const complete = {
   ANTHROPIC_API_KEY: "secret-1",
@@ -24,3 +24,20 @@ it.each(["addon.example/secret-2", "http://addon.example/secret-2"])("rejects th
   const attempt = () => readConfig({ ...complete, ADDON_URL: url });
   expect(attempt).toThrow("ADDON_URL must be an https address.");
 });
+
+it("reads the database settings", () => {
+  expect(readDatabase({ KV_REST_API_URL: "https://db", KV_REST_API_TOKEN: "t" })).toEqual({ url: "https://db", token: "t" });
+  expect(() => readDatabase({ KV_REST_API_URL: "https://db" })).toThrow("Missing settings: KV_REST_API_TOKEN.");
+});
+
+it("offers the guest address of the addon", () => {
+  const link = { manifest: "https://addon.example/guest/manifest.json", install: "stremio://addon.example/guest/manifest.json" };
+  for (const end of ["", "/", "/manifest.json"]) {
+    expect(readAddonLink({ ...complete, ADDON_GUEST_URL: `https://addon.example/guest${end}` })).toEqual(link);
+  }
+});
+
+it.each([undefined, "", "http://addon.example/guest", complete.ADDON_URL, `${complete.ADDON_URL}/manifest.json`])(
+  "never offers the owner's address or an unusable one (case %#)",
+  (url) => expect(readAddonLink({ ...complete, ADDON_GUEST_URL: url })).toBeNull(),
+);

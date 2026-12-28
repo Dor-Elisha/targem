@@ -3,18 +3,18 @@
 import { useRouter } from "next/navigation";
 import { Button } from "./Button";
 import { RequestError } from "./RequestError";
-import { usePostRun } from "./use-post-run";
+import { useSend } from "./use-send";
 
 export function ResumeForm({ runId }: { runId: string }) {
   const router = useRouter();
-  const { send, isPending, failure } = usePostRun(() => router.refresh());
+  const { send, isPending, failure } = useSend(() => router.refresh());
 
   return (
     <form
       className="mt-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void send(`/api/runs/${runId}/resume`, {});
+        void send(`/api/runs/${runId}/resume`);
       }}
     >
       <Button type="submit" disabled={isPending}>

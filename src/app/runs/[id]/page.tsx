@@ -2,16 +2,28 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RunView } from "@/components/RunView";
 import { episodeName } from "@/engine/episode";
-import { demoRun, runManager } from "@/server/services";
+import { addonLinkFor, currentViewer, servicesForRun } from "@/server/services";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
-  const run = await runManager().get((await params).id);
+  const { id } = await params;
+  const run = await servicesForRun(await currentViewer(), id).runs.get(id);
   return { title: run ? episodeName(run) : "Run not found" };
 }
 
 export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
   const { id } = await params;
-  const run = await runManager().get(id);
+  const viewer = await currentViewer();
+  const { runs, demo } = servicesForRun(viewer, id);
+  const run = await runs.get(id);
   if (!run) notFound();
-  return <RunView run={run} initialEvents={await runManager().events(id)} isDemo={demoRun() !== undefined} />;
+  const isOverLimit = run.stop?.reason === "budget";
+  return (
+    <RunView
+      run={run}
+      initialEvents={await runs.events(id)}
+      isDemo={demo !== undefined}
+      canResume={!(isOverLimit && viewer.kind === "guest")}
+      addon={demo ? null : addonLinkFor(viewer)}
+    />
+  );
 }

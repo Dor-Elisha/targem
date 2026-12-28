@@ -7,6 +7,7 @@ import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { toSrt } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, hebrewFor } from "@tests/fixtures/episode";
 import { RunStopped } from "./errors";
+import { newRun } from "./new-run";
 import { advanceRun, runPipeline } from "./pipeline";
 import type { AgentName, ReviewIssue, RunEvent } from "./types";
 
@@ -67,7 +68,11 @@ const library = new FakeSource({
   ],
 });
 
-const create = () => runs.create({ title: "Quiet Harbor", target });
+async function create() {
+  const created = newRun({ title: "Quiet Harbor", target });
+  await runs.save(created);
+  return created;
+}
 
 async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
   const model = new FakeModel(script);

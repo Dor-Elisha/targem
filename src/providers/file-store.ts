@@ -2,20 +2,12 @@ import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
-import { RUN_CAP_USD } from "@/engine/budget";
-import type { Episode } from "@/engine/episode";
 import { RunStopped } from "@/engine/errors";
 import { glossarySchema, type Glossary } from "@/engine/glossary";
 import type { GlossaryStore, RunStore } from "@/engine/ports";
 import { runRecordSchema, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
-
-const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
-
-function safe(name: string): string {
-  if (!SAFE_NAME.test(name)) throw new Error(`${JSON.stringify(name)} is not a valid name`);
-  return name;
-}
+import { parseJson, safe, SAFE_NAME } from "./stored-json";
 
 async function readIfExists(file: string): Promise<string | null> {
   try {
@@ -23,14 +15,6 @@ async function readIfExists(file: string): Promise<string | null> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
-  }
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
   }
 }
 
@@ -48,25 +32,6 @@ export class FileRunStore implements RunStore {
 
   constructor(root: string) {
     this.folder = path.join(root, "runs");
-  }
-
-  async create({ title, target }: Episode): Promise<RunRecord> {
-    const createdAt = new Date().toISOString();
-    const run: RunRecord = {
-      id: `${createdAt.slice(0, 19).replace(/\D/g, "")}-${randomBytes(3).toString("hex")}`,
-      title,
-      target,
-      capUsd: RUN_CAP_USD,
-      spentUsd: 0,
-      status: "running",
-      stop: null,
-      uploadStarted: false,
-      createdAt,
-      promptVersions: {},
-      summary: null,
-    };
-    await this.save(run);
-    return run;
   }
 
   async get(id: string): Promise<RunRecord | null> {
@@ -99,12 +64,13 @@ export class FileRunStore implements RunStore {
     await appendFile(this.file(id, "events.jsonl"), `\n${JSON.stringify(event)}`);
   }
 
-  async events(id: string): Promise<RunEvent[]> {
+  async events(id: string, from = 0): Promise<RunEvent[]> {
     const text = (await readIfExists(this.file(id, "events.jsonl"))) ?? "";
-    return text.split("\n").flatMap((line) => {
+    const events = text.split("\n").flatMap((line) => {
       const event = parseJson(line);
       return event === undefined ? [] : [event as RunEvent];
     });
+    return events.slice(from);
   }
 
   private file(id: string, name: string): string {
