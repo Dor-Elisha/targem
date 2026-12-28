@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
   {
     // The engine must stay usable without the web app around it.
     files: ["src/engine/**"],
+    ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

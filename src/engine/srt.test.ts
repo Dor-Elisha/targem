@@ -1,0 +1,26 @@
+import { expect, it } from "vitest";
+import { parseSrt } from "./srt";
+
+it("reads BOM, CRLF, tags and a missing index line", () => {
+  const cues = parseSrt(
+    "\uFEFF1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Hello</i>\r\n\r\n00:00:03.000 --> 00:00:04.000\r\n{\\an8}- Hi\r\n- You\r\n",
+  );
+  expect(cues.map((c) => c.lines)).toEqual([["Hello"], ["- Hi", "- You"]]);
+  expect(cues[1]).toMatchObject({ index: 2, startMs: 3000, endMs: 4000 });
+});
+
+it("keeps the original timing line", () => {
+  expect(parseSrt("7\n00:00:01,50 --> 00:00:02,500 X1:10\nHi")[0]).toMatchObject({
+    index: 1,
+    time: "00:00:01,50 --> 00:00:02,500 X1:10",
+    startMs: 1500,
+  });
+});
+
+it("drops direction marks and blank display lines", () => {
+  expect(parseSrt("1\n00:00:01,000 --> 00:00:02,000\n\u200Fשלום\u200F\n<b></b>")[0]?.lines).toEqual(["שלום"]);
+});
+
+it("returns no cues for an ASS file", () => {
+  expect(parseSrt("[Script Info]\nTitle: x\n\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Hi")).toEqual([]);
+});
