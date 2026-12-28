@@ -7,7 +7,7 @@ import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { toSrt } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, hebrewFor } from "@tests/fixtures/episode";
 import { RunStopped } from "./errors";
-import { runPipeline } from "./pipeline";
+import { advanceRun, runPipeline } from "./pipeline";
 import type { AgentName, ReviewIssue, RunEvent } from "./types";
 
 const imdb = "tt1000001";
@@ -263,4 +263,68 @@ it("continues with a higher cap, counting what was already spent", async () => {
   expect(second.record.status).toBe("uploaded");
   const costs = [...first.events, ...second.events].flatMap((e) => (e.type === "model_call" ? [e.costUsd] : []));
   expect(second.record.spentUsd).toBeCloseTo(costs.reduce((a, b) => a + b, 0));
+});
+
+/** Runs slice after slice, each with fresh objects, the way separate requests would. */
+async function runInSlices(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
+  const model = new FakeModel(script);
+  const callsPerSlice: number[] = [];
+  for (let isFirst = true; ; isFirst = false) {
+    const before = model.calls.length;
+    const deps = { model, source: library, addon, runs, glossaries, wait: async () => undefined };
+    const { run, isDone } = await advanceRun(deps, id, { isFirst });
+    callsPerSlice.push(model.calls.length - before);
+    if (isDone) return { record: run, callsPerSlice };
+  }
+}
+
+const withOneFix = () =>
+  everything({
+    translate: [scene1, scene2, fixed(4, "שורה טובה")],
+    review: [textReply({ issues: [issue(4)] }), noIssues],
+  });
+
+const withoutTimes = (events: RunEvent[]) =>
+  events.map((event) => ({ ...event, at: "", ...(event.type === "model_call" && { ms: 0 }) }));
+
+it("gives the same result in slices as in one go", async () => {
+  const whole = await create();
+  const { record } = await run(whole.id, withOneFix());
+  const uploaded = addon.uploads[0]?.srt;
+  addon.files.clear();
+  await glossaries.save({ imdb, title: "Quiet Harbor", characters: [], terms: [] });
+
+  const sliced = await create();
+  const result = await runInSlices(sliced.id, withOneFix());
+  expect(result.record).toEqual({ ...record, id: sliced.id, createdAt: sliced.createdAt });
+  expect(addon.uploads[1]?.srt).toBe(uploaded);
+  expect(withoutTimes(await runs.events(sliced.id))).toEqual(withoutTimes(await runs.events(whole.id)));
+});
+
+it("does one saved piece of work in each slice", async () => {
+  const { callsPerSlice } = await runInSlices((await create()).id, withOneFix());
+  // locate, analyze, two scenes, find, fix, find again, nothing to fix, file, publish
+  expect(callsPerSlice).toEqual([3, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
+});
+
+it("asks the addon for its list only at the start and before publishing", async () => {
+  let lists = 0;
+  const list = addon.list.bind(addon);
+  addon.list = () => {
+    lists++;
+    return list();
+  };
+  await runInSlices((await create()).id, everything());
+  expect(lists).toBe(2);
+});
+
+it("does nothing when a slice arrives after the run ended", async () => {
+  const { id } = await create();
+  await runInSlices(id, everything({ translate: [scene1, crash] }));
+  const stopped = await runs.get(id);
+  const events = await runs.events(id);
+
+  const deps = { model: new FakeModel({}), source: library, addon, runs, glossaries, wait: async () => undefined };
+  expect(await advanceRun(deps, id, { isFirst: false })).toEqual({ run: stopped, isDone: true });
+  expect(await runs.events(id)).toEqual(events);
 });

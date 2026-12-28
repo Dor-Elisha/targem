@@ -30,9 +30,11 @@ export const locateCheckpoint: z.ZodType<LocatedFiles> = z.object({
 
 export const sceneCheckpoint = z.array(translatedCueSchema);
 
+export const reviewIssuesCheckpoint = z.array(reviewIssueSchema);
+
 /** The issues of one round, and the whole translation after they were fixed. */
 export const reviewCheckpoint = z.object({
-  issues: z.array(reviewIssueSchema),
+  issues: reviewIssuesCheckpoint,
   lines: z.array(translatedCueSchema),
 });
 

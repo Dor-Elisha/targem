@@ -5,7 +5,7 @@ import { locate, type LocatedFiles } from "./agents/locate";
 import { review } from "./agents/review";
 import { fixCues, replaceCues, translateScene, type TranslatedCue, type TranslationInput } from "./agents/translate";
 import { Budget } from "./budget";
-import { fileCheckpoint, locateCheckpoint, reviewCheckpoint, sceneCheckpoint } from "./checkpoints";
+import { fileCheckpoint, locateCheckpoint, reviewCheckpoint, reviewIssuesCheckpoint, sceneCheckpoint } from "./checkpoints";
 import { episodeName, isSameEpisode, type Episode } from "./episode";
 import { RunStopped } from "./errors";
 import { buildSrt, type FileProblem } from "./file-rules";
@@ -31,6 +31,10 @@ const promptVersions = {
   review: reviewPrompt.version,
 };
 
+/** Ends a slice after a new piece of work was saved. It is not a failure, so it never leaves this file. */
+class SliceDone extends Error {}
+
+type Slice = { run: RunRecord; isDone: boolean };
 type Review = { lines: TranslatedCue[]; unchecked: number[] };
 type CheckedFile = z.infer<typeof fileCheckpoint>;
 
@@ -48,10 +52,15 @@ function missingReferences(refs: LocatedFiles["refs"], original: Lang | null): L
   return missing;
 }
 
-/** Runs the steps of one episode in order. Each step first looks for what an earlier attempt saved. */
+/**
+ * Goes through the steps of one episode in order. Each step first looks for what was already saved, and the first new
+ * piece of work ends the slice, so a run can be spread over many short requests.
+ */
 class EpisodeRun {
   private readonly ctx: AgentContext;
   private writes: Promise<void> = Promise.resolve();
+  /** Step events that earlier slices of this attempt already reported. */
+  private reported = new Set<string>();
 
   constructor(
     private readonly deps: EngineDeps,
@@ -72,26 +81,30 @@ class EpisodeRun {
     };
   }
 
-  async execute(): Promise<RunRecord> {
+  async advance(isFirst: boolean): Promise<Slice> {
+    this.reported = reportedSteps(await this.deps.runs.events(this.run.id));
     Object.assign(this.run, { status: "running", stop: null, promptVersions });
     this.saveRun();
     try {
+      // A wrong password should surface now, not after a translation was paid for.
+      // An episode that is already in the cloud should not cost anything either.
+      if (isFirst) await this.assertNotUploaded();
       await this.steps();
       this.run.status = "uploaded";
       this.saveRun();
       this.emit({ type: "finished" });
     } catch (error) {
+      if (error instanceof SliceDone) {
+        await this.flush();
+        return { run: this.run, isDone: false };
+      }
       this.stop(error);
     }
     await this.flush();
-    return this.run;
+    return { run: this.run, isDone: true };
   }
 
   private async steps(): Promise<void> {
-    // A wrong password should surface now, not after a translation was paid for.
-    // An episode that is already in the cloud should not cost anything either.
-    await this.assertNotUploaded();
-
     const files = await this.step("locate", () => this.locate());
     const input = await this.step("analyze", () => this.analyze(files));
     const draft = await this.step("translate", () => this.translate(input));
@@ -138,7 +151,9 @@ class EpisodeRun {
     for (let round = 1; round <= REVIEW_ROUNDS; round++) {
       const { lines: current } = result;
       const { issues, lines } = await this.once(`review-${round}`, reviewCheckpoint, async () => {
-        const issues = await review(this.ctx, input, current, round);
+        const issues = await this.once(`issues-${round}`, reviewIssuesCheckpoint, () =>
+          review(this.ctx, input, current, round),
+        );
         return { issues, lines: await this.fix(input, current, issues) };
       });
       result = { lines, unchecked: issues.map((issue) => issue.cue) };
@@ -236,20 +251,20 @@ class EpisodeRun {
   }
 
   private async step<T>(step: StepName, work: () => Promise<{ value: T; summary: string }>): Promise<T> {
-    this.emit({ type: "step", step, status: "started" });
+    if (!this.reported.has(`${step} started`)) this.emit({ type: "step", step, status: "started" });
     const { value, summary } = await work();
-    this.emit({ type: "step", step, status: "done", summary });
+    if (!this.reported.has(`${step} done`)) this.emit({ type: "step", step, status: "done", summary });
     await this.flush();
     return value;
   }
 
-  /** Returns what an earlier attempt saved under this name, or does the work and saves it. */
+  /** Returns what was saved under this name. Otherwise does the work, saves it and ends the slice. */
   private async once<T>(name: string, schema: z.ZodType<T>, work: () => Promise<T>): Promise<T> {
     const saved = await this.deps.runs.readCheckpoint(this.run.id, name, schema);
     if (saved !== null) return saved;
     const value = await work();
     await this.deps.runs.writeCheckpoint(this.run.id, name, value);
-    return value;
+    throw new SliceDone(name);
   }
 
   private stop(error: unknown): void {
@@ -298,14 +313,33 @@ function describeErrors(errors: FileProblem[]): string {
   return `The file still has errors, so it was not uploaded (${shown}${rest}).`;
 }
 
+/** The step events since the last stop. A resumed run reports its steps again. */
+function reportedSteps(events: RunEvent[]): Set<string> {
+  const current = events.slice(events.findLastIndex((event) => event.type === "stopped") + 1);
+  return new Set(current.flatMap((event) => (event.type === "step" ? [`${event.step} ${event.status}`] : [])));
+}
+
+type SliceOptions = { isFirst: boolean; onEvent?: (event: RunEvent) => void };
+
+/**
+ * Does the next piece of work of a stored run. The first slice after a start or a resume also checks the addon.
+ * A later slice of a run that has ended changes nothing, so a repeated request is harmless.
+ */
+export async function advanceRun(deps: EngineDeps, runId: string, { isFirst, onEvent }: SliceOptions): Promise<Slice> {
+  const run = await deps.runs.get(runId);
+  if (!run) throw new Error(`There is no run ${runId}`);
+  if (run.status === "uploaded" || (run.status === "stopped" && !isFirst)) return { run, isDone: true };
+  return new EpisodeRun(deps, run, onEvent ?? (() => undefined)).advance(isFirst);
+}
+
 /** Runs a stored episode from wherever it stopped, until it is uploaded or has to stop again. */
 export async function runPipeline(
   deps: EngineDeps,
   runId: string,
-  onEvent: (event: RunEvent) => void,
+  onEvent?: (event: RunEvent) => void,
 ): Promise<RunRecord> {
-  const run = await deps.runs.get(runId);
-  if (!run) throw new Error(`There is no run ${runId}`);
-  if (run.status === "uploaded") return run;
-  return new EpisodeRun(deps, run, onEvent).execute();
+  for (let isFirst = true; ; isFirst = false) {
+    const { run, isDone } = await advanceRun(deps, runId, { isFirst, onEvent });
+    if (isDone) return run;
+  }
 }
