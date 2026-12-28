@@ -1,7 +1,9 @@
 import type { Cue } from "./types";
 
 const TIMING =
-  /(\d+):(\d\d):(\d\d)[,.](\d{1,3})[ \t]*-->[ \t]*(\d+):(\d\d):(\d\d)[,.](\d{1,3})[^\n]*/;
+  /^[ \t]*(\d+):(\d\d):(\d\d)[,.](\d{1,3})[ \t]*-->[ \t]*(\d+):(\d\d):(\d\d)[,.](\d{1,3}).*$/gm;
+/** The number of the next cue, which sits directly above its timing line. */
+const NEXT_INDEX = /(?:^|\n)[ \t]*\d+[ \t]*\n$/;
 const MARKUP = /<[^>]+>|\{[^}]*\}/g;
 const DIRECTION_MARKS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
@@ -10,20 +12,19 @@ function toMs(hours = "0", minutes = "0", seconds = "0", fraction = "0"): number
   return whole * 1000 + Number(fraction.padEnd(3, "0"));
 }
 
-/** Reads SubRip text. Anything else, such as an ASS file, yields no cues. */
-export function parseSrt(text: string): Cue[] {
-  const blocks = text
-    .replace(/^\uFEFF/, "")
-    .replace(/\r\n?/g, "\n")
-    .trim()
-    .split(/\n[ \t]*\n/);
+/**
+ * Reads SubRip text. Anything else, such as an ASS file, yields no cues.
+ * Cues are split at their timing lines, because blank lines are often missing or misplaced.
+ */
+export function parseSrt(source: string): Cue[] {
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const timings = [...text.matchAll(TIMING)];
 
   const cues: Cue[] = [];
-  for (const block of blocks) {
-    const match = TIMING.exec(block);
-    if (!match) continue;
-    const lines = block
-      .slice(match.index + match[0].length)
+  for (const [i, match] of timings.entries()) {
+    const next = timings[i + 1];
+    const body = text.slice(match.index + match[0].length, next?.index);
+    const lines = (next ? body.replace(NEXT_INDEX, "") : body)
       .replace(MARKUP, "")
       .replace(DIRECTION_MARKS, "")
       .split("\n")

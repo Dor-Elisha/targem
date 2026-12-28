@@ -43,3 +43,28 @@ it("recognises an account without credit", async () => {
     message: "The Anthropic account has no credit left.",
   });
 });
+
+const overloaded = { type: "error", error: { type: "overloaded_error", message: "Overloaded" } };
+const started = {
+  type: "message_start",
+  message: { id: "m", type: "message", role: "assistant", model: MODEL, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 40, output_tokens: 1 } },
+};
+const ended = { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 7 } };
+
+/** The API reports output tokens only at the end, so before that the most it could cost is assumed. */
+it.each([
+  ["before its end", [started, overloaded], 100],
+  ["after the final count", [started, ended, overloaded], 7],
+])("reports what an answer that broke off %s may have cost", async (_, events, outputTokens) => {
+  const stream = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+  const client = new Anthropic({
+    apiKey: "secret-key",
+    maxRetries: 0,
+    fetch: async () => new Response(stream, { headers: { "content-type": "text/event-stream" } }),
+  });
+  await expect(new AnthropicModel(client).send("review", params)).rejects.toMatchObject({
+    name: "ModelInterrupted",
+    reason: "provider_error",
+    usage: { input_tokens: 40, output_tokens: outputTokens },
+  });
+});

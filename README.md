@@ -49,7 +49,7 @@ flowchart LR
 
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
 
-**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. A run that reaches it stops, and continues after you raise the cap.
+**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. A run that reaches it stops, and continues after you raise the cap. An answer that breaks off midway is counted at its highest possible price.
 
 **Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own upload.
 

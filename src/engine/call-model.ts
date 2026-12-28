@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
-import { RunStopped } from "./errors";
+import { ModelInterrupted, RunStopped } from "./errors";
 import type { AgentContext, ModelParams } from "./ports";
 import type { AgentName } from "./types";
 
@@ -20,18 +20,23 @@ export async function callModel(
 ): Promise<Anthropic.Message> {
   ctx.budget.reserve(JSON.stringify([params.system, params.tools, params.messages]).length, params.max_tokens);
   const startedAt = Date.now();
-  const reply = await ctx.model.send(agent, params);
-  const cost = ctx.budget.charge(reply.usage);
-  ctx.emit({
-    type: "model_call",
-    agent,
-    inputTokens: reply.usage.input_tokens + (reply.usage.cache_creation_input_tokens ?? 0),
-    cachedTokens: reply.usage.cache_read_input_tokens ?? 0,
-    outputTokens: reply.usage.output_tokens,
-    costUsd: cost,
-    ms: Date.now() - startedAt,
-    stopReason: reply.stop_reason ?? "unknown",
+  const record = (usage: Anthropic.Usage, stopReason: string) =>
+    ctx.emit({
+      type: "model_call",
+      agent,
+      inputTokens: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0),
+      cachedTokens: usage.cache_read_input_tokens ?? 0,
+      outputTokens: usage.output_tokens,
+      costUsd: ctx.budget.charge(usage),
+      ms: Date.now() - startedAt,
+      stopReason,
+    });
+
+  const reply = await ctx.model.send(agent, params).catch((error: unknown) => {
+    if (error instanceof ModelInterrupted) record(error.usage, "interrupted");
+    throw error;
   });
+  record(reply.usage, reply.stop_reason ?? "unknown");
   if (reply.stop_reason === "refusal") {
     throw new RunStopped("refused", `The model declined to continue at the ${agent} step.`);
   }

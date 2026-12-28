@@ -6,10 +6,10 @@ export type Score = { passed: number; total: number; failures: string[] };
 
 const normalize = (text: string) => text.replace(/['’]/g, "׳").replace(/\s+/g, " ");
 
-/** Looks for whole words. `\b` knows only Latin letters, so the edges are spelled out. */
+/** Looks for whole words, also behind attached prefixes. `\b` knows only Latin letters, so the edges are spelled out. */
 function contains(text: string, phrase: string): boolean {
   const escaped = normalize(phrase).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<!\\p{L})${escaped}(?!\\p{L})`, "u").test(normalize(text));
+  return new RegExp(`(?<!\\p{L})[ושהבלכמ]{0,3}${escaped}(?!\\p{L})`, "u").test(normalize(text));
 }
 
 export const maxScore = (testCase: EvalCase) => testCase.expect.length + 1;

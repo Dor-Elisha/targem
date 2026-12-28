@@ -26,6 +26,12 @@ it("matches whole Hebrew words", () => {
   expect(scoreCase(testCase([], ["שב"]), says("שבי כאן")).passed).toBe(2);
 });
 
+it("sees a word behind attached prefixes", () => {
+  expect(scoreCase(testCase([], ["אתה"]), says("ידעתי שאתה כאן")).passed).toBe(1);
+  expect(scoreCase(testCase(["יער"], []), says("הלכנו ליער")).passed).toBe(2);
+  expect(scoreCase(testCase([], ["דודה"]), says("הדודה שלי")).passed).toBe(1);
+});
+
 it("matches a phrase across display lines and either form of geresh", () => {
   expect(scoreCase(testCase(["גילדת הפנסים"], []), says("גילדת", "הפנסים")).passed).toBe(2);
   expect(scoreCase(testCase(["ג׳ורה"], []), says("ג'ורה")).passed).toBe(2);

@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { RunStopped } from "@/engine/errors";
+import { ModelInterrupted, RunStopped } from "@/engine/errors";
 import type { ModelClient, ModelParams } from "@/engine/ports";
 import type { AgentName } from "@/engine/types";
 
@@ -23,16 +23,27 @@ function explain(error: unknown): string {
   return "The connection to the Anthropic API failed, or no API key is set up.";
 }
 
+/** Output tokens are counted only at the end of an answer. Until then, assume it used all it was allowed. */
+function worstCaseUsage({ usage, stop_reason }: Anthropic.Message, maxTokens: number): Anthropic.Usage {
+  return stop_reason ? usage : { ...usage, output_tokens: maxTokens };
+}
+
 export class AnthropicModel implements ModelClient {
   constructor(private readonly client: Anthropic) {}
 
   async send(_agent: AgentName, params: ModelParams): Promise<Anthropic.Message> {
+    let received: Anthropic.Message | null = null;
     try {
       // Streaming keeps long answers from hitting the request timeout.
-      return await this.client.messages.stream({ ...params, model: MODEL }).finalMessage();
+      const stream = this.client.messages.stream({ ...params, model: MODEL });
+      stream.on("streamEvent", (_event, snapshot) => {
+        received = snapshot;
+      });
+      return await stream.finalMessage();
     } catch (error) {
       if (!(error instanceof Anthropic.AnthropicError)) throw error;
       console.error("Anthropic request failed:", error.name);
+      if (received) throw new ModelInterrupted(explain(error), worstCaseUsage(received, params.max_tokens));
       throw new RunStopped("provider_error", explain(error));
     }
   }

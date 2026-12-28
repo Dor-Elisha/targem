@@ -10,6 +10,9 @@ import { LANGS, episodeRefSchema, type Cue, type EpisodeRef, type Lang } from ".
 const MAX_STEPS = 12;
 const MAX_TOKENS = 8000;
 const MIN_CUES = 20;
+/** Cues of unrelated episodes start together about a quarter of the time. Below this, a file is not a reference. */
+const MIN_REFERENCE_MATCH = 0.4;
+const REFERENCE_TRIES = 3;
 const SAMPLE_START = 15;
 const SAMPLE_END = 5;
 
@@ -36,18 +39,35 @@ export type Located = {
 export type References = Partial<Record<Lang, Cue[]>>;
 export type LocatedFiles = { located: Located; base: Cue[]; refs: References };
 
-export const hasEpisodeNumber = (input: string): boolean => /\d/.test(input);
+const EPISODE_NUMBER = [
+  /s\d+\s*e\d+/i,
+  /(?<!\d)\d+x\d+/i,
+  /(?:episode|\bep?|פרק)[\s.#]*\d+/i,
+  /(?<!(?:season|עונה)\s*)\s#?\d+\s*$/i,
+];
+
+/** Whether the request names an episode, and not only a season or a title with a number in it. */
+export const hasEpisodeNumber = (input: string): boolean => EPISODE_NUMBER.some((pattern) => pattern.test(input));
 
 const keyOf = ({ imdb, season, episode }: EpisodeRef) => `${imdb}:${season}:${episode}`;
 
+type Reference = { lang: Lang; cues: Cue[]; match: number };
+
 /** Remembers what the agent has looked at, so its choice can be checked against facts. */
 class Library {
+  private readonly kitsuIds = new Set<string>();
   private readonly episodes = new Set<string>();
   private readonly files = new Map<string, { file: SubtitleFile; ref: EpisodeRef; siblings: SubtitleFile[] }>();
   private readonly downloads = new Map<string, Promise<Cue[]>>();
   private readonly inspected = new Map<string, Cue[]>();
 
   constructor(private readonly source: SubtitleSource) {}
+
+  async searchSeries(title: string): Promise<string> {
+    const hits = await this.source.searchSeries(title);
+    for (const { source, id } of hits) if (source === "kitsu") this.kitsuIds.add(id);
+    return hits.length > 0 ? JSON.stringify(hits) : "No series has that name.";
+  }
 
   async listEpisodes(imdb: string, season: number): Promise<string> {
     const episodes = await this.source.listEpisodes(imdb, season);
@@ -69,11 +89,8 @@ class Library {
     this.inspected.set(fileId, cues);
     if (cues.length === 0) return "This is not a readable SRT file.";
 
-    const references = await this.references(fileId);
-    const agreement = LANGS.flatMap((lang) => {
-      const ref = references[lang];
-      return ref ? [`${lang} ${Math.round(findOffset(cues, ref).match * 100)}%`] : [];
-    });
+    const references = await this.bestReferences(entry.siblings, cues);
+    const agreement = references.map(({ lang, match }) => `${lang} ${Math.round(match * 100)}%`);
     const tail = Math.max(SAMPLE_START, cues.length - SAMPLE_END);
     const text = (sample: Cue[]) => sample.map((cue) => cue.lines.join(" / ")).join("\n");
     return [
@@ -82,17 +99,32 @@ class Library {
     ].join("\n");
   }
 
-  /** The first readable file of every other language filed with this one. */
+  /** What other languages say in this episode. Files that fit another episode are left out. */
   async references(fileId: string): Promise<References> {
     const siblings = this.files.get(fileId)?.siblings ?? [];
-    const found = await Promise.all(
-      LANGS.filter((lang) => lang !== "eng").map(async (lang) => {
-        const file = siblings.find((sibling) => sibling.lang === lang);
-        const cues = file ? await this.cuesOf(file).catch(() => []) : [];
-        return cues.length >= MIN_CUES ? [[lang, cues] as const] : [];
-      }),
+    const best = await this.bestReferences(siblings, this.chosen(fileId));
+    return Object.fromEntries(
+      best.filter(({ match }) => match >= MIN_REFERENCE_MATCH).map(({ lang, cues }) => [lang, cues]),
     );
-    return Object.fromEntries(found.flat());
+  }
+
+  private async bestReferences(siblings: SubtitleFile[], base: Cue[]): Promise<Reference[]> {
+    const others = LANGS.filter((lang) => lang !== "eng");
+    const found = await Promise.all(others.map((lang) => this.bestReference(lang, siblings, base)));
+    return found.filter((reference) => reference !== null);
+  }
+
+  /** The first file of a language that fits, or else the closest one. */
+  private async bestReference(lang: Lang, siblings: SubtitleFile[], base: Cue[]): Promise<Reference | null> {
+    let best: Reference | null = null;
+    for (const file of siblings.filter((sibling) => sibling.lang === lang).slice(0, REFERENCE_TRIES)) {
+      const cues = await this.cuesOf(file).catch(() => []);
+      if (cues.length < MIN_CUES) continue;
+      const { match } = findOffset(base, cues);
+      if (!best || match > best.match) best = { lang, cues, match };
+      if (match >= MIN_REFERENCE_MATCH) break;
+    }
+    return best;
   }
 
   chosen(fileId: string): Cue[] {
@@ -100,7 +132,7 @@ class Library {
   }
 
   /** Returns what is wrong with a choice, or null. */
-  problemWith({ outcome, title, target, source, fileId, evidence }: Choice): string | null {
+  problemWith({ outcome, title, target, source, kitsuId, fileId, evidence }: Choice): string | null {
     if (outcome !== "found") return null;
     if (!title || !target || !source || !fileId || !evidence) {
       return 'The outcome "found" needs a title, target, source, fileId and evidence.';
@@ -111,6 +143,9 @@ class Library {
     if (keyOf(entry.ref) !== keyOf(source)) return `File ${fileId} is listed under ${keyOf(entry.ref)}.`;
     if (!this.episodes.has(keyOf(target))) {
       return `Episode ${keyOf(target)} is not in the catalog lists you have asked for.`;
+    }
+    if (kitsuId !== null && !this.kitsuIds.has(kitsuId)) {
+      return `No search returned the Kitsu id ${kitsuId}. Give the exact id of a Kitsu result, or null.`;
     }
     const cues = this.inspected.get(fileId);
     if (!cues) return "Inspect the file before choosing it.";
@@ -140,10 +175,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, input: s
         name: "search_series",
         description: "Searches Cinemeta (IMDb ids) and Kitsu for a series name.",
         schema: z.object({ title: z.string() }),
-        run: async ({ title }) => {
-          const hits = await source.searchSeries(title);
-          return hits.length > 0 ? JSON.stringify(hits) : "No series has that name.";
-        },
+        run: ({ title }) => library.searchSeries(title),
       }),
       defineTool({
         name: "list_episodes",

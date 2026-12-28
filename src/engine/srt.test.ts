@@ -30,3 +30,17 @@ it("skips a cue that shows nothing, so nothing has to be translated for it", () 
   expect(cues).toHaveLength(1);
   expect(cues[0]).toMatchObject({ index: 1, lines: ["Hi"] });
 });
+
+it("keeps every line of a file with misplaced blank lines", () => {
+  const first = "1\n00:00:01,000 --> 00:00:02,000";
+  const second = "2\n00:00:03,000 --> 00:00:04,000\nBye";
+  const linesOf = (text: string) => parseSrt(text).map((c) => c.lines);
+  expect(linesOf(`${first}\nHi\n${second}`)).toEqual([["Hi"], ["Bye"]]);
+  expect(linesOf(`${first}\n\nHi\n\n${second}`)).toEqual([["Hi"], ["Bye"]]);
+  expect(linesOf(`${first}\nHi\n\nthere\n\n${second}`)).toEqual([["Hi", "there"], ["Bye"]]);
+});
+
+it("keeps a line of dialogue that is only a number", () => {
+  const cues = parseSrt("1\n00:00:01,000 --> 00:00:02,000\n3\n\n2\n00:00:03,000 --> 00:00:04,000\n2\n\n00:00:05,000 --> 00:00:06,000\n1");
+  expect(cues.map((c) => c.lines)).toEqual([["3"], ["2"], ["1"]]);
+});

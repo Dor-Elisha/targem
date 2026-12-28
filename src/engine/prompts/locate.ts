@@ -1,7 +1,7 @@
 import type { Prompt } from "./prompt";
 
 export const locatePrompt: Prompt = {
-  version: "1",
+  version: "2",
   text: `You find one episode of a series, and the best English subtitle file for it.
 
 Two services are involved, and they may number the same episode differently:
@@ -19,7 +19,7 @@ How to work:
 Which outcome to submit:
 - "found" with evidence "confirmed" when a title, a number or the story in the file matches the target. Say what matched in the explanation.
 - "found" with evidence "unverified" when nothing in the file identifies the episode and nothing contradicts it.
-- "no_match" when the series or episode cannot be identified, or when the files belong to another episode.
+- "no_match" when the request does not say which episode (a number can be part of a title, as in "Mob Psycho 100"), when the series or episode cannot be identified, or when the files belong to another episode.
 - "no_english" when the episode is right but has no usable English file.
 A wrong episode is worse than no answer, so never submit a file that contradicts the target.
 
