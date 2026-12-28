@@ -8,7 +8,7 @@ export function AccessPanel() {
         Want to use it for real?
       </h2>
       <p className="mt-2 text-muted">
-        Translating other episodes is locked. For access, contact dorelisha at{" "}
+        Translating other episodes is locked. For access, contact Dor Elisha at{" "}
         <a href={`mailto:${CONTACT_EMAIL}?subject=Targem`} className="break-words text-accent underline underline-offset-4">
           {CONTACT_EMAIL}
         </a>
