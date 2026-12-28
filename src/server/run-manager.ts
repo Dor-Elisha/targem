@@ -1,3 +1,4 @@
+import { RUN_CAP_USD } from "@/engine/budget";
 import { runPipeline } from "@/engine/pipeline";
 import type { EngineDeps, NewRun, RunStore } from "@/engine/ports";
 import type { RunRecord } from "@/engine/run";
@@ -49,10 +50,11 @@ export class RunManager {
   }
 
   /** Fails with no active id when the run is unknown or already uploaded. */
-  resume(id: string, capUsd: number): Promise<StartResult> {
+  resume(id: string): Promise<StartResult> {
     return this.claim(async () => {
       const run = await this.runs.get(id);
       if (!run || run.status === "uploaded") return null;
+      const capUsd = run.stop?.reason === "budget" ? run.spentUsd + RUN_CAP_USD : run.capUsd;
       const resumed: RunRecord = { ...run, capUsd, status: "running", stop: null };
       await this.runs.save(resumed);
       return resumed;

@@ -37,7 +37,7 @@ function useRunEvents(run: RunRecord, initialEvents: RunEvent[]): RunEvent[] {
 }
 
 export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents: RunEvent[] }) {
-  const { steps, corrections, spentUsd } = readProgress(useRunEvents(run, initialEvents));
+  const { steps, corrections } = readProgress(useRunEvents(run, initialEvents));
   const working = steps.find((step) => step.status === "working");
   const isInCloud = run.stop?.reason === "already_uploaded";
   const canResume = run.status === "interrupted" || (run.status === "stopped" && !isInCloud);
@@ -45,11 +45,8 @@ export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents:
   return (
     <>
       <h1 className="text-3xl font-semibold break-words">{run.input}</h1>
-      <p className="mt-2 flex flex-wrap gap-x-6">
+      <p className="mt-2">
         <RunStatusText run={run} />
-        <span data-testid="cost" className="text-muted tabular-nums">
-          ${spentUsd.toFixed(2)} of ${run.capUsd.toFixed(2)}
-        </span>
       </p>
       <p aria-live="polite" className="sr-only">
         {run.status === "running" && working ? `${stepNames[working.name]} started` : `Run ${run.status}`}
@@ -59,7 +56,7 @@ export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents:
       {run.status === "interrupted" && (
         <p className="mt-6 border-s-4 border-bad ps-4">The app closed before this run ended.</p>
       )}
-      {canResume && <ResumeForm runId={run.id} capUsd={run.capUsd} needsHigherCap={run.stop?.reason === "budget"} />}
+      {canResume && <ResumeForm runId={run.id} />}
 
       <ol aria-label="Steps" className="mt-8 divide-y divide-line rounded-md border border-line bg-surface">
         {steps.map((step) => (

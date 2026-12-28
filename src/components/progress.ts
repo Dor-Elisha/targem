@@ -4,7 +4,7 @@ export type StepStatus = "waiting" | "working" | "done" | "stopped";
 export type Activity = Extract<RunEvent, { type: "model_call" | "tool_call" | "review" }>;
 export type StepProgress = { name: StepName; status: StepStatus; summary: string | null; activity: Activity[] };
 export type Correction = { cue: number; kind: string; reason: string | null; before: string[]; after: string[] };
-export type Progress = { steps: StepProgress[]; corrections: Correction[]; spentUsd: number };
+export type Progress = { steps: StepProgress[]; corrections: Correction[] };
 
 /** Turns the event log of a run into what the page shows. */
 export function readProgress(events: RunEvent[]): Progress {
@@ -12,7 +12,6 @@ export function readProgress(events: RunEvent[]): Progress {
   const corrections: Correction[] = [];
   let issues = new Map<number, { kind: string; reason: string }>();
   let current: StepProgress | undefined;
-  let spentUsd = 0;
 
   for (const event of events) {
     switch (event.type) {
@@ -25,9 +24,6 @@ export function readProgress(events: RunEvent[]): Progress {
         if (event.status === "started") issues = new Map();
         break;
       case "model_call":
-        spentUsd += event.costUsd;
-        current?.activity.push(event);
-        break;
       case "tool_call":
         current?.activity.push(event);
         break;
@@ -48,5 +44,5 @@ export function readProgress(events: RunEvent[]): Progress {
         break;
     }
   }
-  return { steps, corrections, spentUsd };
+  return { steps, corrections };
 }

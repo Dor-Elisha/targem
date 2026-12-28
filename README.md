@@ -2,7 +2,7 @@
 
 Type the name of an episode, and Targem finds its English subtitles, translates them to Hebrew, reviews the result and uploads it to a private Stremio addon. It runs on your own computer.
 
-![A finished run: the six steps, the cost, and a line that the review corrected](docs/run.png)
+![A finished run: the six steps and a line that the review corrected](docs/run.png)
 
 Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
 
@@ -51,7 +51,7 @@ flowchart LR
 
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
 
-**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. A run that reaches it stops, and continues after you raise the cap. An answer that breaks off midway is counted at its highest possible price.
+**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log under `data/`. An answer that breaks off midway is counted at its highest possible price.
 
 **Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own upload.
 

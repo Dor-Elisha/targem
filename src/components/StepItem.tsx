@@ -19,12 +19,12 @@ export const stepNames: Record<StepProgress["name"], string> = {
 function ActivityRow({ activity }: { activity: Activity }) {
   switch (activity.type) {
     case "model_call": {
-      const { inputTokens, cachedTokens, outputTokens, costUsd, ms } = activity;
+      const { inputTokens, cachedTokens, outputTokens, ms } = activity;
       return (
         <li data-testid="model-call" className="text-muted tabular-nums">
           Model call: {(inputTokens + cachedTokens).toLocaleString("en")} tokens in
           {cachedTokens > 0 && ` (${cachedTokens.toLocaleString("en")} cached)`}, {outputTokens.toLocaleString("en")} out,{" "}
-          {(ms / 1000).toFixed(1)} s, ${costUsd.toFixed(3)}
+          {(ms / 1000).toFixed(1)} s
         </li>
       );
     }

@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { DEFAULT_CAP_USD } from "@/lib/cap";
 import { Button } from "./Button";
 import { RequestError } from "./RequestError";
 import { usePostRun } from "./use-post-run";
@@ -17,7 +16,7 @@ export function StartForm() {
       className="mt-8"
       onSubmit={(event) => {
         event.preventDefault();
-        void send("/api/runs", { input, capUsd: DEFAULT_CAP_USD });
+        void send("/api/runs", { input });
       }}
     >
       <label htmlFor="episode" className="font-medium">

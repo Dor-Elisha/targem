@@ -4,36 +4,34 @@ import { readProgress } from "./progress";
 
 const at = "2026-01-01T00:00:00.000Z";
 const events = (...bodies: RunEventBody[]): RunEvent[] => bodies.map((body) => ({ ...body, at }));
-const call = (costUsd: number): RunEventBody => ({
+const call = (inputTokens: number): RunEventBody => ({
   type: "model_call",
   agent: "locate",
-  inputTokens: 1,
+  inputTokens,
   cachedTokens: 0,
   outputTokens: 1,
-  costUsd,
+  costUsd: 0,
   ms: 5,
   stopReason: "end_turn",
 });
 
 it("starts with every step waiting", () => {
-  const { steps, spentUsd } = readProgress([]);
+  const { steps } = readProgress([]);
   expect(steps.map((s) => s.status)).toEqual(Array(6).fill("waiting"));
-  expect(spentUsd).toBe(0);
 });
 
-it("puts calls under the step they belong to and adds up their cost", () => {
-  const { steps, spentUsd } = readProgress(
+it("puts calls under the step they belong to", () => {
+  const { steps } = readProgress(
     events(
       { type: "step", step: "locate", status: "started" },
-      call(0.1),
+      call(1),
       { type: "step", step: "locate", status: "done", summary: "Season 1" },
       { type: "step", step: "analyze", status: "started" },
-      call(0.2),
+      call(2),
     ),
   );
-  expect(steps[0]).toMatchObject({ status: "done", summary: "Season 1", activity: [{ costUsd: 0.1 }] });
-  expect(steps[1]).toMatchObject({ status: "working", activity: [{ costUsd: 0.2 }] });
-  expect(spentUsd).toBeCloseTo(0.3);
+  expect(steps[0]).toMatchObject({ status: "done", summary: "Season 1", activity: [{ inputTokens: 1 }] });
+  expect(steps[1]).toMatchObject({ status: "working", activity: [{ inputTokens: 2 }] });
 });
 
 it("marks the step a run stopped in, until it is resumed", () => {

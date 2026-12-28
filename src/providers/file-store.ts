@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
+import { RUN_CAP_USD } from "@/engine/budget";
 import { RunStopped } from "@/engine/errors";
 import { glossarySchema, type Glossary } from "@/engine/glossary";
 import type { GlossaryStore, NewRun, RunStore } from "@/engine/ports";
@@ -48,12 +49,12 @@ export class FileRunStore implements RunStore {
     this.folder = path.join(root, "runs");
   }
 
-  async create({ input, capUsd }: NewRun): Promise<RunRecord> {
+  async create({ input }: NewRun): Promise<RunRecord> {
     const createdAt = new Date().toISOString();
     const run: RunRecord = {
       id: `${createdAt.slice(0, 19).replace(/\D/g, "")}-${randomBytes(3).toString("hex")}`,
       input,
-      capUsd,
+      capUsd: RUN_CAP_USD,
       spentUsd: 0,
       status: "running",
       stop: null,

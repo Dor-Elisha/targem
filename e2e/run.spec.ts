@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const input = (page: Page) => page.getByLabel("Episode");
 const translate = (page: Page) => page.getByRole("button", { name: "Translate" });
+const money = /\$|\b(cost|paid|price|cap)\b/i;
 const status = (page: Page) => page.getByTestId("run-status");
 
 async function start(page: Page, episode: string) {
@@ -24,14 +25,17 @@ test("translates an episode and explains what happened", async ({ page }) => {
 
   await expect(page.getByRole("region", { name: "Uncertain lines" })).toContainText("לא ברור");
   await expect(page.getByRole("region", { name: "New in the glossary" })).toContainText("פעמון הגאות");
-  await expect(page.getByTestId("cost")).toHaveText(/^\$0\.\d{2} of \$3\.00$/);
 
   await page.getByText("Review", { exact: true }).click();
   await expect(page.getByText("Round 1: 1 problem")).toBeVisible();
   await expect(page.getByText("Round 2: no problems")).toBeVisible();
 
+  for (const summary of await page.locator("summary").all()) await summary.click();
+  await expect(page.getByRole("main")).not.toContainText(money);
+
   await page.goto("/");
   await expect(page.getByRole("link", { name: /Quiet Harbor S01E02/ })).toContainText("Uploaded");
+  await expect(page.getByRole("main")).not.toContainText(money);
 });
 
 test("asks for an episode number", async ({ page }) => {
@@ -42,28 +46,21 @@ test("asks for an episode number", async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
-test("does not ask about cost before a run", async ({ page }) => {
-  await page.goto("/");
-  await expect(translate(page)).toBeVisible();
-  await expect(page.getByLabel("Cost cap")).toHaveCount(0);
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-});
-
 test("stops with the agent's explanation when there is no such episode", async ({ page }) => {
   await start(page, "Quiet Harbor S09E09");
   await expect(status(page)).toHaveText("Stopped");
   await expect(page.getByText("Quiet Harbor has one season, so there is no season 9.").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
-  await expect(page.getByLabel("Cost cap")).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(money);
 });
 
-test("says when an episode is already in the cloud, and spends nothing", async ({ page }) => {
+test("says when an episode is already in the cloud, without calling the model", async ({ page }) => {
   await start(page, "Quiet Harbor S01E03");
   await expect(status(page)).toHaveText("Uploaded");
   await start(page, "Quiet Harbor S01E03");
   await expect(status(page)).toHaveText("Already uploaded");
   await expect(page.getByText("Quiet Harbor S01E03 is already in the cloud.")).toBeVisible();
-  await expect(page.getByTestId("cost")).toHaveText("$0.00 of $3.00");
+  await expect(page.getByTestId("model-call")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
 });
 
@@ -111,7 +108,7 @@ test("fits a phone without scrolling sideways", async ({ page }) => {
 });
 
 test("refuses requests that do not come from the app", async ({ request }) => {
-  const data = { input: "Quiet Harbor S01E08", capUsd: 3 };
+  const data = { input: "Quiet Harbor S01E08" };
   const foreign = await request.post("/api/runs", { data, headers: { origin: "https://evil.example" } });
   expect(foreign.status()).toBe(403);
 });

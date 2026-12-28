@@ -4,6 +4,9 @@ import { RunStopped } from "./errors";
 /** US dollars for each million tokens of claude-sonnet-5-6. */
 const PRICE = { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 };
 
+/** The most a run may spend. The owner continues past it by resuming, which adds the same amount again. */
+export const RUN_CAP_USD = 3;
+
 /** Hebrew and Japanese take more tokens per character than English, so assume few characters each. */
 const CHARS_PER_TOKEN = 2;
 
@@ -36,10 +39,7 @@ export class Budget {
     const inputTokens = inputChars / CHARS_PER_TOKEN;
     const worstCase = (inputTokens * PRICE.cacheWrite + maxTokens * PRICE.output) / 1_000_000;
     if (this.#spentUsd + worstCase > this.capUsd) {
-      throw new RunStopped(
-        "budget",
-        `The next step could pass the $${this.capUsd.toFixed(2)} cap. Raise the cap to continue.`,
-      );
+      throw new RunStopped("budget", "This episode took more work than one run allows. Resume to continue.");
     }
   }
 

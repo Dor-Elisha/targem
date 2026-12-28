@@ -2,13 +2,14 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
+import { RUN_CAP_USD } from "@/engine/budget";
 import { RunStopped } from "@/engine/errors";
 import type { EngineDeps } from "@/engine/ports";
 import { FakeAddon, FakeModel, FakeSource } from "@/providers/fakes";
 import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { RunManager } from "./run-manager";
 
-const newRun = { input: "Quiet Harbor S01E02", capUsd: 3 };
+const newRun = { input: "Quiet Harbor S01E02" };
 let runs: FileRunStore;
 let addon: FakeAddon;
 let deps: EngineDeps;
@@ -69,7 +70,7 @@ it("sends stored and live events once each, from any point", async () => {
   const all = await early;
   expect(all.map((item) => item.event.type)).toEqual(["stopped"]);
 
-  await manager.resume(id, 3);
+  await manager.resume(id);
   const resumed = await collect(manager, id);
   expect(resumed.map((item) => [item.id, item.event.type])).toEqual([[0, "stopped"], [1, "stopped"]]);
   expect(await collect(manager, id)).toEqual(resumed);
@@ -91,17 +92,30 @@ it("shows a run left over from an earlier process as interrupted", async () => {
   await expect(manager.list()).resolves.toMatchObject([{ status: "interrupted" }]);
 });
 
-it("resumes with a new cap, but not a finished or unknown run", async () => {
+it("resumes any run except a finished or unknown one", async () => {
   const run = await runs.create(newRun);
   const manager = new RunManager(runs, () => deps);
-  await manager.resume(run.id, 7);
+  await expect(manager.resume(run.id)).resolves.toEqual({ ok: true, id: run.id });
   await collect(manager, run.id);
-  await expect(manager.get(run.id)).resolves.toMatchObject({ capUsd: 7 });
 
   await runs.save({ ...run, status: "uploaded" });
-  await expect(manager.resume(run.id, 7)).resolves.toEqual({ ok: false, activeId: null });
-  await expect(manager.resume("unknown", 7)).resolves.toEqual({ ok: false, activeId: null });
+  await expect(manager.resume(run.id)).resolves.toEqual({ ok: false, activeId: null });
+  await expect(manager.resume("unknown")).resolves.toEqual({ ok: false, activeId: null });
   await expect(manager.start(newRun)).resolves.toMatchObject({ ok: true });
+});
+
+it("gives a run that reached its limit a new allowance, and only then", async () => {
+  const run = await runs.create(newRun);
+  const manager = new RunManager(runs, () => deps);
+  await runs.save({ ...run, spentUsd: 2.5, status: "stopped", stop: { reason: "provider_error", message: "" } });
+  await manager.resume(run.id);
+  await collect(manager, run.id);
+  await expect(manager.get(run.id)).resolves.toMatchObject({ capUsd: RUN_CAP_USD });
+
+  await runs.save({ ...run, spentUsd: 2.5, status: "stopped", stop: { reason: "budget", message: "" } });
+  await manager.resume(run.id);
+  await collect(manager, run.id);
+  await expect(manager.get(run.id)).resolves.toMatchObject({ capUsd: 2.5 + RUN_CAP_USD });
 });
 
 it("creates nothing when the settings are missing", async () => {

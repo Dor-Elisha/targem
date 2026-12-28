@@ -69,8 +69,8 @@ const library = new FakeSource({
   ],
 });
 
-const create = (changes: { input?: string; capUsd?: number } = {}) =>
-  runs.create({ input: "Quiet Harbor S02E01", capUsd: 3, ...changes });
+const create = (changes: { input?: string } = {}) =>
+  runs.create({ input: "Quiet Harbor S02E01", ...changes });
 
 async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
   const model = new FakeModel(script);
@@ -269,7 +269,9 @@ it("does not claim success, or learn terms, when the copy never matches", async 
 });
 
 it("continues with a higher cap, counting what was already spent", async () => {
-  const { id } = await create({ capUsd: 0.5 });
+  const created = await create();
+  const { id } = created;
+  await runs.save({ ...created, capUsd: 0.5 });
   const first = await run(id, everything());
   expect(first.record.stop?.reason).toBe("budget");
   expect(first.record.spentUsd).toBeGreaterThan(0);

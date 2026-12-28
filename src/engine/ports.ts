@@ -44,7 +44,7 @@ export interface Addon {
   read(ref: EpisodeRef): Promise<string | null>;
 }
 
-export type NewRun = Pick<RunRecord, "input" | "capUsd">;
+export type NewRun = Pick<RunRecord, "input">;
 
 export interface RunStore {
   create(run: NewRun): Promise<RunRecord>;
