@@ -14,3 +14,46 @@ export const LANGS = ["eng", "jpn", "ara", "por", "pob", "fra", "spa", "hin"] as
 export type Lang = (typeof LANGS)[number];
 
 export type AlignedCue = Cue & { refs: Partial<Record<Lang, string[]>> };
+
+export const STEPS = ["locate", "analyze", "translate", "review", "check", "publish"] as const;
+export type StepName = (typeof STEPS)[number];
+
+export type RunEventBody =
+  | { type: "step"; step: StepName; status: "started" | "done"; summary?: string }
+  | {
+      type: "model_call";
+      agent: AgentName;
+      inputTokens: number;
+      cachedTokens: number;
+      outputTokens: number;
+      costUsd: number;
+      ms: number;
+      stopReason: string;
+    }
+  | { type: "tool_call"; agent: AgentName; tool: string; input: unknown; result: string; isError: boolean }
+  | { type: "review"; round: number; issues: ReviewIssue[] }
+  | { type: "fix"; cue: number; before: string[]; after: string[] }
+  | { type: "stopped"; reason: StopReason; message: string }
+  | { type: "finished" };
+
+export type RunEvent = RunEventBody & { at: string };
+
+export type AgentName = "locate" | "analyze" | "translate" | "review" | "judge";
+
+export type StopReason =
+  | "no_match"
+  | "no_english"
+  | "already_uploaded"
+  | "budget"
+  | "refused"
+  | "bad_model_output"
+  | "file_errors"
+  | "provider_error";
+
+export type ReviewIssue = {
+  cue: number;
+  kind: "gender" | "meaning" | "term" | "wording" | "readability";
+  severity: "high" | "medium" | "low";
+  reason: string;
+  suggestion: string | null;
+};
