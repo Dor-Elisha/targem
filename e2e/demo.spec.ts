@@ -20,7 +20,7 @@ async function mockCatalog(page: Page) {
 test("keeps real translation locked and says whom to contact", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Use real scenario" })).toBeDisabled();
-  await expect(page.getByRole("link", { name: "dorelisha" })).toHaveAttribute("href", /linkedin\.com/);
+  await expect(page.getByRole("link", { name: "dorelisha21@gmail.com" })).toHaveAttribute("href", /^mailto:/);
 
   const headers = { origin: "http://127.0.0.1:3202" };
   const target = { imdb: "tt0944947", season: 1, episode: 1 };

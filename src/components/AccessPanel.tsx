@@ -1,4 +1,4 @@
-const CONTACT_URL = "https://linkedin.com/in/dor-elisha";
+const CONTACT_EMAIL = "dorelisha21@gmail.com";
 
 /** Shown while real translation is locked. The server refuses it too. */
 export function AccessPanel() {
@@ -8,9 +8,9 @@ export function AccessPanel() {
         Want to use it for real?
       </h2>
       <p className="mt-2 text-muted">
-        Translating other episodes is locked. For access, contact{" "}
-        <a href={CONTACT_URL} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-4">
-          dorelisha
+        Translating other episodes is locked. For access, contact dorelisha at{" "}
+        <a href={`mailto:${CONTACT_EMAIL}?subject=Targem`} className="break-words text-accent underline underline-offset-4">
+          {CONTACT_EMAIL}
         </a>
         .
       </p>
