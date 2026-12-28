@@ -1,3 +1,4 @@
+import { isSameEpisode } from "@/engine/episode";
 import type { EpisodeInfo } from "@/engine/ports";
 import type { EpisodeRef } from "@/engine/types";
 
@@ -12,23 +13,32 @@ export interface SeriesCatalog {
   listAllEpisodes(imdb: string): Promise<EpisodeInfo[]>;
 }
 
-export type EpisodeOption = { episode: number; name: string; isUploaded: boolean };
+/** `cloud`: already uploaded. `demo`: not the episode that the demo plays. */
+export type EpisodeBlock = "cloud" | "demo";
+export type EpisodeOption = { episode: number; name: string; blockedBy: EpisodeBlock | null };
 export type Season = { season: number; episodes: EpisodeOption[] };
 export type SeasonsAnswer = { seasons: Season[]; isCloudChecked: boolean };
 
-type Context = { imdb: string; uploaded: EpisodeRef[]; now: Date };
+type Context = {
+  imdb: string;
+  uploaded: EpisodeRef[];
+  now: Date;
+  /** When given, every other episode is blocked. */
+  only?: EpisodeRef;
+};
 
 /** The aired episodes of a series by season. Specials are left out. */
-export function groupSeasons(all: EpisodeInfo[], { imdb, uploaded, now }: Context): Season[] {
+export function groupSeasons(all: EpisodeInfo[], { imdb, uploaded, now, only }: Context): Season[] {
   const today = now.toISOString().slice(0, 10);
-  const inCloud = new Set(
-    uploaded.filter((entry) => entry.imdb === imdb).map(({ season, episode }) => `${season}:${episode}`),
-  );
+  const blockOn = (target: EpisodeRef): EpisodeBlock | null => {
+    if (only && !isSameEpisode(only, target)) return "demo";
+    return uploaded.some((entry) => isSameEpisode(entry, target)) ? "cloud" : null;
+  };
   const seasons = new Map<number, EpisodeOption[]>();
   const aired = all.filter(({ season, episode, released }) => season > 0 && episode > 0 && released && released <= today);
   for (const { season, episode, name } of aired) {
     const episodes = seasons.get(season) ?? [];
-    episodes.push({ episode, name, isUploaded: inCloud.has(`${season}:${episode}`) });
+    episodes.push({ episode, name, blockedBy: blockOn({ imdb, season, episode }) });
     seasons.set(season, episodes);
   }
   return [...seasons]

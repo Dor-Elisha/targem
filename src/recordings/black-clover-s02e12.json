@@ -1,0 +1,595 @@
+{
+  "run": {
+    "id": "20261228204540-c10b95",
+    "title": "Black Clover",
+    "target": {
+      "imdb": "tt7441658",
+      "season": 2,
+      "episode": 12
+    },
+    "capUsd": 3,
+    "spentUsd": 0.6214129000000002,
+    "status": "uploaded",
+    "stop": null,
+    "uploadStarted": true,
+    "createdAt": "2026-12-28T20:45:40.630Z",
+    "promptVersions": {
+      "locate": "3",
+      "analyze": "2",
+      "translate": "2",
+      "review": "1"
+    },
+    "summary": {
+      "title": "Black Clover",
+      "episode": {
+        "imdb": "tt7441658",
+        "season": 2,
+        "episode": 12
+      },
+      "cues": 187,
+      "evidence": {
+        "status": "confirmed",
+        "detail": "The file is labelled S02E12, and its dialogue shows the fight against the Devil King with Asta, which fits this episode's title. The episode title itself does not appear in the lines checked, and there was no reference file to check timing against."
+      },
+      "uncertain": [
+        {
+          "cue": 5,
+          "time": "00:31.9",
+          "text": "הדבר הארור הזה!",
+          "reason": "לא ברור למה הכוונה"
+        },
+        {
+          "cue": 23,
+          "time": "01:57.3",
+          "text": "זה מטורף!",
+          "reason": "לא ברור למי הפנייה במקור"
+        },
+        {
+          "cue": 46,
+          "time": "06:00.4",
+          "text": "בואו לשחק, ילדים!",
+          "reason": "לא ברור לגמרי מי קורא ולמי."
+        },
+        {
+          "cue": 72,
+          "time": "08:27.7",
+          "text": "האיש שאוחז בחרב / של קפטן ואנג׳אנס...",
+          "reason": "לא ברור למי הכוונה באוחז בחרב."
+        },
+        {
+          "cue": 98,
+          "time": "11:09.8",
+          "text": "חיפשתי אותו כדי להעביר את הזמן.",
+          "reason": "לא ברור אם הכוונה לליבה או לדבר אחר."
+        },
+        {
+          "cue": 131,
+          "time": "14:22.5",
+          "text": "לחיות...",
+          "reason": "לא ברור אם זו מחשבה על החיים או הד לבקשה \"תחיה\"."
+        },
+        {
+          "cue": 155,
+          "time": "17:51.1",
+          "text": "האישה חסרת הערך ההיא / שעמדה בדרכי... היא אמא של—",
+          "reason": "Corrected in the last review and not checked again"
+        }
+      ],
+      "warnings": [],
+      "missingRefs": [
+        "jpn",
+        "ara",
+        "por"
+      ],
+      "added": [
+        "Zora: זורה",
+        "Nero: נרו",
+        "Gimodelo: גימודלו",
+        "Slotos: סלוטוס",
+        "Vengeance: ואנג׳אנס",
+        "Devil King: מלך השדים",
+        "Devil Union: איחוד שדים",
+        "Anti-Magic Demon-Slasher: קוטלת השדים",
+        "grimoire: גרימואר",
+        "Mana Zone: אזור מאנה",
+        "Dark Magic: קסם אופל",
+        "Shadow Magic: קסם צללים",
+        "Star Magic: קסם כוכבים",
+        "Kids' Playground: מגרש משחקים"
+      ],
+      "conflicts": []
+    }
+  },
+  "events": [
+    {
+      "type": "step",
+      "step": "locate",
+      "status": "started",
+      "at": "2026-12-28T20:45:40.881Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "locate",
+      "inputTokens": 1922,
+      "cachedTokens": 0,
+      "outputTokens": 99,
+      "costUsd": 0.005793,
+      "ms": 1303,
+      "stopReason": "tool_use",
+      "at": "2026-12-28T20:45:42.281Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "list_subtitles",
+      "input": {
+        "imdb": "tt7441658",
+        "season": 2,
+        "episode": 12
+      },
+      "result": "[{\"fileId\":\"8965614\",\"lang\":\"eng\",\"fileName\":\"S01E63 - Black Clover - Not in the Slightest.eng.srt\"},{\"fileId\":\"14270069\",\"lang\":\"eng\",\"fileName\":\"Black Clover - S02E12.en.srt\"},{\"fileId\":\"14270070\",\"lang\":\"eng\",\"fileName\":\"Black Clover - S02E12.en_1.srt\"},{\"fileId\":\"9007824\",\"lang\":\"ita\",\"fileName\":\"[Crunchyroll] Black Clover S02E063 Not In The Slightest.srt\"},{\"fileId\":\"13048213\",\"lang\":\"vie\",\"fileName\":\"Black Clover S02E12 1080p NF.vi.srt\"},{\"fileId\":\"12791714\",\"lang\":\"pol\",\"fileName\":\"Black ",
+      "isError": false,
+      "at": "2026-12-28T20:45:42.542Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "locate",
+      "inputTokens": 474,
+      "cachedTokens": 1918,
+      "outputTokens": 304,
+      "costUsd": 0.0044158,
+      "ms": 2161,
+      "stopReason": "tool_use",
+      "at": "2026-12-28T20:45:44.704Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "list_episodes",
+      "input": {
+        "imdb": "tt7441658",
+        "season": 2
+      },
+      "result": "[{\"season\":2,\"episode\":1,\"name\":\"The Battle Begins\",\"released\":\"2026-10-03\"},{\"season\":2,\"episode\":2,\"name\":\"The Door to Hell\",\"released\":\"2026-10-10\"},{\"season\":2,\"episode\":3,\"name\":\"Black Guardian\",\"released\":\"2026-10-17\"},{\"season\":2,\"episode\":4,\"name\":\"Day of Atonement\",\"released\":\"2026-10-24\"},{\"season\":2,\"episode\":5,\"name\":\"The Highest vs. The Lowest\",\"released\":\"2026-10-31\"},{\"season\":2,\"episode\":6,\"name\":\"The Sacred Valkyrie\",\"released\":\"2026-11-07\"},{\"season\":2,\"episode\":7,\"name\":\"Beyon",
+      "isError": false,
+      "at": "2026-12-28T20:45:44.737Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "inspect_subtitle",
+      "input": {
+        "fileId": "8965614"
+      },
+      "result": "218 cues. Timing agreement with references: no references.\n<subtitle_data>\nIt appeared as though humanity / would be destroyed by the demons.\nBut a single mage saved them all.\nHe was called the Wizard King, / and he became a legend.\n…",
+      "isError": false,
+      "at": "2026-12-28T20:45:44.918Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "inspect_subtitle",
+      "input": {
+        "fileId": "14270069"
+      },
+      "result": "187 cues. Timing agreement with references: no references.\n<subtitle_data>\nI'll return all the magic / I've taken in my right fist\nand pay you back double!\nDevil King!\n…",
+      "isError": false,
+      "at": "2026-12-28T20:45:45.096Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "inspect_subtitle",
+      "input": {
+        "fileId": "14270070"
+      },
+      "result": "195 cues. Timing agreement with references: no references.\n<subtitle_data>\nI'll put all the magic I just / took... into my right fist!\nI'm paying you back double, Devil King!\nAh...\n…",
+      "isError": false,
+      "at": "2026-12-28T20:45:45.190Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "locate",
+      "inputTokens": 1757,
+      "cachedTokens": 2390,
+      "outputTokens": 872,
+      "costUsd": 0.0133505,
+      "ms": 6515,
+      "stopReason": "tool_use",
+      "at": "2026-12-28T20:45:51.707Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "search_series",
+      "input": {
+        "title": "Black Clover"
+      },
+      "result": "[{\"source\":\"imdb\",\"id\":\"tt7441658\",\"name\":\"Black Clover\",\"year\":\"2017\",\"episodes\":null},{\"source\":\"imdb\",\"id\":\"tt13173130\",\"name\":\"Mugyutto! Black Clover\",\"year\":\"2019\",\"episodes\":null},{\"source\":\"imdb\",\"id\":\"tt31173745\",\"name\":\"Go Back Lover\",\"year\":\"2024\",\"episodes\":null},{\"source\":\"kitsu\",\"id\":\"13209\",\"name\":\"Black Clover\",\"year\":\"2017\",\"episodes\":170},{\"source\":\"kitsu\",\"id\":\"44242\",\"name\":\"Black Clover: Mahou Tei no Ken\",\"year\":\"2023\",\"episodes\":1},{\"source\":\"kitsu\",\"id\":\"12625\",\"name\":\"Blac",
+      "isError": false,
+      "at": "2026-12-28T20:45:52.124Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "locate",
+      "inputTokens": 1362,
+      "cachedTokens": 4145,
+      "outputTokens": 373,
+      "costUsd": 0.0075485,
+      "ms": 2997,
+      "stopReason": "tool_use",
+      "at": "2026-12-28T20:45:55.124Z"
+    },
+    {
+      "type": "tool_call",
+      "agent": "locate",
+      "tool": "submit_choice",
+      "input": {
+        "outcome": "found",
+        "evidence": "confirmed",
+        "fileId": "14270069",
+        "kitsuId": "50024",
+        "source": {
+          "imdb": "tt7441658",
+          "season": 2,
+          "episode": 12
+        },
+        "explanation": "The file is labelled S02E12, and its dialogue shows the fight against the Devil King with Asta, which fits this episode's title. The episode title itself does not appear in the lines checked, and there was no reference file to check timing against."
+      },
+      "result": "Accepted",
+      "isError": false,
+      "at": "2026-12-28T20:45:55.126Z"
+    },
+    {
+      "type": "step",
+      "step": "locate",
+      "status": "done",
+      "summary": "Season 2 episode 12. The file is labelled S02E12, and its dialogue shows the fight against the Devil King with Asta, which fits this episode's title. The episode title itself does not appear in the lines checked, and there was no reference file to check timing against.",
+      "at": "2026-12-28T20:45:55.129Z"
+    },
+    {
+      "type": "step",
+      "step": "analyze",
+      "status": "started",
+      "at": "2026-12-28T20:45:55.132Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "analyze",
+      "inputTokens": 8931,
+      "cachedTokens": 0,
+      "outputTokens": 17796,
+      "costUsd": 0.195822,
+      "ms": 90271,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:47:25.409Z"
+    },
+    {
+      "type": "step",
+      "step": "analyze",
+      "status": "done",
+      "summary": "187 cues in 8 scenes, 14 new glossary suggestions",
+      "at": "2026-12-28T20:47:25.431Z"
+    },
+    {
+      "type": "step",
+      "step": "translate",
+      "status": "started",
+      "at": "2026-12-28T20:47:25.431Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 8643,
+      "cachedTokens": 0,
+      "outputTokens": 2483,
+      "costUsd": 0.046038,
+      "ms": 14810,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:47:40.246Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 1031,
+      "cachedTokens": 7844,
+      "outputTokens": 1392,
+      "costUsd": 0.017083900000000003,
+      "ms": 9305,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:47:49.556Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 1092,
+      "cachedTokens": 8479,
+      "outputTokens": 2450,
+      "costUsd": 0.027698900000000002,
+      "ms": 14523,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:04.081Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 1137,
+      "cachedTokens": 8813,
+      "outputTokens": 1605,
+      "costUsd": 0.0195253,
+      "ms": 10052,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:14.135Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 866,
+      "cachedTokens": 9453,
+      "outputTokens": 1495,
+      "costUsd": 0.0178293,
+      "ms": 9722,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:23.861Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 1176,
+      "cachedTokens": 9857,
+      "outputTokens": 2857,
+      "costUsd": 0.0320712,
+      "ms": 16831,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:40.695Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 1157,
+      "cachedTokens": 10184,
+      "outputTokens": 1337,
+      "costUsd": 0.017063400000000003,
+      "ms": 9577,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:50.278Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 1185,
+      "cachedTokens": 10906,
+      "outputTokens": 2485,
+      "costUsd": 0.0284891,
+      "ms": 14935,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:49:05.216Z"
+    },
+    {
+      "type": "step",
+      "step": "translate",
+      "status": "done",
+      "summary": "8 scenes",
+      "at": "2026-12-28T20:49:05.220Z"
+    },
+    {
+      "type": "step",
+      "step": "review",
+      "status": "started",
+      "at": "2026-12-28T20:49:05.221Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "review",
+      "inputTokens": 16259,
+      "cachedTokens": 0,
+      "outputTokens": 3159,
+      "costUsd": 0.064108,
+      "ms": 19389,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:49:24.618Z"
+    },
+    {
+      "type": "review",
+      "round": 1,
+      "issues": [
+        {
+          "cue": 1,
+          "kind": "wording",
+          "severity": "high",
+          "reason": "\"אחזיר לך כפול!\" מופיע גם כאן וגם בכתובית 2, ולכן הצופה קורא את אותו משפט פעמיים; כאן צריך \"אחזיר את כל הקסם\", ובכתובית 2 להשאיר את \"כפול\".",
+          "suggestion": "אחזיר את כל הקסם שספגתי באגרוף הימני,"
+        },
+        {
+          "cue": 2,
+          "kind": "wording",
+          "severity": "medium",
+          "reason": "ההמשך של כתובית 1 צריך להתחבר אליה ב-ו' החיבור (\"and pay you back double\").",
+          "suggestion": "ואשלם לך כפול!"
+        },
+        {
+          "cue": 39,
+          "kind": "wording",
+          "severity": "low",
+          "reason": "\"אתם שניכם!\" נשמע כתרגום מילולי של \"You two\" ולא כעברית טבעית.",
+          "suggestion": "טוב, כבר הגענו עד כאן,\nנכון, שניכם?"
+        },
+        {
+          "cue": 128,
+          "kind": "wording",
+          "severity": "medium",
+          "reason": "\"חפפו\" נקרא כסלנג (עשו עבודה רשלנית או חפפו ראש) ולא כ\"היו חופפים\".",
+          "suggestion": "כאילו החושים שלנו, שקודם רק הצטלבו,\nבאמת התמזגו."
+        },
+        {
+          "cue": 155,
+          "kind": "meaning",
+          "severity": "low",
+          "reason": "המשפט הקטוע \"She's your—\" מרמז על \"אמא שלך\", ו\"היא ה...\" לא מעביר את הרמז.",
+          "suggestion": "האישה חסרת הערך ההיא\nשעמדה בדרכי... היא אמ..."
+        }
+      ],
+      "at": "2026-12-28T20:49:24.624Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 12578,
+      "cachedTokens": 0,
+      "outputTokens": 1111,
+      "costUsd": 0.036266,
+      "ms": 7357,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:49:31.985Z"
+    },
+    {
+      "type": "fix",
+      "cue": 1,
+      "before": [
+        "את כל הקסם שספגתי באגרוף הימני",
+        "אחזיר לך כפול!"
+      ],
+      "after": [
+        "אחזיר את כל הקסם",
+        "שספגתי באגרוף הימני,"
+      ],
+      "at": "2026-12-28T20:49:31.987Z"
+    },
+    {
+      "type": "fix",
+      "cue": 2,
+      "before": [
+        "אחזיר לך כפול!"
+      ],
+      "after": [
+        "ואשלם לך כפול!"
+      ],
+      "at": "2026-12-28T20:49:31.987Z"
+    },
+    {
+      "type": "fix",
+      "cue": 39,
+      "before": [
+        "טוב, כבר הגענו עד כאן,",
+        "לא? אתם שניכם!"
+      ],
+      "after": [
+        "טוב, שניכם,",
+        "כבר הגענו עד כאן, לא?"
+      ],
+      "at": "2026-12-28T20:49:31.987Z"
+    },
+    {
+      "type": "fix",
+      "cue": 128,
+      "before": [
+        "כאילו החושים של שנינו,",
+        "שקודם רק חפפו, באמת התמזגו."
+      ],
+      "after": [
+        "כאילו החושים של שנינו,",
+        "שקודם רק נגעו זה בזה, התמזגו באמת."
+      ],
+      "at": "2026-12-28T20:49:31.987Z"
+    },
+    {
+      "type": "fix",
+      "cue": 155,
+      "before": [
+        "האישה חסרת הערך ההיא",
+        "שעמדה בדרכי... היא ה..."
+      ],
+      "after": [
+        "האישה חסרת הערך ההיא",
+        "שעמדה בדרכי... היא אמ..."
+      ],
+      "at": "2026-12-28T20:49:31.987Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "review",
+      "inputTokens": 16257,
+      "cachedTokens": 0,
+      "outputTokens": 2832,
+      "costUsd": 0.060834,
+      "ms": 18087,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:49:50.084Z"
+    },
+    {
+      "type": "review",
+      "round": 2,
+      "issues": [
+        {
+          "cue": 155,
+          "kind": "wording",
+          "severity": "low",
+          "reason": "הקטיעה \"היא אמ...\" נקראת כמו היסוס (\"אמ...\") ולא מובן שלוציפרו נקטע באמצע המשפט על האמא.",
+          "suggestion": "האישה חסרת הערך ההיא\nשעמדה בדרכי... היא אמא של—"
+        }
+      ],
+      "at": "2026-12-28T20:49:50.084Z"
+    },
+    {
+      "type": "model_call",
+      "agent": "translate",
+      "inputTokens": 12088,
+      "cachedTokens": 0,
+      "outputTokens": 330,
+      "costUsd": 0.027476,
+      "ms": 3331,
+      "stopReason": "end_turn",
+      "at": "2026-12-28T20:49:53.416Z"
+    },
+    {
+      "type": "fix",
+      "cue": 155,
+      "before": [
+        "האישה חסרת הערך ההיא",
+        "שעמדה בדרכי... היא אמ..."
+      ],
+      "after": [
+        "האישה חסרת הערך ההיא",
+        "שעמדה בדרכי... היא אמא של—"
+      ],
+      "at": "2026-12-28T20:49:53.417Z"
+    },
+    {
+      "type": "step",
+      "step": "review",
+      "status": "done",
+      "summary": "6 problems corrected",
+      "at": "2026-12-28T20:49:53.421Z"
+    },
+    {
+      "type": "step",
+      "step": "check",
+      "status": "started",
+      "at": "2026-12-28T20:49:53.425Z"
+    },
+    {
+      "type": "step",
+      "step": "check",
+      "status": "done",
+      "summary": "The file is valid, with 0 warnings",
+      "at": "2026-12-28T20:49:53.437Z"
+    },
+    {
+      "type": "step",
+      "step": "publish",
+      "status": "started",
+      "at": "2026-12-28T20:49:53.440Z"
+    },
+    {
+      "type": "step",
+      "step": "publish",
+      "status": "done",
+      "summary": "The copy on the addon is identical",
+      "at": "2026-12-28T20:49:54.114Z"
+    },
+    {
+      "type": "finished",
+      "at": "2026-12-28T20:49:54.115Z"
+    }
+  ]
+}

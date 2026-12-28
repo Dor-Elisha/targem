@@ -1,4 +1,5 @@
 import type { AddonEntry } from "@/engine/ports";
+import type { EpisodeRef } from "@/engine/types";
 import { groupSeasons, MIN_QUERY_LENGTH, type SeasonsAnswer, type SeriesCatalog } from "@/lib/series";
 import { isLocalHost } from "./guard";
 import { IMDB_ID } from "./requests";
@@ -38,12 +39,13 @@ export async function seasonsResponse(
   imdb: string,
   catalog: SeriesCatalog,
   listUploaded: () => Promise<AddonEntry[]>,
+  only?: EpisodeRef,
 ): Promise<Response> {
   if (!IMDB_ID.test(imdb)) return new Response(null, { status: 404 });
   return read(request, async (): Promise<SeasonsAnswer> => {
     const [episodes, uploaded] = await Promise.all([catalog.listAllEpisodes(imdb), readCloud(listUploaded)]);
     return {
-      seasons: groupSeasons(episodes, { imdb, uploaded: uploaded ?? [], now: new Date() }),
+      seasons: groupSeasons(episodes, { imdb, uploaded: uploaded ?? [], now: new Date(), only }),
       isCloudChecked: uploaded !== null,
     };
   });

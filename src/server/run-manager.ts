@@ -5,8 +5,11 @@ import type { EngineDeps, RunStore } from "@/engine/ports";
 import type { RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
 
-export type StartResult = { ok: true; id: string } | { ok: false; activeId: string | null };
+export type StartResult = { ok: true; id: string } | { ok: false; activeId: string | null; error?: string };
 export type NumberedEvent = { id: number; event: RunEvent };
+
+/** What pages and routes need, whether runs are real or replayed. */
+export type Runs = Pick<RunManager, "start" | "resume" | "get" | "list" | "events" | "follow">;
 
 /** The run in progress. Its list starts with the stored events, so positions match the file. */
 class ActiveRun {

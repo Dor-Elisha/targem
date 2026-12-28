@@ -8,16 +8,16 @@ Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. 
 
 ## Try it
 
-Requires Node 22. This starts the app with an invented series, without keys, network calls or cost:
+Requires Node 22. No keys are needed:
 
 ```bash
 npm install
-TARGEM_FAKE=1 npm run dev
+npm run dev
 ```
 
-Open `http://127.0.0.1:3200` type `quiet`, and translate an episode of `Quiet Harbor`.
+Open `http://127.0.0.1:3200`. The app starts as a demo: it replays a real translation of one episode, Black Clover S02E12, from its stored event log. The run took over four minutes and is played in about 40 seconds with the same proportions. The search uses the live Stremio catalog, and nothing is sent to a model or uploaded.
 
-Without `TARGEM_FAKE`, the search covers the whole Stremio catalog and needs no settings. To translate real episodes, copy `.env.example` to `.env.local` and fill it in. You need an Anthropic API key and an addon that offers these routes:
+Real translation is locked until `TARGEM_LIVE=1` is set. Copy `.env.example` to `.env.local` and fill it in. You need an Anthropic API key and an addon that offers these routes:
 
 | Route | Purpose |
 |---|---|
@@ -49,6 +49,8 @@ flowchart LR
 
 **Nothing is translated twice.** Episodes that are already stored on the addon are marked in the list and cannot be chosen. A run checks again before its first model call, and once more just before the upload.
 
+**The demo stores nothing.** The id of a replay holds the moment it started, and the page follows from the clock ([`replay.ts`](src/server/replay.ts)). Visitors never share a run, and a reload continues at the right place. In this mode the server creates no model client and no addon client, so the lock is not only a disabled button.
+
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
 
 **Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log under `data/`. An answer that breaks off midway is counted at its highest possible price.
@@ -73,7 +75,8 @@ npm run eval -- --label new-prompt --compare no-review
 ```text
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
 src/providers/   Model, subtitle sources, addon, file storage, and fakes for tests
-src/server/      Settings, request checks and the one active run
+src/server/      Settings, request checks, the one active run and the demo replay
+src/recordings/  The event log of the run that the demo plays
 src/app/         Pages and routes
 src/components/  Interface
 evals/           Quality cases, scoring and reports
@@ -93,4 +96,4 @@ None of these calls a paid service.
 - Timing is copied from the English file and is not checked against your video.
 - Without Arabic or Portuguese subtitles for the episode, or those in its original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
 - An episode without English subtitles is not translated.
-- One episode runs at a time.
+- One episode runs at a time. The demo has no such limit.

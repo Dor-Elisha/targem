@@ -37,7 +37,9 @@ function useRunEvents(run: RunRecord, initialEvents: RunEvent[]): RunEvent[] {
   return events;
 }
 
-export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents: RunEvent[] }) {
+type RunViewProps = { run: RunRecord; initialEvents: RunEvent[]; isDemo: boolean };
+
+export function RunView({ run, initialEvents, isDemo }: RunViewProps) {
   const { steps, corrections } = readProgress(useRunEvents(run, initialEvents));
   const working = steps.find((step) => step.status === "working");
   const isInCloud = run.stop?.reason === "already_uploaded";
@@ -49,6 +51,11 @@ export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents:
       <p className="mt-2">
         <RunStatusText run={run} />
       </p>
+      {isDemo && (
+        <p className="mt-2 text-sm text-muted">
+          Demo: a recording of a real run, played in about 40 seconds instead of 4 minutes. The times inside the steps are the real ones.
+        </p>
+      )}
       <p aria-live="polite" className="sr-only">
         {run.status === "running" && working ? `${stepNames[working.name]} started` : `Run ${run.status}`}
       </p>

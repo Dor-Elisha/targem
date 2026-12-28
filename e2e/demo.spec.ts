@@ -1,0 +1,83 @@
+import { expect, test, type Page } from "@playwright/test";
+
+test.use({ baseURL: "http://127.0.0.1:3202" });
+
+const recorded = { imdb: "tt7441658", name: "Black Clover", year: "2017", poster: null };
+const status = (page: Page) => page.getByTestId("run-status");
+const startedAgo = (ms: number) => `/runs/demo-${(Date.now() - ms).toString(36)}`;
+
+/** The catalog is a public service, so tests answer in its place. */
+async function mockCatalog(page: Page) {
+  const block = (episode: number) => ({ episode, name: `Part ${episode}`, blockedBy: episode === 12 ? null : "demo" });
+  const seasons = [
+    { season: 1, episodes: [1, 2].map(block) },
+    { season: 2, episodes: [11, 12, 13].map(block) },
+  ];
+  await page.route("**/api/series?*", (route) => route.fulfill({ json: [recorded] }));
+  await page.route("**/api/series/tt*", (route) => route.fulfill({ json: { seasons, isCloudChecked: true } }));
+}
+
+test("keeps real translation locked and says whom to contact", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Use real scenario" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "dorelisha" })).toHaveAttribute("href", /linkedin\.com/);
+
+  const headers = { origin: "http://127.0.0.1:3202" };
+  const target = { imdb: "tt0944947", season: 1, episode: 1 };
+  const response = await page.request.post("/api/runs", { headers, data: { title: "Game of Thrones", target } });
+  expect(response.status()).toBe(409);
+});
+
+test("replays the recorded run from the search", async ({ page }) => {
+  await mockCatalog(page);
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Series" }).fill("black");
+  await page.getByRole("option", { name: "Black Clover" }).click();
+  await expect(page.getByLabel("Season")).toHaveValue("2");
+  await expect(page.getByLabel("Episode")).toHaveValue("12");
+  await expect(page.getByLabel("Episode").locator("option").first()).toHaveText(/Not in the demo/);
+  await page.getByRole("button", { name: "Translate" }).click();
+
+  await page.waitForURL(/\/runs\/demo-/);
+  await expect(status(page)).toHaveText("Running");
+  await expect(page.getByTestId("step-locate").locator("summary")).toBeVisible();
+  await expect(page.getByTestId("step-publish")).toContainText("Waiting");
+});
+
+test("offers the recorded episode without searching", async ({ page }) => {
+  await mockCatalog(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Black Clover S02E12" }).click();
+  await expect(page.getByLabel("Episode")).toHaveValue("12");
+});
+
+test("continues where the replay should be, and ends with the full report", async ({ page }) => {
+  await page.goto(startedAgo(8_000));
+  await expect(page.getByTestId("step-analyze")).toContainText("Working");
+  await expect(page.getByRole("region", { name: "Corrections" })).toHaveCount(0);
+
+  await page.goto(startedAgo(37_000));
+  await expect(status(page)).toHaveText("Running");
+  await expect(status(page)).toHaveText("Uploaded");
+  await expect(page.getByRole("region", { name: "Corrections" }).getByRole("listitem")).toHaveCount(6);
+  await expect(page.getByRole("region", { name: "New in the glossary" })).toContainText("Zora");
+});
+
+test("shows the original run right away", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Black Clover S02E12/ }).click();
+  await page.waitForURL(/\/runs\//);
+  await expect(status(page)).toHaveText("Uploaded");
+  for (const summary of await page.locator("summary").all()) await summary.click();
+  await expect(page.getByText("17,796 out, 90.3 s")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(/\$|\b(cost|paid|price|cap)\b/i);
+});
+
+test("fits a phone without scrolling sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const path of ["/", startedAgo(600_000)]) {
+    await page.goto(path);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+});

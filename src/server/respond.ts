@@ -18,7 +18,8 @@ export async function handleRunRequest<T>(
     const result = await begin(parsed.value);
     if (result.ok) return Response.json({ id: result.id }, { status: successStatus });
     const { activeId } = result;
-    return problem(409, activeId ? "Another episode is being translated" : "This run cannot be resumed", { activeId });
+    const reason = activeId ? "Another episode is being translated" : "This run cannot be resumed";
+    return problem(409, result.error ?? reason, { activeId });
   } catch (error) {
     // The only expected failure here is a missing setting, whose message has no values in it.
     console.error("The run could not start:", error);

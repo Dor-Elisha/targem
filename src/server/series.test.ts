@@ -28,7 +28,7 @@ it("lists seasons with what is in the cloud", async () => {
   const uploaded = async () => [{ imdb: "tt1000001", season: 1, episode: 1, title: "" }];
   const response = await seasonsResponse(get("/"), "tt1000001", catalog, uploaded);
   await expect(response.json()).resolves.toEqual({
-    seasons: [{ season: 1, episodes: [{ episode: 1, name: "The Lamp", isUploaded: true }] }],
+    seasons: [{ season: 1, episodes: [{ episode: 1, name: "The Lamp", blockedBy: "cloud" }] }],
     isCloudChecked: true,
   });
 });
@@ -57,4 +57,10 @@ it("refuses other hosts and ids that are not from IMDb", async () => {
   expect((await suggestionsResponse(get("/api/series?q=quiet", "evil.example"), catalog)).status).toBe(403);
   expect((await seasonsResponse(get("/", "evil.example"), "tt1000001", catalog, async () => [])).status).toBe(403);
   expect((await seasonsResponse(get("/"), "../x", catalog, async () => [])).status).toBe(404);
+});
+
+it("offers only the recorded episode in the demo", async () => {
+  const only = { imdb: "tt1000009", season: 1, episode: 1 };
+  const response = await seasonsResponse(get("/"), "tt1000001", catalog, async () => [], only);
+  await expect(response.json()).resolves.toMatchObject({ seasons: [{ episodes: [{ blockedBy: "demo" }] }] });
 });

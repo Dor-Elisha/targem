@@ -13,7 +13,9 @@ export function Corrections({ corrections }: { corrections: Correction[] }) {
               <span className="font-medium">
                 Line {cue}, {kind}
               </span>
-              {reason && <span className="text-muted">: {reason}</span>}
+              {reason && <span className="text-muted">
+                  : <bdi>{reason}</bdi>
+                </span>}
             </p>
             <dl className="mt-2 grid gap-3 sm:grid-cols-2">
               <div>
