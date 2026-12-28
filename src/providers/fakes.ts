@@ -1,5 +1,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { EpisodeInfo, ModelClient, ModelParams, SeriesHit, SubtitleFile, SubtitleSource } from "@/engine/ports";
+import type {
+  Addon,
+  AddonEntry,
+  EpisodeInfo,
+  ModelClient,
+  ModelParams,
+  SeriesHit,
+  SubtitleFile,
+  SubtitleSource,
+} from "@/engine/ports";
 import type { AgentName, EpisodeRef } from "@/engine/types";
 
 export type FakeReply = Anthropic.Message | Error | ((params: ModelParams) => Anthropic.Message);
@@ -89,5 +98,37 @@ export class FakeSource implements SubtitleSource {
     const text = this.data.subtitles.find(({ file }) => file.id === id)?.text ?? new Error("No such file");
     if (text instanceof Error) throw text;
     return text;
+  }
+}
+
+/** An addon held in memory. It can fail, or serve old copies for a while, like the real one. */
+export class FakeAddon implements Addon {
+  readonly files = new Map<string, string>();
+  readonly uploads: Parameters<Addon["upload"]>[0][] = [];
+  listError: Error | null = null;
+  /** Thrown after the file was stored, as when the connection drops before the answer. */
+  uploadError: Error | null = null;
+  staleReads = 0;
+
+  async list(): Promise<AddonEntry[]> {
+    if (this.listError) throw this.listError;
+    return [...this.files.keys()].map((key) => {
+      const [imdb = "", season, episode] = key.split(":");
+      return { imdb, season: Number(season), episode: Number(episode), title: "" };
+    });
+  }
+
+  async upload(entry: Parameters<Addon["upload"]>[0]): Promise<void> {
+    this.uploads.push(entry);
+    this.files.set(`${entry.imdb}:${entry.season}:${entry.episode}`, entry.srt);
+    if (this.uploadError) throw this.uploadError;
+  }
+
+  async read({ imdb, season, episode }: EpisodeRef): Promise<string | null> {
+    if (this.staleReads > 0) {
+      this.staleReads--;
+      return null;
+    }
+    return this.files.get(`${imdb}:${season}:${episode}`) ?? null;
   }
 }

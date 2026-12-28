@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { episodeRefSchema, langSchema } from "./types";
+
+export const evidenceSchema = z.object({ status: z.enum(["confirmed", "unverified"]), detail: z.string() });
+export const fileProblemSchema = z.object({ cue: z.number().nullable(), rule: z.string(), detail: z.string() });
+
+const runSummarySchema = z.object({
+  title: z.string(),
+  episode: episodeRefSchema,
+  cues: z.number(),
+  evidence: evidenceSchema,
+  uncertain: z.array(z.object({ cue: z.number(), time: z.string(), text: z.string(), reason: z.string() })),
+  warnings: z.array(fileProblemSchema),
+  /** Reference languages that would have helped with gender or meaning but were not available. */
+  missingRefs: z.array(langSchema),
+  added: z.array(z.string()),
+  conflicts: z.array(z.string()),
+});
+
+export const runRecordSchema = z.object({
+  id: z.string(),
+  input: z.string(),
+  replace: z.boolean(),
+  capUsd: z.number(),
+  spentUsd: z.number(),
+  status: z.enum(["running", "interrupted", "stopped", "uploaded"]),
+  stop: z
+    .object({
+      reason: z.enum([
+        "no_match",
+        "no_english",
+        "already_uploaded",
+        "budget",
+        "refused",
+        "bad_model_output",
+        "file_errors",
+        "provider_error",
+      ]),
+      message: z.string(),
+    })
+    .nullable(),
+  /** From here on the copy on the addon may be this run's own. */
+  uploadStarted: z.boolean(),
+  createdAt: z.string(),
+  promptVersions: z.record(z.string(), z.string()),
+  summary: runSummarySchema.nullable(),
+});
+
+export type RunSummary = z.infer<typeof runSummarySchema>;
+export type RunRecord = z.infer<typeof runRecordSchema>;
+export type RunStatus = RunRecord["status"];

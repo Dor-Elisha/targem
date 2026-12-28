@@ -7,7 +7,7 @@ import { LANGS, type AlignedCue } from "./types";
 
 const LINE_SEPARATOR = " | ";
 
-function clock(ms: number): string {
+export function clock(ms: number): string {
   const tenths = Math.floor(ms / 100);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(Math.floor(tenths / 600))}:${pad(Math.floor(tenths / 10) % 60)}.${tenths % 10}`;

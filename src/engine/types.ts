@@ -1,4 +1,11 @@
-export type EpisodeRef = { imdb: string; season: number; episode: number };
+import { z } from "zod";
+
+export const episodeRefSchema = z.object({
+  imdb: z.string().describe("IMDb id, such as tt1234567"),
+  season: z.number().int(),
+  episode: z.number().int(),
+});
+export type EpisodeRef = z.infer<typeof episodeRefSchema>;
 
 export type Cue = {
   /** 1-based position in the file; the file's own numbering is ignored. */
@@ -11,7 +18,8 @@ export type Cue = {
 };
 
 export const LANGS = ["eng", "jpn", "ara", "por", "pob", "fra", "spa", "hin"] as const;
-export type Lang = (typeof LANGS)[number];
+export const langSchema = z.enum(LANGS);
+export type Lang = z.infer<typeof langSchema>;
 
 export type AlignedCue = Cue & { refs: Partial<Record<Lang, string[]>> };
 

@@ -5,7 +5,7 @@ import type { AgentContext, SubtitleFile, SubtitleSource } from "../ports";
 import { locatePrompt } from "../prompts/locate";
 import { parseSrt } from "../srt";
 import { defineTool, runToolAgent } from "../tool-agent";
-import { LANGS, type Cue, type EpisodeRef, type Lang } from "../types";
+import { LANGS, episodeRefSchema, type Cue, type EpisodeRef, type Lang } from "../types";
 
 const MAX_STEPS = 12;
 const MAX_TOKENS = 8000;
@@ -13,18 +13,12 @@ const MIN_CUES = 20;
 const SAMPLE_START = 15;
 const SAMPLE_END = 5;
 
-const episodeRef = z.object({
-  imdb: z.string().describe("IMDb id, such as tt1234567"),
-  season: z.number().int(),
-  episode: z.number().int(),
-});
-
 const choice = z.object({
   outcome: z.enum(["found", "no_match", "no_english"]),
   explanation: z.string(),
   title: z.string().nullable().describe("The series name in the catalog"),
-  target: episodeRef.nullable().describe("The episode in the Stremio catalog"),
-  source: episodeRef.nullable().describe("Where the subtitle library files it"),
+  target: episodeRefSchema.nullable().describe("The episode in the Stremio catalog"),
+  source: episodeRefSchema.nullable().describe("Where the subtitle library files it"),
   kitsuId: z.string().nullable(),
   fileId: z.string().nullable(),
   evidence: z.enum(["confirmed", "unverified"]).nullable(),
@@ -154,13 +148,13 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, input: s
       defineTool({
         name: "list_episodes",
         description: "Lists the episodes of one season in the Stremio catalog.",
-        schema: episodeRef.pick({ imdb: true, season: true }),
+        schema: episodeRefSchema.pick({ imdb: true, season: true }),
         run: ({ imdb, season }) => library.listEpisodes(imdb, season),
       }),
       defineTool({
         name: "list_subtitles",
         description: "Lists subtitle files in every language at one position in the subtitle library.",
-        schema: episodeRef,
+        schema: episodeRefSchema,
         run: (ref) => library.listSubtitles(ref),
       }),
       defineTool({

@@ -1,8 +1,10 @@
+import type { z } from "zod";
+import type { fileProblemSchema } from "./run";
 import { parseSrt } from "./srt";
 import type { Cue } from "./types";
 
+export type FileProblem = z.infer<typeof fileProblemSchema>;
 export type HebrewLine = { cue: number; lines: string[] };
-export type FileProblem = { cue: number | null; rule: string; detail: string };
 export type BuiltFile =
   | { ok: true; srt: string; warnings: FileProblem[] }
   | { ok: false; errors: FileProblem[]; warnings: FileProblem[] };
