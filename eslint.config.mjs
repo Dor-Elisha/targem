@@ -1,0 +1,43 @@
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  {
+    rules: { "@typescript-eslint/no-explicit-any": "error" },
+  },
+  {
+    // The engine must stay usable without the web app around it.
+    files: ["src/engine/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "next", "next/*", "react", "react/*", "react-dom", "react-dom/*",
+                "@/app/*", "@/components/*", "@/server/*", "@/providers/*",
+                "**/app/*", "**/components/*", "**/server/*", "**/providers/*",
+              ],
+              message: "src/engine only depends on its ports.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "data/**",
+    "next-env.d.ts",
+    "test-results/**",
+    "playwright-report/**",
+  ]),
+]);
+
+export default eslintConfig;
