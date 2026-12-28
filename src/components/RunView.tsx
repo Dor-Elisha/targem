@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentProps } from "react";
 import { episodeName } from "@/engine/episode";
-import type { RunRecord } from "@/engine/run";
-import type { RunEvent } from "@/engine/types";
-import { getJson } from "@/lib/get-json";
-import type { RunUpdate } from "@/lib/run-update";
+import { getJson, RequestFailed } from "@/lib/get-json";
+import type { RunDetails, RunUpdate, VisibleEvent } from "@/lib/run-view";
 import { Corrections } from "./Corrections";
 import { readProgress } from "./progress";
 import { ResumeForm } from "./ResumeForm";
@@ -20,7 +18,7 @@ const POLL_MS = 1_500;
 const RETRY_MS = 5_000;
 
 /** Follows a run while it is active, continuing from the events the page was rendered with. */
-function useRunEvents(run: RunRecord, initialEvents: RunEvent[]): RunEvent[] {
+function useRunEvents(run: RunDetails, initialEvents: VisibleEvent[]): VisibleEvent[] {
   const router = useRouter();
   const [events, setEvents] = useState(initialEvents);
   const [from] = useState(initialEvents.length);
@@ -40,8 +38,14 @@ function useRunEvents(run: RunRecord, initialEvents: RunEvent[]): RunEvent[] {
         const start = next;
         next += update.events.length;
         if (update.events.length > 0) setEvents((known) => [...known.slice(0, start), ...update.events]);
-        if (!update.isRunning) return router.refresh();
-      } catch {
+        if (!update.isRunning) {
+          // The refreshed page ends this effect, unless the run was resumed in the meantime.
+          delay = RETRY_MS;
+          router.refresh();
+        }
+      } catch (error) {
+        // This viewer may no longer see the run, for example because an invite was revoked. The page says so.
+        if (error instanceof RequestFailed && error.status === 404) return router.refresh();
         delay = RETRY_MS;
       }
       if (!signal.aborted) timer = setTimeout(ask, delay);
@@ -57,8 +61,8 @@ function useRunEvents(run: RunRecord, initialEvents: RunEvent[]): RunEvent[] {
 }
 
 type RunViewProps = {
-  run: RunRecord;
-  initialEvents: RunEvent[];
+  run: RunDetails;
+  initialEvents: VisibleEvent[];
   isDemo: boolean;
   /** False when this viewer may not continue the run even though it stopped. */
   canResume: boolean;

@@ -18,7 +18,7 @@ function explain(error: unknown): string {
   if (error instanceof Anthropic.APIConnectionError) return "Could not reach the Anthropic API.";
   if (error instanceof Anthropic.APIError) {
     return /credit balance/i.test(error.message)
-      ? "The Anthropic account has no credit left."
+      ? "The Anthropic account needs attention before more can be translated."
       : `The Anthropic API rejected the request (${error.status ?? "no status"}).`;
   }
   return "The connection to the Anthropic API failed, or no API key is set up.";

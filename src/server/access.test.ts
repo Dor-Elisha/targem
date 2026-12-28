@@ -6,9 +6,9 @@ it("invites a guest by a long random token and stores only its hash", async () =
   const kv = new MemoryKv();
   const written: string[] = [];
   const set = kv.set.bind(kv);
-  kv.set = (key, value, options) => {
+  kv.set = (key, value) => {
     written.push(key, value);
-    return set(key, value, options);
+    return set(key, value);
   };
   const access = new Access(kv);
   const { guest, token } = await access.invite("Noa", 3);

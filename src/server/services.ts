@@ -47,8 +47,11 @@ type Real = {
 };
 type App = { settings: Settings; demo: Services; real: () => Real };
 
-/** Less than the five minutes a hosted request may last, so there is time to record what was spent. */
-const SLICE_MS = 270_000;
+/**
+ * A hosted request may last 300 seconds, and a slice may start up to a minute into one. This leaves time to record what
+ * was spent.
+ */
+const SLICE_MS = 220_000;
 
 /** Has no model, addon or keys, so nothing can be translated or uploaded. The search is real, since it is free. */
 function createDemo(): Services {
@@ -105,7 +108,7 @@ function createReal({ mode, access: control }: Settings): Real {
       };
     };
   }
-  const launch = isWorkflowNeeded() ? launchWorkflow : (id: string) => launchHere(manager, id);
+  const launch = isWorkflowNeeded() ? launchWorkflow : (id: string, attempt: string) => launchHere(manager, id, attempt);
   const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch });
   const fakeLink = { install: "stremio://addon.example/guest/manifest.json", manifest: "https://addon.example/guest/manifest.json" };
   return { kv, access, manager, catalog, addon: () => createDeps().addon, addonLink: isFake ? fakeLink : readAddonLink() };

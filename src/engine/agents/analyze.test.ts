@@ -47,7 +47,7 @@ it("refuses a file longer than an episode before calling the model", async () =>
   expect(model.calls).toHaveLength(0);
 });
 
-const longEpisode = Array.from({ length: 900 }, (_, i) => ({ ...cue(i + 1, i * 1000, i * 1000 + 900, `Line ${i + 1}`), refs: {} }));
+const longEpisode = Array.from({ length: 800 }, (_, i) => ({ ...cue(i + 1, i * 1000, i * 1000 + 900, `Line ${i + 1}`), refs: {} }));
 
 /** An answer for one part, with a single scene. */
 function answerFor(first: number, last: number, changes: Partial<Analysis> = {}): Analysis {
@@ -58,19 +58,19 @@ const term = (hebrew: string) => ({ characters: [], terms: [{ source: "tide bell
 
 it.each([
   [187, [[1, 187]]],
-  [250, [[1, 250]]],
-  [251, [[1, 126], [127, 251]]],
-  [900, [[1, 225], [226, 450], [451, 675], [676, 900]]],
+  [200, [[1, 200]]],
+  [201, [[1, 101], [102, 201]]],
+  [900, [[1, 180], [181, 360], [361, 540], [541, 720], [721, 900]]],
 ])("divides %i cues evenly", (count, parts) => {
   expect(analysisParts(count).map(({ first, last }) => [first, last])).toEqual(parts);
 });
 
 it("analyzes a long episode in parts that each read all of it", async () => {
   const replies = [
-    answerFor(1, 225, { originalLanguage: "fra", additions: term("פעמון הגאות") }),
-    answerFor(226, 450, { originalLanguage: "eng", additions: term("פעמון אחר") }),
-    answerFor(451, 675),
-    answerFor(676, 900),
+    answerFor(1, 200, { originalLanguage: "fra", additions: term("פעמון הגאות") }),
+    answerFor(201, 400, { originalLanguage: "eng", additions: term("פעמון אחר") }),
+    answerFor(401, 600),
+    answerFor(601, 800),
   ];
   const { ctx, model } = testContext({ analyze: replies.map((reply) => textReply(reply)) });
   const saved: string[] = [];
@@ -81,25 +81,25 @@ it("analyzes a long episode in parts that each read all of it", async () => {
 
   expect(saved).toEqual(["analyze-1", "analyze-2", "analyze-3", "analyze-4"]);
   expect(result.originalLanguage).toBe("fra");
-  expect(result.scenes.map(({ first, last }) => [first, last])).toEqual([[1, 225], [226, 450], [451, 675], [676, 900]]);
+  expect(result.scenes.map(({ first, last }) => [first, last])).toEqual([[1, 200], [201, 400], [401, 600], [601, 800]]);
   expect(result.cues.map((entry) => entry.cue)).toEqual(longEpisode.map(({ index }) => index));
   expect(result.additions.terms).toEqual([{ source: "tide bell", hebrew: "פעמון הגאות" }]);
 
   const contents = model.calls.map(({ params }) => params.messages[0]?.content as { text: string; cache_control?: unknown }[]);
   for (const [, subtitles] of contents) {
     expect(subtitles?.text).toContain("Line 1");
-    expect(subtitles?.text).toContain("Line 900");
+    expect(subtitles?.text).toContain("Line 800");
     expect(subtitles?.cache_control).toEqual({ type: "ephemeral" });
   }
   // What comes before the part's own instructions is identical, so later parts read it from the cache.
   expect(contents[1]?.slice(0, 2)).toEqual(contents[0]?.slice(0, 2));
-  expect(contents[1]?.[2]?.text).toContain("cues 226 to 450");
+  expect(contents[1]?.[2]?.text).toContain("cues 201 to 400");
   expect(contents[1]?.[2]?.text).toContain("פעמון הגאות");
 });
 
 it("asks again when a part leaves its range", async () => {
-  const good = [answerFor(1, 225), answerFor(226, 450), answerFor(451, 675), answerFor(676, 900)].map((reply) => textReply(reply));
-  const { ctx, model } = testContext({ analyze: [textReply(answerFor(1, 226)), ...good] });
+  const good = [answerFor(1, 200), answerFor(201, 400), answerFor(401, 600), answerFor(601, 800)].map((reply) => textReply(reply));
+  const { ctx, model } = testContext({ analyze: [textReply(answerFor(1, 201)), ...good] });
   await analyze(ctx, longEpisode, glossary);
-  expect(JSON.stringify(model.calls[1]?.params.messages.at(-1))).toContain("The last scene must end at cue 225");
+  expect(JSON.stringify(model.calls[1]?.params.messages.at(-1))).toContain("The last scene must end at cue 200");
 });

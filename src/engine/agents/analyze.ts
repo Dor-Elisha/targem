@@ -10,7 +10,7 @@ import { langSchema, type AlignedCue } from "../types";
 
 const MAX_CUES = 1200;
 /** One answer takes about half a second for each cue, and a hosted request may last five minutes. */
-const PART_CUES = 250;
+const PART_CUES = 200;
 const MAX_TOKENS = 96_000;
 
 const cueAnalysisSchema = z.object({

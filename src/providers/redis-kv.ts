@@ -2,6 +2,13 @@ import { Redis } from "@upstash/redis";
 import type { Kv } from "./kv";
 
 const RELEASE = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
+const HOLD = `
+for _, key in ipairs(KEYS) do
+  local holder = redis.call("get", key)
+  if holder and holder ~= ARGV[1] then return 0 end
+end
+for _, key in ipairs(KEYS) do redis.call("set", key, ARGV[1], "EX", ARGV[2]) end
+return 1`;
 
 /** The database of the hosted app, reached over HTTPS. */
 export class RedisKv implements Kv {
@@ -20,12 +27,12 @@ export class RedisKv implements Kv {
     return keys.length === 0 ? [] : this.redis.mget<(string | null)[]>(keys);
   }
 
-  async set(key: string, value: string, options: { ttlSeconds?: number; onlyIfNew?: boolean } = {}): Promise<boolean> {
-    const { ttlSeconds: ex, onlyIfNew } = options;
-    const answer = onlyIfNew
-      ? await this.redis.set(key, value, ex === undefined ? { nx: true } : { nx: true, ex })
-      : await this.redis.set(key, value, ex === undefined ? undefined : { ex });
-    return answer !== null;
+  async set(key: string, value: string): Promise<void> {
+    await this.redis.set(key, value);
+  }
+
+  async hold(keys: string[], value: string, ttlSeconds: number): Promise<boolean> {
+    return Number(await this.redis.eval(HOLD, keys, [value, String(ttlSeconds)])) === 1;
   }
 
   async delete(key: string): Promise<void> {

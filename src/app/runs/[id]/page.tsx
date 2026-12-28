@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RunView } from "@/components/RunView";
 import { episodeName } from "@/engine/episode";
+import { toRunDetails, toVisibleEvent } from "@/lib/run-view";
 import { addonLinkFor, currentViewer, servicesForRun } from "@/server/services";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
@@ -19,8 +20,8 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
   const isOverLimit = run.stop?.reason === "budget";
   return (
     <RunView
-      run={run}
-      initialEvents={await runs.events(id)}
+      run={toRunDetails(run)}
+      initialEvents={(await runs.events(id)).map(toVisibleEvent)}
       isDemo={demo !== undefined}
       canResume={!(isOverLimit && viewer.kind === "guest")}
       addon={demo ? null : addonLinkFor(viewer)}

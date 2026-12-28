@@ -23,3 +23,5 @@ export async function identify(
   const guest = await guests().find(guestToken);
   return guest ? { kind: "guest", guest } : { kind: "visitor", hadInvite: true };
 }
+
+export const isRevoked = (viewer: Viewer): boolean => viewer.kind === "visitor" && viewer.hadInvite;

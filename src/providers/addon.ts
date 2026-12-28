@@ -4,7 +4,8 @@ import type { Addon, AddonEntry } from "@/engine/ports";
 import type { EpisodeRef } from "@/engine/types";
 import { subtitleFileName } from "@/lib/subtitles";
 
-const TIMEOUT_MS = 45_000;
+/** Short, because publishing makes several requests and has to end within one hosted request. */
+const TIMEOUT_MS = 15_000;
 
 const listing = z.object({
   items: z.array(

@@ -2,9 +2,10 @@
 export interface Kv {
   get(key: string): Promise<string | null>;
   getMany(keys: string[]): Promise<(string | null)[]>;
-  /** False when `onlyIfNew` was asked for and the key exists. */
-  set(key: string, value: string, options?: { ttlSeconds?: number; onlyIfNew?: boolean }): Promise<boolean>;
+  set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
+  /** Takes keys for a while, or keeps those already held with this value. False, and no change, when another value holds one. */
+  hold(keys: string[], value: string, ttlSeconds: number): Promise<boolean>;
   /** Deletes the key only while it still holds this value. */
   release(key: string, value: string): Promise<void>;
   /** Counts up from 1. The time to live starts with the first count. */
@@ -34,9 +35,13 @@ export class MemoryKv implements Kv {
     return keys.map((key) => this.read(key)?.value ?? null);
   }
 
-  async set(key: string, value: string, options: { ttlSeconds?: number; onlyIfNew?: boolean } = {}): Promise<boolean> {
-    if (options.onlyIfNew && this.read(key)) return false;
-    this.values.set(key, { value, expiresAt: this.expiry(options.ttlSeconds) });
+  async set(key: string, value: string): Promise<void> {
+    this.values.set(key, { value, expiresAt: Infinity });
+  }
+
+  async hold(keys: string[], value: string, ttlSeconds: number): Promise<boolean> {
+    if (keys.some((key) => (this.read(key)?.value ?? value) !== value)) return false;
+    for (const key of keys) this.values.set(key, { value, expiresAt: this.expiry(ttlSeconds) });
     return true;
   }
 
@@ -76,8 +81,8 @@ export class MemoryKv implements Kv {
     return [...(this.sets.get(key) ?? [])];
   }
 
-  private expiry(ttlSeconds: number | undefined): number {
-    return ttlSeconds === undefined ? Infinity : this.now() + ttlSeconds * 1000;
+  private expiry(ttlSeconds: number): number {
+    return this.now() + ttlSeconds * 1000;
   }
 
   private read(key: string): Stored | undefined {

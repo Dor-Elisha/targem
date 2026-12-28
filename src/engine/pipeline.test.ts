@@ -76,10 +76,11 @@ async function create() {
 
 async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
   const model = new FakeModel(script);
-  const events: RunEvent[] = [];
+  const { length } = await runs.events(id);
   const wait = async (ms: number) => void waits.push(ms);
   const deps = { model, source: library, addon, runs, glossaries, wait };
-  const record = await runPipeline(deps, id, (event) => events.push(event));
+  const record = await runPipeline(deps, id);
+  const events: RunEvent[] = await runs.events(id, length);
   const agents = model.calls.map((call) => call.agent);
   return { record, events, model, agents };
 }

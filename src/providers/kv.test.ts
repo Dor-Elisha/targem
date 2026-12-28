@@ -6,13 +6,27 @@ import { RedisKv } from "./redis-kv";
 it("gives a key to the first of two requests, until its time is over", async () => {
   let now = 0;
   const kv = new MemoryKv(() => now);
-  const lock = (value: string) => kv.set("lock", value, { onlyIfNew: true, ttlSeconds: 10 });
+  const lock = (value: string) => kv.hold(["lock"], value, 10);
   expect(await Promise.all([lock("a"), lock("b")])).toEqual([true, false]);
   now = 9_999;
   expect(await kv.get("lock")).toBe("a");
   now = 10_000;
   expect(await kv.get("lock")).toBeNull();
   expect(await lock("b")).toBe(true);
+});
+
+it("holds several keys together or not at all, and lets the holder renew them", async () => {
+  let now = 0;
+  const kv = new MemoryKv(() => now);
+  await kv.hold(["b"], "other", 10);
+  expect(await kv.hold(["a", "b"], "mine", 60)).toBe(false);
+  expect(await kv.get("a")).toBeNull();
+  now = 10_000;
+  expect(await kv.hold(["a", "b"], "mine", 60)).toBe(true);
+  now = 60_000;
+  expect(await kv.hold(["a", "b"], "mine", 60)).toBe(true);
+  now = 119_999;
+  expect(await kv.getMany(["a", "b"])).toEqual(["mine", "mine"]);
 });
 
 it("releases a key only for its holder", async () => {
@@ -47,10 +61,10 @@ function recordedRedis(...answers: unknown[]) {
 }
 
 it("asks Redis for locks, windows and releases in single steps", async () => {
-  const lock = recordedRedis("OK", null);
-  expect(await lock.kv.set("k", "a", { onlyIfNew: true, ttlSeconds: 5 })).toBe(true);
-  expect(await lock.kv.set("k", "b", { onlyIfNew: true, ttlSeconds: 5 })).toBe(false);
-  expect(lock.sent[0]).toEqual(["set", "k", "a", { nx: true, ex: 5 }]);
+  const lock = recordedRedis(1, 0);
+  expect(await lock.kv.hold(["k", "l"], "a", 5)).toBe(true);
+  expect(await lock.kv.hold(["k", "l"], "b", 5)).toBe(false);
+  expect(lock.sent[0]).toEqual(["eval", expect.stringContaining("holder ~= ARGV[1]"), ["k", "l"], ["a", "5"]]);
 
   const count = recordedRedis([null, 3]);
   expect(await count.kv.increment("tries", 60)).toBe(3);

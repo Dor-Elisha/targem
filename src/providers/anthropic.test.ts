@@ -40,7 +40,7 @@ it("recognises an account without credit", async () => {
   const body = { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } };
   const { client } = clientReplying(400, body);
   await expect(new AnthropicModel(client).send("review", params)).rejects.toMatchObject({
-    message: "The Anthropic account has no credit left.",
+    message: "The Anthropic account needs attention before more can be translated.",
   });
 });
 

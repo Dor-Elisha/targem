@@ -1,4 +1,4 @@
-import type { RunUpdate } from "@/lib/run-update";
+import { toVisibleEvent, type RunUpdate } from "@/lib/run-view";
 import { isAllowedHost } from "@/server/guard";
 import { currentViewer, servicesForRun, settings } from "@/server/services";
 
@@ -12,6 +12,6 @@ export async function GET(request: Request, { params }: RouteContext<"/api/runs/
   const run = await runs.get(id);
   if (!run) return new Response(null, { status: 404 });
   const events = await runs.events(id, Number.isSafeInteger(from) && from >= 0 ? from : 0);
-  const update: RunUpdate = { events, isRunning: run.status === "running" };
+  const update: RunUpdate = { events: events.map(toVisibleEvent), isRunning: run.status === "running" };
   return Response.json(update, { headers: { "cache-control": "no-store" } });
 }

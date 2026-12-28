@@ -22,6 +22,7 @@ let runs: KvRunStore;
 let access: Access;
 let addon: FakeAddon;
 let launched: string[];
+let attempts: Map<string, string>;
 let manager: RunManager;
 let createDeps: () => EngineDeps;
 
@@ -32,9 +33,14 @@ beforeEach(() => {
   access = new Access(kv);
   addon = new FakeAddon();
   launched = [];
+  attempts = new Map();
   const deps = { ...createDemoDeps({ runs, glossaries: new KvGlossaryStore(kv) }, 0), addon };
   createDeps = () => deps;
-  manager = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch: async (id) => void launched.push(id) });
+  const launch = async (id: string, attempt: string) => {
+    launched.push(id);
+    attempts.set(id, attempt);
+  };
+  manager = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch });
 });
 
 const invite = async (episodes = 3) => (await access.invite("Noa", episodes)).guest;
@@ -45,8 +51,11 @@ function idOf(result: StartResult): string {
   return result.id;
 }
 
+/** Continues the latest attempt. */
+const advance = (id: string, isFirst: boolean) => manager.advance(id, attempts.get(id) ?? "", isFirst);
+
 async function finish(id: string): Promise<RunRecord> {
-  for (let isFirst = true; !(await manager.advance(id, isFirst)); isFirst = false);
+  for (let isFirst = true; !(await advance(id, isFirst)); isFirst = false);
   const run = await runs.get(id);
   if (!run) throw new Error("expected a run");
   return run;
@@ -83,7 +92,7 @@ it("counts an episode once its subtitles were found, and stops at the last one",
 
   const id = idOf(await mine.start(episode(1)));
   expect(await usage()).toEqual([0]);
-  await manager.advance(id, true);
+  await advance(id, true);
   expect(await usage()).toEqual([1]);
   expect((await finish(id)).status).toBe("uploaded");
   expect(await usage()).toEqual([1]);
@@ -98,7 +107,7 @@ it("counts an episode once its subtitles were found, and stops at the last one",
 it("lets a guest resume a counted run without counting it again", async () => {
   const mine = manager.as(asGuest(await invite(1)));
   const id = idOf(await mine.start(episode(1)));
-  await manager.advance(id, true);
+  await advance(id, true);
   now += 601_000;
   await expect(mine.get(id)).resolves.toMatchObject({ status: "interrupted" });
   await expect(mine.resume(id)).resolves.toEqual({ ok: true, id });
@@ -139,9 +148,9 @@ it("shows guests their own runs and the owner all of them", async () => {
 it("keeps a long run alive by renewing its place with every slice", async () => {
   const mine = manager.as(owner);
   const id = idOf(await mine.start(episode()));
-  await manager.advance(id, true);
+  await advance(id, true);
   now += 500_000;
-  await manager.advance(id, false);
+  await advance(id, false);
   now += 500_000;
   await expect(mine.get(id)).resolves.toMatchObject({ status: "running" });
 });
@@ -151,7 +160,7 @@ it("drops a late slice of a run whose place was taken", async () => {
   const old = idOf(await mine.start(episode(1)));
   now += 601_000;
   const current = idOf(await mine.start(episode(2)));
-  await expect(manager.advance(old, false)).resolves.toBe(true);
+  await expect(advance(old, false)).resolves.toBe(true);
   await expect(runs.events(old)).resolves.toEqual([]);
   await expect(mine.get(current)).resolves.toMatchObject({ status: "running" });
 });
@@ -183,4 +192,44 @@ it("creates nothing when the settings are missing", async () => {
   };
   await expect(manager.as(owner).start(episode())).rejects.toThrow("Missing settings");
   expect(await runs.list()).toEqual([]);
+});
+
+it("ends an attempt that was cut off once the run was resumed", async () => {
+  const mine = manager.as(owner);
+  const id = idOf(await mine.start(episode()));
+  const old = attempts.get(id) ?? "";
+  await advance(id, true);
+  now += 601_000;
+  await mine.resume(id);
+  const before = await runs.events(id);
+  await expect(manager.advance(id, old, false)).resolves.toBe(true);
+  await manager.abandon(id, old);
+  await expect(runs.events(id)).resolves.toEqual(before);
+  await expect(mine.get(id)).resolves.toMatchObject({ status: "running" });
+  expect((await finish(id)).status).toBe("uploaded");
+});
+
+it("continues after a long pause when nobody took its place", async () => {
+  const id = idOf(await manager.as(owner).start(episode()));
+  await advance(id, true);
+  now += 3_600_000;
+  expect((await finish(id)).status).toBe("uploaded");
+});
+
+it("limits searches that find nothing, until the next day", async () => {
+  const mine = manager.as(asGuest(await invite(1)));
+  for (let i = 0; i < 11; i++) await finish(idOf(await mine.start(withoutEnglish)));
+  await expect(mine.start(withoutEnglish)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("tomorrow") });
+  now += 24 * 60 * 60 * 1000;
+  await expect(mine.start(episode())).resolves.toMatchObject({ ok: true });
+});
+
+it("does not call a run interrupted when it ended between two reads", async () => {
+  const id = idOf(await manager.as(owner).start(episode()));
+  const running = await runs.get(id);
+  await finish(id);
+  const get = runs.get.bind(runs);
+  let reads = 0;
+  runs.get = async (asked) => (reads++ === 0 ? running : get(asked));
+  await expect(manager.as(owner).get(id)).resolves.toMatchObject({ status: "uploaded" });
 });

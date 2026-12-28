@@ -1,13 +1,14 @@
-import { STEPS, type RunEvent, type StepName } from "@/engine/types";
+import { STEPS, type StepName } from "@/engine/types";
+import type { VisibleEvent } from "@/lib/run-view";
 
 export type StepStatus = "waiting" | "working" | "done" | "stopped";
-export type Activity = Extract<RunEvent, { type: "model_call" | "tool_call" | "review" }>;
+export type Activity = Extract<VisibleEvent, { type: "model_call" | "tool_call" | "review" }>;
 export type StepProgress = { name: StepName; status: StepStatus; summary: string | null; activity: Activity[] };
 export type Correction = { cue: number; kind: string; reason: string | null; before: string[]; after: string[] };
 export type Progress = { steps: StepProgress[]; corrections: Correction[] };
 
 /** Turns the event log of a run into what the page shows. */
-export function readProgress(events: RunEvent[]): Progress {
+export function readProgress(events: VisibleEvent[]): Progress {
   const steps = STEPS.map((name): StepProgress => ({ name, status: "waiting", summary: null, activity: [] }));
   const corrections: Correction[] = [];
   let issues = new Map<number, { kind: string; reason: string }>();

@@ -65,7 +65,6 @@ class EpisodeRun {
   constructor(
     private readonly deps: EngineDeps,
     private readonly run: RunRecord,
-    private readonly onEvent: (event: RunEvent) => void,
   ) {
     const budget = new Budget(run.capUsd, run.spentUsd);
     this.ctx = {
@@ -90,9 +89,10 @@ class EpisodeRun {
       // An episode that is already in the cloud should not cost anything either.
       if (isFirst) await this.assertNotUploaded();
       await this.steps();
+      // The event comes before the status, so whoever sees that a run ended can also see how.
+      this.emit({ type: "finished" });
       this.run.status = "uploaded";
       this.saveRun();
-      this.emit({ type: "finished" });
     } catch (error) {
       if (error instanceof SliceDone) {
         await this.flush();
@@ -275,16 +275,15 @@ class EpisodeRun {
       error instanceof RunStopped
         ? error
         : new RunStopped("provider_error", "Something went wrong. The details are in the server log.");
+    this.emit({ type: "stopped", reason, message });
     this.run.status = "stopped";
     this.run.stop = { reason, message };
     this.saveRun();
-    this.emit({ type: "stopped", reason, message });
   }
 
   private emit(body: RunEventBody): void {
     const event: RunEvent = { ...body, at: new Date().toISOString() };
     this.enqueue(() => this.deps.runs.appendEvent(this.run.id, event));
-    this.onEvent(event);
   }
 
   private saveRun(): void {
@@ -321,27 +320,21 @@ function reportedSteps(events: RunEvent[]): Set<string> {
   return new Set(current.flatMap((event) => (event.type === "step" ? [`${event.step} ${event.status}`] : [])));
 }
 
-type SliceOptions = { isFirst: boolean; onEvent?: (event: RunEvent) => void };
-
 /**
  * Does the next piece of work of a stored run. The first slice after a start or a resume also checks the addon.
  * A later slice of a run that has ended changes nothing, so a repeated request is harmless.
  */
-export async function advanceRun(deps: EngineDeps, runId: string, { isFirst, onEvent }: SliceOptions): Promise<Slice> {
+export async function advanceRun(deps: EngineDeps, runId: string, { isFirst }: { isFirst: boolean }): Promise<Slice> {
   const run = await deps.runs.get(runId);
   if (!run) throw new Error(`There is no run ${runId}`);
   if (run.status === "uploaded" || (run.status === "stopped" && !isFirst)) return { run, isDone: true };
-  return new EpisodeRun(deps, run, onEvent ?? (() => undefined)).advance(isFirst);
+  return new EpisodeRun(deps, run).advance(isFirst);
 }
 
 /** Runs a stored episode from wherever it stopped, until it is uploaded or has to stop again. */
-export async function runPipeline(
-  deps: EngineDeps,
-  runId: string,
-  onEvent?: (event: RunEvent) => void,
-): Promise<RunRecord> {
+export async function runPipeline(deps: EngineDeps, runId: string): Promise<RunRecord> {
   for (let isFirst = true; ; isFirst = false) {
-    const { run, isDone } = await advanceRun(deps, runId, { isFirst, onEvent });
+    const { run, isDone } = await advanceRun(deps, runId, { isFirst });
     if (isDone) return run;
   }
 }

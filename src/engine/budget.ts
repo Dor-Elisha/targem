@@ -39,7 +39,7 @@ export class Budget {
     const inputTokens = inputChars / CHARS_PER_TOKEN;
     const worstCase = (inputTokens * PRICE.cacheWrite + maxTokens * PRICE.output) / 1_000_000;
     if (this.#spentUsd + worstCase > this.capUsd) {
-      throw new RunStopped("budget", "This episode took more work than one run allows. Resume to continue.");
+      throw new RunStopped("budget", "This episode took more work than one run allows.");
     }
   }
 

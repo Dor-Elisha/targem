@@ -59,7 +59,7 @@ flowchart LR
 
 **Answers are checked, not trusted.** The agent can only choose a file it has listed and inspected. Each translation must cover every line exactly once. When an answer fails a check, the model is told what is wrong and gets one more try.
 
-**Nothing is translated twice.** Episodes that are already stored on the addon are marked in the list and cannot be chosen. A run checks again before its first model call, and once more just before the upload.
+**Nothing is translated twice.** Episodes that are already stored on the addon are marked in the list and can only be downloaded. A run checks again before its first model call, and once more just before the upload.
 
 **The demo stores nothing.** The id of a replay holds the moment it started, and the page follows from the clock ([`replay.ts`](src/server/replay.ts)). Visitors never share a run, and a reload continues at the right place. In this mode the server creates no model client and no addon client, so the lock is not only a disabled button.
 
@@ -69,9 +69,9 @@ flowchart LR
 
 **Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own upload.
 
-**A run is a series of short slices.** Each slice does one piece of work, such as one scene, and saves it. On a computer the slices follow one another in the same process. Online each one is a step of a [workflow](src/workflows/translate.ts), with a request of its own. The engine does not know the difference. Episodes with more than 250 lines are also analyzed in parts, so that no single answer takes too long.
+**A run is a series of short slices.** Each slice does one piece of work, such as one scene, and saves it. On a computer the slices follow one another in the same process. Online each one is a step of a [workflow](src/workflows/translate.ts), which goes on in a new request when time runs short. The engine does not know the difference. Episodes with more than 200 lines are also analyzed in parts, so that no single answer takes too long.
 
-**Access is decided on the server.** An invite link holds a random token, and only its hash is stored. A guest sees only their own runs. An episode is counted once, when its subtitles were found, so a failed search is free. Places are taken atomically: a person has one active run, and a series is translated by one run at a time, because its glossary is shared.
+**Access is decided on the server.** An invite link holds a random token, and only its hash is stored. A guest sees only their own runs. An episode is counted once, when its subtitles were found, so a failed search is free. The number of runs a guest may start in a day is limited too. Places are taken atomically: a person has one active run, and a series is translated by one run at a time, because its glossary is shared.
 
 **A glossary grows with the series.** New names and terms are added after a verified upload and marked as not approved. An existing entry never changes by itself; disagreements appear in the run report.
 
