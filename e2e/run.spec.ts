@@ -42,11 +42,18 @@ test("asks for an episode number", async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
+test("does not ask about cost before a run", async ({ page }) => {
+  await page.goto("/");
+  await expect(translate(page)).toBeVisible();
+  await expect(page.getByLabel("Cost cap")).toHaveCount(0);
+});
+
 test("stops with the agent's explanation when there is no such episode", async ({ page }) => {
   await start(page, "Quiet Harbor S09E09");
   await expect(status(page)).toHaveText("Stopped");
   await expect(page.getByText("Quiet Harbor has one season, so there is no season 9.").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expect(page.getByLabel("Cost cap")).toHaveCount(0);
 });
 
 test("does not replace an uploaded episode unless asked to", async ({ page }) => {

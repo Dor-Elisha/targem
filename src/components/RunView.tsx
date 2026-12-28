@@ -58,7 +58,7 @@ export function RunView({ run, initialEvents }: { run: RunRecord; initialEvents:
       {run.status === "interrupted" && (
         <p className="mt-6 border-s-4 border-bad ps-4">The app closed before this run ended.</p>
       )}
-      {canResume && <ResumeForm runId={run.id} capUsd={run.capUsd} />}
+      {canResume && <ResumeForm runId={run.id} capUsd={run.capUsd} needsHigherCap={run.stop?.reason === "budget"} />}
 
       <ol aria-label="Steps" className="mt-8 divide-y divide-line rounded-md border border-line bg-surface">
         {steps.map((step) => (

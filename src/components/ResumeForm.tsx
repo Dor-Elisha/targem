@@ -7,9 +7,14 @@ import { CapField } from "./CapField";
 import { RequestError } from "./RequestError";
 import { usePostRun } from "./use-post-run";
 
-type ResumeFormProps = { runId: string; capUsd: number };
+type ResumeFormProps = {
+  runId: string;
+  capUsd: number;
+  /** Set when the run reached its cap, so it cannot continue without a higher one. */
+  needsHigherCap: boolean;
+};
 
-export function ResumeForm({ runId, capUsd }: ResumeFormProps) {
+export function ResumeForm({ runId, capUsd, needsHigherCap }: ResumeFormProps) {
   const router = useRouter();
   const [cap, setCap] = useState(String(capUsd));
   const { send, isPending, failure } = usePostRun(() => router.refresh());
@@ -23,7 +28,7 @@ export function ResumeForm({ runId, capUsd }: ResumeFormProps) {
       }}
     >
       <div className="flex flex-wrap items-center gap-4">
-        <CapField value={cap} onChange={setCap} />
+        {needsHigherCap && <CapField value={cap} onChange={setCap} />}
         <Button type="submit" disabled={isPending}>
           Resume
         </Button>
