@@ -16,7 +16,7 @@ import { RedisKv } from "@/providers/redis-kv";
 import { recording } from "@/recordings";
 import { Access } from "./access";
 import { readAddonLink, readConfig, readDatabase, type AddonLink } from "./config";
-import { launchHere } from "./launch";
+import { isWorkflowNeeded, launchHere, launchWorkflow } from "./launch";
 import { isReplay, ReplayRuns } from "./replay";
 import { RunManager, type Runs } from "./run-manager";
 import { GUEST_COOKIE, OWNER_COOKIE } from "./session";
@@ -105,7 +105,8 @@ function createReal({ mode, access: control }: Settings): Real {
       };
     };
   }
-  const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch: (id) => launchHere(manager, id) });
+  const launch = isWorkflowNeeded() ? launchWorkflow : (id: string) => launchHere(manager, id);
+  const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch });
   const fakeLink = { install: "stremio://addon.example/guest/manifest.json", manifest: "https://addon.example/guest/manifest.json" };
   return { kv, access, manager, catalog, addon: () => createDeps().addon, addonLink: isFake ? fakeLink : readAddonLink() };
 }

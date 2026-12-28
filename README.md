@@ -1,6 +1,6 @@
 # Targem
 
-Search for a series and choose an episode. Targem finds its English subtitles, translates them to Hebrew, reviews the result and uploads it to a private Stremio addon. It runs on your own computer.
+Search for a series and choose an episode. Targem finds its English subtitles, translates them to Hebrew, reviews the result and uploads it to a private Stremio addon. It runs on your own computer, or online, where visitors see a demo and invited guests translate.
 
 ![A finished run: the six steps and a line that the review corrected](docs/run.png)
 
@@ -24,6 +24,18 @@ Real translation is locked until `TARGEM_LIVE=1` is set. Copy `.env.example` to 
 | `POST /api/list` | Which episodes are already uploaded |
 | `POST /api/upload` | Store a Hebrew file |
 | `GET /file/<version>/<imdb>/<season>/<episode>.srt` | Read a file back |
+
+## Put it online
+
+Online, everyone sees the demo. Real translation takes an invite: the owner opens `/admin`, enters a name and a number of episodes, and sends the link that appears. The guest's browser remembers the invite, and the owner can revoke it at any time. When a run ends, the guest can download the file or add the addon to Stremio.
+
+The app is built for Vercel, where a request may last five minutes at most:
+
+1. Import the repository as a project, and connect an Upstash Redis database to it.
+2. Add the settings from [`.env.example`](.env.example) to the production environment, with `TARGEM_LIVE=1`. Use a separate Anthropic key with a monthly limit.
+3. Deploy, open `/admin` and create a link.
+
+If the password or the address of the site is missing, the app shows only the demo.
 
 ## How it works
 
@@ -53,9 +65,13 @@ flowchart LR
 
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
 
-**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log under `data/`. An answer that breaks off midway is counted at its highest possible price.
+**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log. An answer that breaks off midway is counted at its highest possible price.
 
 **Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own upload.
+
+**A run is a series of short slices.** Each slice does one piece of work, such as one scene, and saves it. On a computer the slices follow one another in the same process. Online each one is a step of a [workflow](src/workflows/translate.ts), with a request of its own. The engine does not know the difference. Episodes with more than 250 lines are also analyzed in parts, so that no single answer takes too long.
+
+**Access is decided on the server.** An invite link holds a random token, and only its hash is stored. A guest sees only their own runs. An episode is counted once, when its subtitles were found, so a failed search is free. Places are taken atomically: a person has one active run, and a series is translated by one run at a time, because its glossary is shared.
 
 **A glossary grows with the series.** New names and terms are added after a verified upload and marked as not approved. An existing entry never changes by itself; disagreements appear in the run report.
 
@@ -74,8 +90,9 @@ npm run eval -- --label new-prompt --compare no-review
 
 ```text
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
-src/providers/   Model, subtitle sources, addon, file storage, and fakes for tests
-src/server/      Settings, request checks, the one active run and the demo replay
+src/providers/   Model, subtitle sources, addon, storage in files or Redis, and fakes for tests
+src/server/      Settings, access, request checks, active runs and the demo replay
+src/workflows/   Runs that continue across requests
 src/recordings/  The event log of the run that the demo plays
 src/app/         Pages and routes
 src/components/  Interface
@@ -96,4 +113,5 @@ None of these calls a paid service.
 - Timing is copied from the English file and is not checked against your video.
 - Without Arabic or Portuguese subtitles for the episode, or those in its original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
 - An episode without English subtitles is not translated.
-- One episode runs at a time. The demo has no such limit.
+- One person translates one episode at a time. The demo has no such limit.
+- A guest's run stops at the cost cap, which is enough for about 750 lines. The owner can resume it.

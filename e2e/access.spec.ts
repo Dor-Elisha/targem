@@ -1,0 +1,122 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+const baseURL = "http://127.0.0.1:3203";
+test.use({ baseURL });
+
+const status = (page: Page) => page.getByTestId("run-status");
+const translate = (page: Page) => page.getByRole("button", { name: "Translate" });
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+async function logIn(page: Page) {
+  await page.goto("/admin");
+  await page.getByLabel("Password").fill("password for tests");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("heading", { name: "Who has access" })).toBeVisible();
+}
+
+async function invite(page: Page, name: string, episodes: number): Promise<string> {
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Episodes").fill(String(episodes));
+  await page.getByRole("button", { name: "Create link" }).click();
+  return page.getByLabel(`Link for ${name}`).inputValue();
+}
+
+/** A guest has their own browser. */
+async function accept(browser: Browser, link: string): Promise<Page> {
+  const page = await (await browser.newContext({ baseURL })).newPage();
+  await page.goto(link);
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.waitForURL(`${baseURL}/`);
+  return page;
+}
+
+async function choose(page: Page, season: number, episode: number) {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Series" }).fill("quiet");
+  await page.getByRole("option", { name: "Quiet Harbor" }).click();
+  await page.getByLabel("Season").selectOption({ label: `Season ${season}` });
+  await page.getByRole("combobox", { name: "Episode" }).selectOption(String(episode));
+}
+
+test("gives a guest one episode, from the link to the file", async ({ page, browser }) => {
+  await logIn(page);
+  const link = await invite(page, "Noa", 1);
+  await expect(page.getByRole("listitem").filter({ hasText: "Noa" })).toContainText("0 of 1 episode used");
+
+  const guest = await accept(browser, link);
+  await expect(guest.getByText("1 of 1 episode left")).toBeVisible();
+  await choose(guest, 2, 1);
+  await translate(guest).click();
+  await guest.waitForURL(/\/runs\//);
+  await expect(status(guest)).toHaveText("Uploaded");
+
+  const ready = guest.getByRole("region", { name: "Subtitles" });
+  await expect(ready).toContainText("Your subtitles are ready.");
+  await expect(ready.getByRole("link", { name: "Add to Stremio" })).toHaveAttribute("href", /^stremio:\/\/.*\/manifest\.json$/);
+  const download = guest.waitForEvent("download");
+  await ready.getByRole("link", { name: "Download subtitles" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Quiet.Harbor.S02E01.he.srt");
+  expect(await readFile(await file.path(), "utf8")).toMatch(/-->[^]*[א-ת]/);
+
+  const runPath = new URL(guest.url()).pathname;
+  await choose(guest, 2, 2);
+  await expect(guest.getByText("0 of 1 episode left")).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "You have used all your episodes" })).toBeVisible();
+  await expect(translate(guest)).toBeDisabled();
+  await page.goto("/admin");
+  await expect(page.getByRole("listitem").filter({ hasText: "Noa" })).toContainText("1 of 1 episode used");
+
+  const other = await accept(browser, await invite(page, "Adam", 1));
+  expect((await other.goto(runPath))?.status()).toBe(404);
+  expect((await page.goto(runPath))?.status()).toBe(200);
+});
+
+test("ends access when the owner revokes it", async ({ page, browser }) => {
+  await logIn(page);
+  const link = await invite(page, "Tamar", 2);
+  const guest = await accept(browser, link);
+  await choose(guest, 2, 3);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Revoke Tamar" }).click();
+  await expect(page.getByRole("button", { name: "Revoke Tamar" })).toHaveCount(0);
+
+  await translate(guest).click();
+  await expect(guest.getByText("Your invite no longer works.")).toBeVisible();
+  await guest.goto("/");
+  await expect(guest.getByRole("heading", { name: "Your invite no longer works" })).toBeVisible();
+  await guest.goto(link);
+  await expect(guest.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+});
+
+test("shows a visitor only the demo", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Use real scenario" })).toBeDisabled();
+  const headers = { origin: baseURL };
+  const target = { imdb: "tt0000001", season: 1, episode: 1 };
+  expect((await page.request.post("/api/runs", { headers, data: { title: "Quiet Harbor", target } })).status()).toBe(409);
+  expect((await page.request.post("/api/admin/guests", { headers, data: { name: "Me", episodes: 20 } })).status()).toBe(403);
+  expect((await page.request.get("/api/subtitles/tt0000001/2/1")).status()).toBe(404);
+  await page.goto("/admin");
+  await page.getByLabel("Password").fill("a wrong password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("Wrong password.")).toBeVisible();
+});
+
+test("keeps an invite out of search engines and unused until Start", async ({ page, browser }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await logIn(page);
+  const link = await invite(page, "A name that is quite long for a small phone", 3);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+  const preview = await (await browser.newContext({ baseURL, viewport: { width: 375, height: 800 } })).newPage();
+  await preview.goto(link);
+  await expect(preview.getByRole("heading", { name: "Dor invited you to translate 3 episodes" })).toBeVisible();
+  await expect(preview.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(preview.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+  expect(await overflow(preview)).toBeLessThanOrEqual(0);
+  await preview.goto("/");
+  await expect(preview.getByRole("button", { name: "Use real scenario" })).toBeVisible();
+});

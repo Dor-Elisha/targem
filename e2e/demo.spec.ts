@@ -27,6 +27,9 @@ test("keeps real translation locked and says whom to contact", async ({ page }) 
   const target = { imdb: "tt0944947", season: 1, episode: 1 };
   const response = await page.request.post("/api/runs", { headers, data: { title: "Game of Thrones", target } });
   expect(response.status()).toBe(409);
+  for (const path of ["/admin", "/api/subtitles/tt7441658/2/12"]) {
+    expect((await page.request.get(path)).status()).toBe(404);
+  }
 });
 
 test("replays the recorded run from the search", async ({ page }) => {

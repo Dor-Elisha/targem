@@ -78,9 +78,14 @@ test("marks an episode that is already in the cloud", async ({ page }) => {
   await start(page, 1);
   await expect(status(page)).toHaveText("Uploaded");
   await choose(page);
-  const uploaded = episodes(page).getByRole("option", { name: /^1\b.*In the cloud/ });
-  await expect(uploaded).toBeDisabled();
+  await expect(episodes(page).getByRole("option", { name: /^1\b.*In the cloud/ })).toHaveCount(1);
   await expect(episodes(page)).not.toHaveValue("1");
+
+  await episodes(page).selectOption("1");
+  await expect(translate(page)).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download subtitles" }).click();
+  expect((await download).suggestedFilename()).toBe("Quiet.Harbor.S01E01.he.srt");
 });
 
 test("stops with the agent's explanation, and can be resumed", async ({ page }) => {
