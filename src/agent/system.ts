@@ -5,6 +5,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { pause } from "@/server/local";
 
+/** What answers at an address. `silent`: something is there, and did not answer in time. */
+export type Page = { state: "closed" } | { state: "silent" } | { state: "open"; text: string };
+
 /** What the commands need from the computer. Tests replace it. */
 export type System = {
   platform: NodeJS.Platform;
@@ -20,9 +23,10 @@ export type System = {
   commandOf: (pid: number) => Promise<string | null>;
   /** Ends a process that was started in the background, with everything it started. */
   stop: (pid: number) => Promise<void>;
-  /** Null when nothing answers. */
-  getPage: (address: string) => Promise<string | null>;
+  getPage: (address: string) => Promise<Page>;
   wait: (ms: number) => Promise<void>;
+  /** Milliseconds from any moment. */
+  now: () => number;
 };
 
 /** A window that is still open after this time did open. */
@@ -69,7 +73,7 @@ export function realSystem(): System {
       }),
     commandOf: (pid) =>
       isWindows
-        ? output("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"])
+        ? output("powershell", ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`])
         : output("ps", ["-o", "command=", "-p", String(pid)]),
     stop: async (pid) => {
       if (isWindows) await output("taskkill", ["/PID", String(pid), "/T", "/F"]);
@@ -78,12 +82,13 @@ export function realSystem(): System {
     getPage: async (address) => {
       try {
         const response = await fetch(address, { signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) });
-        return await response.text();
-      } catch {
-        return null;
+        return { state: "open", text: await response.text() };
+      } catch (error) {
+        return { state: (error as Error).name === "TimeoutError" ? "silent" : "closed" };
       }
     },
     wait: pause,
+    now: () => performance.now(),
   };
 }
 

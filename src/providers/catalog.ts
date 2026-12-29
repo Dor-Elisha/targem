@@ -13,6 +13,7 @@ const cinemetaSearch = z.object({
 });
 const cinemetaSeries = z.object({
   meta: z.object({
+    name: z.string().nullish(),
     videos: z
       .array(
         z.object({
@@ -70,14 +71,16 @@ export class StremioSource implements SubtitleSource, SeriesCatalog {
   }
 
   async listAllEpisodes(imdb: string): Promise<EpisodeInfo[]> {
-    const address = `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdb)}.json`;
-    const { meta } = await this.getJson(address, cinemetaSeries);
-    return meta.videos.map((video) => ({
+    return (await this.series(imdb)).videos.map((video) => ({
       season: video.season,
       episode: video.episode ?? video.number ?? 0,
       name: video.name ?? video.title ?? "",
       released: video.released?.slice(0, 10) ?? null,
     }));
+  }
+
+  async seriesName(imdb: string): Promise<string | null> {
+    return (await this.series(imdb)).name || null;
   }
 
   async listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]> {
@@ -96,6 +99,11 @@ export class StremioSource implements SubtitleSource, SeriesCatalog {
 
   download(file: SubtitleFile): Promise<string> {
     return fetchText(file.url, this.fetchFn);
+  }
+
+  private async series(imdb: string) {
+    const address = `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdb)}.json`;
+    return (await this.getJson(address, cinemetaSeries)).meta;
   }
 
   private async cinemeta(title: string) {

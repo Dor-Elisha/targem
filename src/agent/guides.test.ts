@@ -10,7 +10,7 @@ import { realSystem } from "./system";
 const folder = path.join(import.meta.dirname, "../../skill");
 const names = await readdir(folder);
 const guides = await Promise.all([...names, "../README.md"].map(async (name) => ({ name, text: await readFile(path.join(folder, name), "utf8") })));
-const options = { system: realSystem(), project: "", root: "", isFake: false, hasKey: () => true };
+const options = { system: realSystem(), project: "", root: "", envFile: "", isFake: false, hasKey: () => true };
 const known = Object.keys({ ...commands, ...openCommands(options), ...installCommands(options) });
 
 it.each(guides)("$name names only commands that exist", ({ text }) => {

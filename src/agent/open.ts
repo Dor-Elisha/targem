@@ -3,13 +3,15 @@ import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "@/providers/stored-json";
 import { COMPANIES } from "@/server/model-choice";
-import { quote, type System } from "./system";
+import { quote, type Page, type System } from "./system";
 import { Explained, type Command } from "./tools";
 
 const ADDRESS = "http://127.0.0.1:3200";
 const TITLE = "<title>Targem";
-const START_TRIES = 60;
-const START_PAUSE_MS = 1000;
+/** The first page takes long to prepare on a slow computer. */
+const START_LIMIT_MS = 90_000;
+const CLOSE_LIMIT_MS = 10_000;
+const PAUSE_MS = 1000;
 const PRIVATE = 0o600;
 const EXECUTABLE = 0o755;
 
@@ -27,6 +29,8 @@ type OpenOptions = {
   system: System;
   project: string;
   root: string;
+  /** Where the keys are. */
+  envFile: string;
   /** The new window has to use the invented series as well. */
   isFake: boolean;
   /** Whether the website has a key to work with. */
@@ -43,23 +47,32 @@ class Opener {
     if (await this.openTerminal()) {
       return "A new window is open, and Targem is running in it. Tell the person to look for it, and that the key is typed there and never here.";
     }
-    const line = `cd ${quote(project, system.platform)} && npm run terminal`;
+    // Without && and cd, which do not work the same in every shell of Windows.
+    const line = `npm --prefix ${quote(project, system.platform)} run terminal`;
     return `No window could be opened from here. Give the person this one line to paste into a terminal window:\n${line}`;
   }
 
   async website(): Promise<string> {
     const { system, project, root } = this.options;
-    const page = await system.getPage(ADDRESS);
-    if (page !== null && !page.includes(TITLE)) {
-      throw new Explained(`Another program already uses ${ADDRESS}. Ask the person to close it. Do not close it yourself.`);
-    }
-    if (page === null) {
-      const log = path.join(root, "website.log");
+    const deadline = system.now() + START_LIMIT_MS;
+    let page = await system.getPage(ADDRESS);
+    const log = path.join(root, "website.log");
+    if (page.state === "closed" && (await this.runningPid()) === null) {
       await mkdir(root, { recursive: true });
       const next = path.join(project, "node_modules", "next", "dist", "bin", "next");
       const pid = await system.startInBackground(system.node, [next, "dev", "-H", "127.0.0.1", "-p", "3200"], { folder: project, log });
       await writeFile(this.processFile, JSON.stringify({ pid }));
-      if (!(await this.isAnswering())) throw new Explained(`The website did not start. The reason is in ${log}`);
+    }
+    while (page.state !== "open" && system.now() < deadline) {
+      if (page.state === "closed" && (await this.runningPid()) === null) throw new Explained(`The website did not start. The reason is in ${log}`);
+      await system.wait(PAUSE_MS);
+      page = await system.getPage(ADDRESS);
+    }
+    if (page.state !== "open") {
+      throw new Explained(`${ADDRESS} does not answer. If Targem is still starting, run open website again in a minute. The details are in ${log}`);
+    }
+    if (!page.text.includes(TITLE)) {
+      throw new Explained(`Another program already uses ${ADDRESS}. Ask the person to close it. Do not close it yourself.`);
     }
     const isOpen = await this.show(ADDRESS);
     const text = isOpen
@@ -71,21 +84,24 @@ class Opener {
 
   async closeWebsite(): Promise<string> {
     const { system } = this.options;
-    const text = await readFile(this.processFile, "utf8").catch(() => "");
-    const pid = processSchema.safeParse(parseJson(text)).data?.pid;
-    // After a restart of the computer the same number can belong to another program.
-    const command = pid === undefined ? null : await system.commandOf(pid);
-    const isOurs = command !== null && (system.platform === "win32" ? /node/i : /next/).test(command);
-    await rm(this.processFile, { force: true });
-    if (pid === undefined || !isOurs) return "The website was not started from here, so there is nothing to close.";
+    const pid = await this.runningPid();
+    if (pid === null) return "The website was not started from here, so there is nothing to close.";
     await system.stop(pid);
+    const deadline = system.now() + CLOSE_LIMIT_MS;
+    let page: Page = await system.getPage(ADDRESS);
+    while (page.state !== "closed" && system.now() < deadline) {
+      await system.wait(PAUSE_MS);
+      page = await system.getPage(ADDRESS);
+    }
+    if (page.state !== "closed") return `The website was told to close, and ${ADDRESS} still answers. Look again in a minute.`;
+    await rm(this.processFile, { force: true });
     return "The website is closed.";
   }
 
   async settings(): Promise<string> {
-    const { project, system } = this.options;
-    const file = path.join(project, ".env.local");
+    const { envFile: file, system } = this.options;
     try {
+      await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, SETTINGS, { flag: "wx", mode: PRIVATE });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -101,13 +117,13 @@ class Opener {
     return path.join(this.options.root, "website.json");
   }
 
-  private async isAnswering(): Promise<boolean> {
-    const { system } = this.options;
-    for (let attempt = 0; attempt < START_TRIES; attempt++) {
-      if ((await system.getPage(ADDRESS))?.includes(TITLE)) return true;
-      await system.wait(START_PAUSE_MS);
-    }
-    return false;
+  /** The website that was started from here, or null. After a restart its number can belong to another program. */
+  private async runningPid(): Promise<number | null> {
+    const { system, project } = this.options;
+    const text = await readFile(this.processFile, "utf8").catch(() => "");
+    const pid = processSchema.safeParse(parseJson(text)).data?.pid;
+    const command = pid === undefined ? null : await system.commandOf(pid);
+    return pid !== undefined && command?.includes(path.join(project, "node_modules", "next")) ? pid : null;
   }
 
   /** Opens a file or an address with the program that the person uses for it. */
@@ -119,12 +135,11 @@ class Opener {
   }
 
   private async openTerminal(): Promise<boolean> {
-    const { system, root } = this.options;
+    const { system } = this.options;
     const { platform } = system;
     if (platform === "win32") return this.show(await this.script("targem.cmd"));
     if (platform === "darwin") return this.show(await this.script("targem.command"));
     const script = await this.script("targem.sh");
-    await mkdir(root, { recursive: true });
     for (const [name, option] of LINUX_TERMINALS) {
       if ((await system.has(name)) && (await system.show(name, [option, script]))) return true;
     }
@@ -133,12 +148,14 @@ class Opener {
 
   /** A small program that the new window runs. It uses the same Node as this one. */
   private async script(name: string): Promise<string> {
-    const { system, project, root, isFake } = this.options;
+    const { system, project, isFake } = this.options;
     const folder = path.dirname(system.node);
-    const file = path.join(root, name);
+    // Always inside the project, because the script for Windows finds the project from its own place.
+    const data = path.join(project, "data");
+    const file = path.join(data, name);
     const lines =
       system.platform === "win32"
-        ? ["@echo off", ...(isFake ? ["set TARGEM_FAKE=1"] : []), `set "PATH=${folder};%PATH%"`, `cd /d "${project}"`, "call npm run terminal", "pause", ""]
+        ? ["@echo off", "chcp 65001 >nul", ...(isFake ? ["set TARGEM_FAKE=1"] : []), `set "PATH=${folder};%PATH%"`, 'cd /d "%~dp0.."', "call npm run terminal", "pause", ""]
         : [
             "#!/bin/sh",
             ...(isFake ? ["export TARGEM_FAKE=1"] : []),
@@ -146,7 +163,7 @@ class Opener {
             `cd ${quote(project, system.platform)} && npm run terminal`,
             "",
           ];
-    await mkdir(root, { recursive: true });
+    await mkdir(data, { recursive: true });
     await writeFile(file, lines.join(system.platform === "win32" ? "\r\n" : "\n"));
     await chmod(file, EXECUTABLE);
     return file;

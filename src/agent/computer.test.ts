@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeFailure } from "./failure";
 import { installCommands } from "./install";
 import { openCommands } from "./open";
-import { commandFor, type System } from "./system";
+import { commandFor, realSystem, type Page, type System } from "./system";
 import type { Tools } from "./tools";
 
 let folder: string;
@@ -15,7 +15,8 @@ let shown: string[][];
 let background: string[][];
 let stopped: number[];
 /** What answers at the address of the website. */
-let page: string | null;
+let page: Page;
+let clock: number;
 let running: Map<number, string>;
 let hasKey: boolean;
 
@@ -24,11 +25,14 @@ beforeEach(async () => {
   project = path.join(folder, "it's a folder");
   home = path.join(folder, "home");
   await mkdir(path.join(project, "data"), { recursive: true });
-  [shown, background, stopped, page, running, hasKey] = [[], [], [], null, new Map(), true];
+  [shown, background, stopped, page, running, hasKey] = [[], [], [], CLOSED, new Map(), true];
+  clock = 0;
 });
 afterEach(() => rm(folder, { recursive: true, force: true }));
 
-const TARGEM = "<html><head><title>Targem</title>";
+const CLOSED: Page = { state: "closed" };
+const SILENT: Page = { state: "silent" };
+const TARGEM: Page = { state: "open", text: "<html><head><title>Targem</title>" };
 
 function commands(options: Partial<System> = {}) {
   const system: System = {
@@ -43,17 +47,21 @@ function commands(options: Partial<System> = {}) {
     startInBackground: async (command, args) => {
       background.push([command, ...args]);
       page = TARGEM;
-      running.set(77, "node next dev");
+      running.set(77, `node ${project}/node_modules/next/dist/bin/next dev`);
       return 77;
     },
     commandOf: async (pid) => running.get(pid) ?? null,
-    stop: async (pid) => void stopped.push(pid),
+    stop: async (pid) => {
+      stopped.push(pid);
+      page = CLOSED;
+    },
     getPage: async () => page,
-    wait: async () => undefined,
+    wait: async (ms) => void (clock += ms),
+    now: () => clock,
     ...options,
   };
   const root = path.join(project, "data");
-  const all = { ...openCommands({ system, project, root, isFake: false, hasKey: () => hasKey }), ...installCommands({ system, project }) };
+  const all = { ...openCommands({ system, project, root, envFile: path.join(project, ".env.local"), isFake: false, hasKey: () => hasKey }), ...installCommands({ system, project }) };
   return (name: string, ...args: string[]) => {
     const command = all[name];
     if (!command) throw new Error(`No command ${name}`);
@@ -74,13 +82,17 @@ describe("the terminal", () => {
     await commands({ platform: "win32" })("open", "terminal");
     expect(shown).toEqual([["explorer.exe", path.join(project, "data", "targem.cmd")]]);
     expect(await readFile(path.join(project, "data", "targem.cmd"), "utf8")).toContain("npm run terminal");
+    const script = await readFile(path.join(project, "data", "targem.cmd"), "utf8");
+    expect(script).toContain('cd /d "%~dp0.."');
+    expect(script).toContain("chcp 65001");
+    expect(script).not.toContain(project);
     shown = [];
     await commands({ platform: "linux", has: async (name) => name === "konsole" })("open", "terminal");
     expect(shown).toEqual([["konsole", "-e", path.join(project, "data", "targem.sh")]]);
   });
 
   it("gives one ready line when no window can be opened", async () => {
-    const line = `cd '${project.replace("'", `'\\''`)}' && npm run terminal`;
+    const line = `npm --prefix '${project.replace("'", `'\\''`)}' run terminal`;
     expect(await commands({ show: async () => false })("open", "terminal")).toContain(line);
     expect(await commands({ platform: "linux", has: async () => false })("open", "terminal")).toContain(line);
   });
@@ -96,11 +108,24 @@ describe("the website", () => {
   });
 
   it("says when the address belongs to another program, or when nothing answers", async () => {
-    page = "<title>Something else</title>";
+    page = { state: "open", text: "<title>Something else</title>" };
     await expect(commands()("open", "website")).rejects.toThrow(/another program/i);
     expect(background).toEqual([]);
-    page = null;
+    page = CLOSED;
     await expect(commands({ startInBackground: async () => 77 })("open", "website")).rejects.toThrow(/website\.log/);
+  });
+
+  it("does not wait forever, and does not start a second one beside a slow one", async () => {
+    page = SILENT;
+    const slow = commands({ getPage: async () => { clock += 5000; return page; } });
+    await expect(slow("open", "website")).rejects.toThrow(/does not answer/);
+    expect(clock).toBeLessThan(120_000);
+    expect(background).toEqual([]);
+    page = CLOSED;
+    clock = 0;
+    const dead = commands({ startInBackground: async () => 78 });
+    await expect(dead("open", "website")).rejects.toThrow(/website\.log/);
+    expect(clock).toBeLessThan(5000);
   });
 
   it("says when there is no key yet", async () => {
@@ -121,7 +146,7 @@ describe("the website", () => {
     expect(await run("close", "website")).toMatch(/was not started/);
     expect(stopped).toEqual([]);
     await run("open", "website");
-    page = null;
+    page = CLOSED;
     await run("open", "website");
     expect(await run("close", "website")).toMatch(/closed/);
     expect(stopped).toEqual([77]);
@@ -201,6 +226,17 @@ it("writes a command that works from any folder", () => {
   expect(commandFor("/plain/targem", "darwin")).toBe("npm --prefix /plain/targem run --silent agent --");
   expect(commandFor("/a b/it's", "linux")).toBe(`npm --prefix '/a b/it'\\''s' run --silent agent --`);
   expect(commandFor("C:\\a b", "win32")).toBe('npm --prefix "C:\\a b" run --silent agent --');
+});
+
+it.skipIf(process.platform === "win32")("stops a program together with what that program started", async () => {
+  const system = realSystem();
+  const log = path.join(folder, "log");
+  const pid = await system.startInBackground("sh", ["-c", "sleep 60 & echo $!; wait"], { folder, log });
+  const child = () => readFile(log, "utf8").then(Number);
+  await expect.poll(child).toBeGreaterThan(0);
+  expect(await system.commandOf(await child())).toContain("sleep");
+  await system.stop(pid);
+  await expect.poll(async () => system.commandOf(await child())).toBeNull();
 });
 
 it("explains what a sandbox blocked", async () => {

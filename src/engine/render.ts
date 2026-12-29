@@ -15,7 +15,14 @@ const LIBRARY_LANGUAGES: Record<string, string> = {
   zhe: "Chinese",
   zhc: "Chinese",
 };
-export const languageName = (lang: string): string => LIBRARY_LANGUAGES[lang] ?? languages.of(lang) ?? lang;
+export function languageName(lang: string): string {
+  try {
+    return LIBRARY_LANGUAGES[lang] ?? languages.of(lang) ?? lang;
+  } catch {
+    // The library also holds codes that are not in any standard, and empty ones.
+    return lang || "unknown language";
+  }
+}
 
 export function clock(ms: number): string {
   const tenths = Math.floor(ms / 100);

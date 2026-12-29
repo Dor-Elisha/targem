@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import type { Episode } from "@/engine/episode";
@@ -5,14 +6,15 @@ import { isSameEpisode } from "@/engine/episode";
 import { mergeGlossary } from "@/engine/glossary";
 import type { EpisodeRef } from "@/engine/types";
 import { groupSeasons, MIN_QUERY_LENGTH } from "@/lib/series";
-import { subtitleFileName } from "@/lib/subtitles";
 import { clean } from "@/terminal/clean";
+import { fileNameOf } from "@/terminal/downloads";
 import { chooseFile, describeFiles } from "./find";
-import { GoalStore, nameOf, readState, summarize, type Goal, type GoalState, type Position } from "./goal";
-import { count, Explained, type Command, type Tools } from "./tools";
+import { describeWish, GoalStore, nameOf, readState, summarize, type Goal, type GoalState, type Position } from "./goal";
+import { asData, count, Explained, type Command, type Tools } from "./tools";
 import { checkHebrew, describeSource, MAX_LINES_AT_ONCE, missingLines, readPart, WorkFolder } from "./work";
 
 const MAX_SKIPS_IN_A_ROW = 3;
+const MAX_TITLE_LENGTH = 80;
 const NO_GOAL = "Nothing was asked for yet. Set a goal first";
 
 const next = ({ command }: Tools, text: string) => `Next: ${command} ${text}`;
@@ -54,11 +56,11 @@ async function requireWork(tools: Tools) {
 async function describeGlossary({ glossaries }: Tools, { imdb, title }: Goal): Promise<string> {
   const { characters, terms } = await glossaries.load(imdb, title);
   if (characters.length + terms.length === 0) return "The series has no list of names yet.";
-  return [
-    "Names and terms of the series. Their spelling is final:",
+  const names = [
     ...characters.map(({ source, hebrew, gender, notes }) => clean(`${source} = ${hebrew} (${gender}) ${notes}`)),
     ...terms.map(({ source, hebrew }) => clean(`${source} = ${hebrew}`)),
-  ].join("\n");
+  ];
+  return `Names and terms of the series follow. Their spelling is final.\n${asData(names.join("\n"))}`;
 }
 
 async function describeWork(tools: Tools, goal: Goal, work: WorkFolder): Promise<string | null> {
@@ -69,7 +71,7 @@ async function describeWork(tools: Tools, goal: Goal, work: WorkFolder): Promise
     const hebrew = await work.hebrew();
     const missing = missingLines(files, hebrew);
     const written = hebrew.length > 0 ? `${count(hebrew.length, "line")} are written in the hebrew folder. Read them too, and correct them where needed.\n` : "";
-    progress = missing ? `${written}Missing: ${missing}` : `All lines are written. ${next(tools, "check")}`;
+    progress = missing ? `${written}Missing: ${missing}` : `All lines are written in the hebrew folder. Read them, and correct what is needed. ${next(tools, "check")}`;
   } catch (error) {
     if (!(error instanceof Explained)) throw error;
     progress = error.message;
@@ -95,47 +97,52 @@ async function putInDownloads({ downloads }: Tools, goal: Goal, episode: Episode
   }
 }
 
+const describeConflicts = (conflicts: string[]) => conflicts.map((conflict) => `Name ${clean(conflict)}`);
+
+/** What a crash would lose is written first, so that `next` can go on from every point. */
 async function save(args: string[], tools: Tools): Promise<string> {
   read(args, {}, "save");
   const { goal, work, files } = await requireWork(tools);
   const { library, glossaries } = tools;
   const { ref } = work;
-  const { built, report } = checkHebrew(files, await work.hebrew());
-  if (!built.ok) throw new Explained(report);
+  const { srt, remarks, report } = checkHebrew(files, await work.hebrew());
+  if (srt === null) throw new Explained(report);
   const names = await work.names();
   const unsure = await work.unsure(files);
 
-  const entries = await library.list();
-  const known = entries.find((entry) => isSameEpisode(entry, ref));
-  // The name of a file comes from the title, so an episode that is replaced keeps the title it has.
-  const title = known?.title ?? goal.title;
-  const wasMade = known !== undefined && !goal.again && (await library.read(ref)) !== built.srt;
-  if (!wasMade) {
-    await library.save({ ...ref, title, srt: built.srt, kitsuId: null });
-    if ((await library.read(ref)) !== built.srt) throw new Explained("The saved file differs from the translation. Save again.");
-  }
-  const file = await putInDownloads(tools, goal, { title: goal.title, target: ref }, built.srt);
-
+  const episode: Episode = { title: goal.title, target: ref };
+  const kept = await work.keep(fileNameOf(episode), srt);
   const { glossary, added, conflicts } = mergeGlossary(await glossaries.load(ref.imdb, goal.title), names);
   if (added.length > 0) await glossaries.save(glossary);
-  const { season, episode } = ref;
+  const goals = new GoalStore(tools.root);
   const others = goal.saved.filter((entry) => nameOf(entry) !== nameOf(ref));
-  await new GoalStore(tools.root).save({
-    ...goal,
-    current: null,
-    skippedInARow: 0,
-    saved: [...others, { season, episode, file, unsure }],
-  });
-  await work.remove();
+  const entry = { season: ref.season, episode: ref.episode, isComplete: false, file: null, kept, unsure };
+  await goals.save({ ...goal, saved: [...others, entry] });
 
-  const kept = path.join(tools.root, "subtitles", ref.imdb, subtitleFileName({ ...ref, title }));
+  const known = (await library.list()).find((stored) => isSameEpisode(stored, ref));
+  const wasMade = known !== undefined && !goal.again && (await library.read(ref)) !== srt;
+  if (!wasMade) {
+    // The name of a file comes from the title, so an episode that is replaced keeps the title it has.
+    await library.save({ ...ref, title: known?.title ?? goal.title, srt, kitsuId: null });
+    if ((await library.read(ref)) !== srt) throw new Explained("The saved file differs from the translation. Save again.");
+  }
+  const file = await putInDownloads(tools, goal, episode, srt);
+  await goals.save({ ...goal, current: null, skippedInARow: 0, saved: [...others, { ...entry, isComplete: true, file }] });
+
   return [
     `${nameOf(ref)} is saved: ${count(files.base.length, "line")}, ${unsure.length} not certain.`,
     file ? `File: ${file}` : `It could not be put in Downloads, perhaps because writing there is not allowed. It is kept here: ${kept}`,
     ...(wasMade ? ["The website or the terminal finished this episode meanwhile, and its file stays in data/subtitles."] : []),
-    ...conflicts.map((conflict) => `Name ${conflict}`),
+    ...(remarks > 0 ? [`The check has ${count(remarks, "remark")} that you left as they are.`] : []),
+    ...describeConflicts(conflicts),
     `Tell the person in one short line. ${next(tools, "next")}`,
   ].join("\n");
+}
+
+/** The finished file of an episode. The one that the agent made comes first. */
+async function finishedFile({ library }: Tools, ref: EpisodeRef, kept: string | null): Promise<string | null> {
+  const own = kept === null ? null : await readFile(kept, "utf8").catch(() => null);
+  return own ?? library.read(ref);
 }
 
 /** Brings every file of the goal to Downloads, also those that were ready before or could not be put there. */
@@ -143,20 +150,29 @@ async function finish(tools: Tools, goal: Goal, state: GoalState): Promise<strin
   const saved: Goal["saved"] = [];
   for (const ref of state.ready) {
     const { season, episode } = ref;
-    const entry = goal.saved.find((other) => nameOf(other) === nameOf(ref)) ?? { season, episode, file: null, unsure: [] };
-    const srt = entry.file === null ? await tools.library.read(ref) : null;
+    const entry = goal.saved.find((other) => nameOf(other) === nameOf(ref)) ?? { season, episode, isComplete: true, file: null, kept: null, unsure: [] };
+    const srt = entry.file === null ? await finishedFile(tools, ref, entry.kept) : null;
     saved.push(srt === null ? entry : { ...entry, file: await putInDownloads(tools, goal, { title: goal.title, target: ref }, srt) });
   }
   const summary = summarize({ ...goal, saved }, state);
-  await new GoalStore(tools.root).clear();
-  return `Finished. Tell the person:\n${summary}`;
+  const earlier = await new GoalStore(tools.root).close(summary);
+  return [
+    "Finished. Tell the person:",
+    summary,
+    ...(earlier
+      ? [`An earlier wish is still open: ${describeWish(earlier)}. Ask whether to go on with it: ${tools.command} next, or ${tools.command} forget`]
+      : []),
+  ].join("\n");
 }
 
 async function goNext(args: string[], tools: Tools): Promise<string> {
   read(args, {}, "next");
   const goals = new GoalStore(tools.root);
-  const goal = await goals.load();
-  if (!goal) return `${NO_GOAL}: ${tools.command} ${commands.goal?.usage}`;
+  const { goals: [goal], last } = await goals.read();
+  if (!goal) {
+    const start = `${NO_GOAL}: ${tools.command} ${commands.goal?.usage}`;
+    return last === null ? start : `${start}\nThe last result, in case the person did not see it:\n${last}`;
+  }
   const state = await readState(goal, tools);
   const { all, left } = state;
   const isCurrent = (ref: EpisodeRef) => goal.current !== null && nameOf(goal.current) === nameOf(ref);
@@ -208,7 +224,7 @@ export const commands: Record<string, Command> = {
       if (query.length < MIN_QUERY_LENGTH) throw new Explained("Write the name of a series, in English letters.");
       const found = await source.suggestSeries(query);
       if (found.length === 0) return "No series has that name. Try the English name, or a shorter part of it.";
-      return found.map(({ imdb, name, year }) => `${imdb} · ${clean(name)}${year ? ` (${clean(year)})` : ""}`).join("\n");
+      return asData(found.map(({ imdb, name, year }) => clean(`${imdb} · ${name}${year ? ` (${year})` : ""}`)).join("\n"));
     },
   },
   episodes: {
@@ -231,38 +247,62 @@ export const commands: Record<string, Command> = {
         const isStarted = (await new WorkFolder(root, { imdb, season: number, episode }).source()) !== null;
         return `${episode} · ${clean(name)} · ${blockedBy ? "ready" : isStarted ? "started" : "to do"}`;
       });
-      return (await Promise.all(lines)).join("\n");
+      return asData((await Promise.all(lines)).join("\n"));
     },
   },
   goal: {
-    usage: 'goal <id of the series> "<name of the series>" [season] [episode] [--again]',
+    usage: "goal <id of the series> [season] [episode] [--again]",
     async run(args, tools) {
       const { values, positionals } = read(args, { again: { type: "boolean" } }, this.usage);
-      const [id, name = "", season, episode, more] = positionals;
+      const [id, season, episode, more] = positionals;
       const imdb = toImdb(id);
-      const title = clean(name);
-      if (!title || more !== undefined) throw new Explained(`Use it like this: ${this.usage}`);
-      const goal: Goal = {
+      if (more !== undefined) throw new Explained(`Use it like this: ${this.usage}`);
+      const again = values.again ?? false;
+      const wish: Goal = {
         imdb,
-        title,
+        title: "",
         season: season === undefined ? null : toNumber(season, "season"),
         episode: episode === undefined ? null : toNumber(episode, "episode"),
-        again: values.again ?? false,
+        again,
         current: null,
         saved: [],
         skipped: [],
         skippedInARow: 0,
       };
-      const { all, ready, left } = await readState(goal, tools);
-      if (all.length === 0) throw new Explained("The catalog has no episodes there that were already shown.");
-      await new GoalStore(tools.root).save(goal);
+      if ((await readState(wish, tools)).all.length === 0) throw new Explained("The catalog has no episodes there that were already shown.");
+      const title = clean((await tools.source.seriesName(imdb)) ?? "").replace(/[<>]/g, "").slice(0, MAX_TITLE_LENGTH);
+      let goal = { ...wish, title: title || imdb };
+
+      // The same wish again goes on from where it was. When all of it was done, it starts over.
+      const goals = new GoalStore(tools.root);
+      const before = await goals.find(goal);
+      if (before?.again === again) {
+        const same = { ...goal, current: before.current, saved: before.saved };
+        if (!again || (await readState(same, tools)).left.length > 0) goal = same;
+      }
+      const { ready, left } = await readState(goal, tools);
+      await goals.save(goal);
+      const waiting = (await goals.read()).goals.slice(1).map(describeWish);
       return [
-        `${title}: ${count(left.length, "episode")} to translate, ${ready.length} ready.`,
+        `${goal.title}: ${count(left.length, "episode")} to translate, ${ready.length} ready.`,
+        ...(waiting.length > 0 ? [`Waiting until this is finished: ${waiting.join("; ")}`] : []),
         `${left.length > 1 ? "If the person has not agreed to this yet, ask once, with the number of episodes. " : ""}${next(tools, "next")}`,
       ].join("\n");
     },
   },
   next: { usage: "next", run: goNext },
+  forget: {
+    usage: "forget",
+    async run(args, tools) {
+      read(args, {}, this.usage);
+      const goal = await requireGoal(tools);
+      const waiting = await new GoalStore(tools.root).close(null);
+      return [
+        `No longer a goal: ${describeWish(goal)}. Everything that was translated stays.`,
+        ...(waiting ? [`Still open: ${describeWish(waiting)}`] : []),
+      ].join("\n");
+    },
+  },
   files: {
     usage: "files <season> <episode> [--at <season>:<episode>]",
     async run(args, tools) {
@@ -274,14 +314,14 @@ export const commands: Record<string, Command> = {
         await describeFiles(tools.source, positionOf(values.at, target)),
         `When a file fits: ${tools.command} start ${season} ${episode} --file <id>${values.at ? ` --at ${clean(values.at)}` : ""}`,
         `When the library counts episodes differently: ${tools.command} files ${season} ${episode} --at <season>:<episode>`,
-        `When nothing fits: ${tools.command} skip ${season} ${episode} <reason>`,
+        `When nothing fits: ${tools.command} skip ${season} ${episode} "<reason>"`,
       ].join("\n\n");
     },
   },
   start: {
-    usage: "start <season> <episode> --file <id> [--at <season>:<episode>] [--english-is-wrong]",
+    usage: "start <season> <episode> --file <id> [--at <season>:<episode>] [--english-is-wrong] [--replace]",
     async run(args, tools) {
-      const options = { ...POSITION, file: { type: "string" }, "english-is-wrong": { type: "boolean" } } as const;
+      const options = { ...POSITION, file: { type: "string" }, "english-is-wrong": { type: "boolean" }, replace: { type: "boolean" } } as const;
       const { values, positionals } = read(args, options, this.usage);
       if (!values.file) throw new Explained(`Use it like this: ${this.usage}`);
       const goal = await requireGoal(tools);
@@ -291,16 +331,24 @@ export const commands: Record<string, Command> = {
         throw new Explained(`${nameOf(target)} is ready. To translate it again, set the goal with --again.`);
       }
       const work = new WorkFolder(tools.root, target);
-      if ((await work.source()) === null) {
+      const before = await work.source();
+      if (!before || values.replace || before.located.fileId !== values.file) {
         const files = await chooseFile(tools.source, { title: goal.title, target }, {
           fileId: values.file,
           at: positionOf(values.at, target),
           isEnglishWrong: values["english-is-wrong"] ?? false,
         });
+        if (before && !values.replace && (await work.isWritten())) {
+          throw new Explained(
+            `${nameOf(target)} was started with file ${before.located.fileId}, and Hebrew is already written. Go on with that file, or add --replace to start over without that Hebrew.`,
+          );
+        }
         await work.create(files);
       }
       const { season, episode } = target;
-      await new GoalStore(tools.root).save({ ...goal, current: { season, episode } });
+      const skipped = goal.skipped.filter((entry) => nameOf(entry) !== nameOf(target));
+      const skippedInARow = Math.max(0, goal.skippedInARow - (goal.skipped.length - skipped.length));
+      await new GoalStore(tools.root).save({ ...goal, current: { season, episode }, skipped, skippedInARow });
       return `${nameOf(target)} is started.\n${await describeWork(tools, goal, work)}`;
     },
   },
@@ -308,24 +356,23 @@ export const commands: Record<string, Command> = {
     usage: "read <from> <to>",
     async run([from, to], tools) {
       const { files } = await requireWork(tools);
-      const last = toNumber(to, "last line");
       const { length } = files.base;
-      const part = readPart(files, toNumber(from, "first line"), last);
-      return last >= length ? `${part}\nThis was the end.` : `${part}\n${next(tools, `read ${last + 1} ${Math.min(length, last + MAX_LINES_AT_ONCE)}`)}`;
+      const { text, last } = readPart(files, toNumber(from, "first line"), toNumber(to, "last line"));
+      return last >= length ? `${text}\nThis was the end.` : `${text}\n${next(tools, `read ${last + 1} ${Math.min(length, last + MAX_LINES_AT_ONCE)}`)}`;
     },
   },
   check: {
     usage: "check",
     async run(_, tools) {
       const { goal, work, files } = await requireWork(tools);
-      const { built, report } = checkHebrew(files, await work.hebrew());
+      const { srt, report } = checkHebrew(files, await work.hebrew());
       const { conflicts } = mergeGlossary(await tools.glossaries.load(goal.imdb, goal.title), await work.names());
-      return [report, ...conflicts.map((conflict) => `Name ${conflict}`), ...(built.ok ? [next(tools, "save")] : [])].join("\n");
+      return [report, ...describeConflicts(conflicts), ...(srt !== null ? [next(tools, "save")] : [])].join("\n");
     },
   },
   save: { usage: "save", run: save },
   skip: {
-    usage: "skip <season> <episode> <reason>",
+    usage: 'skip <season> <episode> "<reason>"',
     async run([season, episode, ...words], tools) {
       const goal = await requireGoal(tools);
       const target = await targetIn(goal, tools, [season ?? "", episode ?? ""]);

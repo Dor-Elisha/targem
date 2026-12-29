@@ -4,19 +4,23 @@ import type { SubtitleFile, SubtitleSource } from "@/engine/ports";
 import { clock, languageName } from "@/engine/render";
 import type { Cue, EpisodeRef } from "@/engine/types";
 import { clean } from "@/terminal/clean";
-import { AS_DATA, cleanLines, count, Explained } from "./tools";
+import { asData, count, Explained } from "./tools";
 
 const SAMPLES = 5;
 const LISTED_PER_LANGUAGE = 8;
 const TRIES = 2;
+/** Agents write the id into a command, so one with anything else in it is left out. */
+const SAFE_ID = /^[\w.-]+$/;
 
+const filesOf = ({ listedFiles }: SourceLibrary) => listedFiles.filter(({ id }) => SAFE_ID.test(id));
 const isEnglish = ({ lang }: SubtitleFile) => lang === "eng";
 
 /** What is in a file, or null when it cannot be downloaded. A failure may be temporary, so it is tried twice. */
 async function look(library: SourceLibrary, id: string): Promise<string | null> {
   for (let attempt = 1; attempt <= TRIES; attempt++) {
     try {
-      return await library.inspect(id);
+      // The caller marks everything as data at once.
+      return (await library.inspect(id)).replace(/<\/?subtitle_data>\n?/g, "");
     } catch {
       // The next attempt, or the null below, is the answer.
     }
@@ -34,24 +38,24 @@ function endOf(cues: Cue[]): string {
 export async function describeFiles(source: SubtitleSource, at: EpisodeRef): Promise<string> {
   const library = new SourceLibrary(source);
   await library.listSubtitles(at);
-  const files = library.listedFiles;
+  const files = filesOf(library);
   if (files.length === 0) return `There are no subtitles at season ${at.season} episode ${at.episode}.`;
 
   const byLanguage = Map.groupBy(files, ({ lang }) => lang);
   const lists = [...byLanguage].map(([lang, group]) => {
     const names = group.slice(0, LISTED_PER_LANGUAGE).map(({ id, fileName }) => `  ${id} · ${clean(fileName) || "no name"}`);
     const rest = group.length > LISTED_PER_LANGUAGE ? [`  and ${group.length - LISTED_PER_LANGUAGE} more`] : [];
-    return [`${languageName(lang)} (${lang})`, ...names, ...rest].join("\n");
+    return [clean(`${languageName(lang)} (${lang})`), ...names, ...rest].join("\n");
   });
 
   const sample = async (chosen: SubtitleFile[]) => {
     const looks = await Promise.all(chosen.slice(0, SAMPLES).map(async ({ id }) => ({ id, text: await look(library, id) })));
-    return looks.map(({ id, text }) => `File ${id}: ${text === null ? "could not be downloaded." : `${endOf(library.chosen(id))}${cleanLines(text)}`}`);
+    return looks.map(({ id, text }) => `File ${id}: ${text === null ? "could not be downloaded." : `${endOf(library.chosen(id))}${text}`}`);
   };
   const samples = await sample(files.filter(isEnglish));
   const hasEnglish = files.some((file) => isEnglish(file) && library.chosen(file.id).length >= MIN_CUES);
   if (!hasEnglish) samples.push(...(await sample(files.filter(({ lang }) => lang !== "eng" && lang !== "heb"))));
-  return [AS_DATA, ...lists, ...samples].join("\n\n");
+  return asData([...lists, ...samples].join("\n\n"));
 }
 
 type FileChoice = { fileId: string; at: EpisodeRef; isEnglishWrong: boolean };
@@ -61,8 +65,8 @@ export async function chooseFile(source: SubtitleSource, episode: Episode, choic
   const { fileId, at } = choice;
   const library = new SourceLibrary(source);
   await library.listSubtitles(at);
-  const chosen = library.listedFiles.find(({ id }) => id === fileId);
-  const english = library.listedFiles.filter(isEnglish).slice(0, SAMPLES);
+  const chosen = filesOf(library).find(({ id }) => id === fileId);
+  const english = filesOf(library).filter(isEnglish).slice(0, SAMPLES);
   if (chosen && chosen.lang !== "heb") {
     if ((await look(library, fileId)) === null) throw new Explained(`File ${fileId} could not be downloaded. Choose another one.`);
     if (!isEnglish(chosen)) await Promise.all(english.map(({ id }) => look(library, id)));

@@ -21,8 +21,9 @@ function run(args: string[]): Promise<string> {
   const root = isFake ? path.join(tmpdir(), "targem-fake") : path.join(project, "data");
   const system = realSystem();
   const stores = inFiles(root);
+  const envFile = path.join(isFake ? root : project, ".env.local");
   // Only whether there is a key. The key itself is never printed.
-  const hasKey = () => isFake || Boolean(chooseModel(readEnv(path.join(project, ".env.local"))));
+  const hasKey = () => isFake || Boolean(chooseModel(readEnv(envFile)));
   return runCommand(args, {
     source: isFake ? createDemoDeps(stores).source : new StremioSource(),
     library: new FileLibrary(root),
@@ -31,7 +32,7 @@ function run(args: string[]): Promise<string> {
     root,
     now: () => new Date(),
     command: commandFor(project, system.platform),
-    extra: { ...openCommands({ system, project, root, isFake, hasKey }), ...installCommands({ system, project }) },
+    extra: { ...openCommands({ system, project, root, envFile, isFake, hasKey }), ...installCommands({ system, project }) },
   });
 }
 

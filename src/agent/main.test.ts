@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, expect, it } from "vitest";
@@ -19,10 +20,15 @@ function run(command: string) {
 it("answers from any folder", () => {
   expect(run("search quiet")).toEqual({
     status: 0,
-    stdout: "tt0000001 · Quiet Harbor (2024)\ntt0000002 · The Quiet Hours (2019)\n",
+    stdout: expect.stringContaining("\ntt0000001 · Quiet Harbor (2024)\ntt0000002 · The Quiet Hours (2019)\n"),
     stderr: "",
   });
 }, 20_000);
+
+it("starts without the program tsx, which opens a socket that sandboxes of agents refuse", async () => {
+  const { scripts } = JSON.parse(await readFile("package.json", "utf8")) as { scripts: Record<string, string> };
+  expect(scripts.agent).toMatch(/^node /);
+});
 
 it("explains a mistake without a stack", () => {
   const { status, stdout, stderr } = run("save");

@@ -4,10 +4,10 @@ import { z } from "zod";
 import { alignCues } from "@/engine/align";
 import type { LocatedFiles } from "@/engine/agents/locate";
 import { locateCheckpoint } from "@/engine/checkpoints";
-import { buildSrt, type BuiltFile, type FileProblem, type HebrewLine } from "@/engine/file-rules";
+import { buildSrt, type FileProblem, type HebrewLine } from "@/engine/file-rules";
 import { genderSchema, type GlossaryAdditions } from "@/engine/glossary";
 import { clock, languageName, renderCues } from "@/engine/render";
-import type { EpisodeRef } from "@/engine/types";
+import type { Cue, EpisodeRef } from "@/engine/types";
 import { isMissing, replaceFile } from "@/providers/files";
 import { parseJson, safe } from "@/providers/stored-json";
 import { clean } from "@/terminal/clean";
@@ -16,7 +16,14 @@ import { parseHebrew, ranges } from "./hebrew-text";
 import { asData, count, Explained } from "./tools";
 
 export const MAX_LINES_AT_ONCE = 120;
+/** Agents cut off the output of a command that is longer than about 30,000. */
+const MAX_PART_BYTES = 22_000;
+/** A few lines may stay without Hebrew, such as a title. More than this is not a translation. */
+const MAX_WITHOUT_HEBREW = 0.1;
 const MAX_REPORTED = 40;
+
+const LETTER = /\p{L}/u;
+const HEBREW_LETTER = /[א-ת]/;
 
 const RULES: Record<string, string> = {
   duplicate: "is translated twice",
@@ -45,12 +52,13 @@ const readOr = async <T>(read: Promise<T>, fallback: T): Promise<T> => {
   }
 };
 
+const spelling = z.string().trim().min(1);
 /** Only the two spellings are needed. */
 const namesSchema = z.object({
   characters: z
-    .array(z.object({ source: z.string(), hebrew: z.string(), gender: genderSchema.default("unknown"), notes: z.string().default("") }))
+    .array(z.object({ source: spelling, hebrew: spelling, gender: genderSchema.default("unknown"), notes: z.string().default("") }))
     .default([]),
-  terms: z.array(z.object({ source: z.string(), hebrew: z.string() })).default([]),
+  terms: z.array(z.object({ source: spelling, hebrew: spelling })).default([]),
 });
 
 /** One episode on its way to Hebrew. The agent writes text files here, and code reads them. */
@@ -69,18 +77,24 @@ export class WorkFolder {
     return text === null ? null : (locateCheckpoint.safeParse(parseJson(text)).data ?? null);
   }
 
+  /** Starts from nothing. What was there before is removed. */
   async create(files: LocatedFiles): Promise<void> {
+    await rm(this.path, { recursive: true, force: true });
     await mkdir(this.file("hebrew"), { recursive: true });
     await replaceFile(this.file("source.json"), JSON.stringify(files));
   }
 
-  remove = (): Promise<void> => rm(this.path, { recursive: true, force: true });
+  /** Keeps the finished file beside the work, whatever happens to the other places. Returns its path. */
+  async keep(name: string, srt: string): Promise<string> {
+    await replaceFile(this.file(name), srt);
+    return this.file(name);
+  }
+
+  isWritten = async (): Promise<boolean> => (await this.texts()).some(({ text }) => text.trim() !== "");
 
   /** Everything written so far, from all text files in order of their names. */
   async hebrew(): Promise<HebrewLine[]> {
-    const names = (await readOr(readdir(this.file("hebrew")), [])).filter((name) => name.endsWith(".txt")).sort();
-    const texts = await Promise.all(names.map((name) => readFile(this.file("hebrew", name), "utf8")));
-    return texts.flatMap((text, i) => parseHebrew(text, `hebrew/${names[i]}`));
+    return (await this.texts()).flatMap(({ name, text }) => parseHebrew(text, `hebrew/${name}`));
   }
 
   /** New names of the episode. Nothing when the agent wrote no file. */
@@ -110,6 +124,11 @@ export class WorkFolder {
     });
   }
 
+  private async texts(): Promise<{ name: string; text: string }[]> {
+    const names = (await readOr(readdir(this.file("hebrew")), [])).filter((name) => name.endsWith(".txt")).sort();
+    return Promise.all(names.map(async (name) => ({ name, text: await readFile(this.file("hebrew", name), "utf8") })));
+  }
+
   private file(...names: string[]): string {
     return path.join(this.path, ...names);
   }
@@ -117,15 +136,24 @@ export class WorkFolder {
 
 export function describeSource({ located, base, refs }: LocatedFiles): string {
   const others = Object.keys(refs).map(languageName);
-  return `${count(base.length, "line")} in ${languageName(located.lang)}. For comparison: ${others.join(", ") || "no other language"}.`;
+  return `${count(base.length, "line")} in ${clean(languageName(located.lang))}. For comparison: ${others.join(", ") || "no other language"}.`;
 }
 
-export function readPart(files: LocatedFiles, from: number, to: number): string {
+/** As many lines as an agent can be shown at once. `last` is the last one that is in the text. */
+export function readPart(files: LocatedFiles, from: number, to: number): { text: string; last: number } {
   const { located, base, refs } = files;
   if (to < from) throw new Explained("The second number has to be larger than the first.");
   if (to - from >= MAX_LINES_AT_ONCE) throw new Explained(`Read at most ${MAX_LINES_AT_ONCE} lines at once.`);
   if (from > base.length) throw new Explained(`This episode has ${base.length} lines.`);
-  return asData(renderCues(alignCues(base, refs).slice(from - 1, to), located.lang));
+  const lines: string[] = [];
+  let bytes = 0;
+  for (const cue of alignCues(base, refs).slice(from - 1, to)) {
+    const line = renderCues([cue], located.lang);
+    bytes += Buffer.byteLength(line) + 1;
+    if (lines.length > 0 && bytes > MAX_PART_BYTES) break;
+    lines.push(line);
+  }
+  return { text: asData(lines.join("\n")), last: from + lines.length - 1 };
 }
 
 export const missingLines = ({ base }: LocatedFiles, hebrew: HebrewLine[]): string => {
@@ -133,17 +161,33 @@ export const missingLines = ({ base }: LocatedFiles, hebrew: HebrewLine[]): stri
   return ranges(base.map(({ index }) => index).filter((index) => !written.has(index)));
 };
 
-export type Checked = { built: BuiltFile; report: string };
+/** `srt` is null when the file must not be saved. `remarks` counts what could be better. */
+export type Checked = { srt: string | null; remarks: number; report: string };
+
+/** Lines that say something in the source, and have no Hebrew. */
+function withoutHebrew(base: Cue[], hebrew: HebrewLine[]): FileProblem[] {
+  const written = new Map(hebrew.map(({ cue, lines }) => [cue, lines.join(" ")]));
+  return base.flatMap(({ index, lines }) => {
+    const text = written.get(index)?.trim();
+    const isLeft = text && LETTER.test(lines.join(" ")) && !HEBREW_LETTER.test(text);
+    return isLeft ? [{ cue: index, rule: "no-hebrew", detail: text }] : [];
+  });
+}
 
 export function checkHebrew({ base }: LocatedFiles, hebrew: HebrewLine[]): Checked {
   const built = buildSrt(base, hebrew);
+  const foreign = withoutHebrew(base, hebrew);
+  const isTranslated = foreign.length <= Math.ceil(base.length * MAX_WITHOUT_HEBREW);
+  const srt = built.ok && isTranslated ? built.srt : null;
+  const warnings = [...foreign, ...built.warnings.filter(({ rule }) => rule !== "no-hebrew")];
   const errors = built.ok ? [] : built.errors;
   const missing = ranges(errors.flatMap(({ rule, cue }) => (rule === "missing" && cue !== null ? [cue] : [])));
   const report = [
-    built.ok ? "The file is ready to save." : "The file cannot be saved yet.",
+    srt !== null ? "The file is ready to save." : "The file cannot be saved yet.",
     ...(missing ? [`Missing: ${missing}`] : []),
+    ...(isTranslated ? [] : [`${count(foreign.length, "line")} still have to be translated, because they have no Hebrew.`]),
     ...list("Has to be corrected:", errors.filter(({ rule }) => rule !== "missing")),
-    ...list("Better to improve, but not necessary:", built.warnings),
+    ...list("Better to improve, but not necessary:", warnings),
   ].join("\n");
-  return { built, report };
+  return { srt, remarks: warnings.length, report };
 }

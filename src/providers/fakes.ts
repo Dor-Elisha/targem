@@ -74,6 +74,10 @@ export class FakeSource implements SubtitleSource, SeriesCatalog {
       .map(({ id, name, year }) => ({ imdb: id, name, year, poster: null }));
   }
 
+  async seriesName(imdb: string): Promise<string | null> {
+    return this.data.series.find(({ id }) => id === imdb)?.name ?? null;
+  }
+
   async listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]> {
     return (await this.listAllEpisodes(imdb)).filter((episode) => episode.season === season);
   }
