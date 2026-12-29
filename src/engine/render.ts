@@ -58,8 +58,12 @@ function renderCueAnalysis(cue: CueAnalysis): string {
   return `#${cue.cue} ${facts.join("; ") || "nothing known"}`;
 }
 
-export function renderAnalysis({ originalLanguage, scenes, cues }: Analysis): string {
-  const header = originalLanguage ? [`Original language: ${languageName(originalLanguage)}`] : [];
+export function renderAnalysis({ originalLanguage, sourceIsOriginal, scenes, cues }: Analysis): string {
+  const header = originalLanguage
+    ? [`Original language: ${languageName(originalLanguage)}`]
+    : sourceIsOriginal
+      ? ["The source is in the original language."]
+      : [];
   const body = scenes.flatMap(({ first, last, summary }, i) => [
     `Scene ${i + 1} (cues ${first}-${last}): ${summary}`,
     ...cues.filter(({ cue }) => cue >= first && cue <= last).map(renderCueAnalysis),

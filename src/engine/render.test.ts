@@ -46,6 +46,11 @@ it("writes scenes and only what is known about each cue", () => {
   );
 });
 
+it("says that the source is the original when its language has no code of its own", () => {
+  const analysis = { ...analysisOf(alignedCues.slice(0, 1)), originalLanguage: null, sourceIsOriginal: true };
+  expect(renderAnalysis(analysis)).toMatch(/^The source is in the original language\./);
+});
+
 it("leaves the original language out when it is not known", () => {
   const analysis = { ...analysisOf(alignedCues.slice(0, 1)), originalLanguage: null };
   expect(renderAnalysis(analysis)).toMatch(/^Scene 1/);

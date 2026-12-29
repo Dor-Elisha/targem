@@ -24,12 +24,16 @@ const cueAnalysisSchema = z.object({
   confidence: z.enum(["high", "low"]),
   meaning: z.string().nullable().describe("The correct reading when the English is wrong, otherwise null"),
 });
-export const analysisSchema = z.object({
+const answerSchema = z.object({
   originalLanguage: langSchema.nullable().describe("The language the series was made in, or null when it is another one"),
   scenes: z.array(z.object({ first: z.number().int(), last: z.number().int(), summary: z.string() })),
   cues: z.array(cueAnalysisSchema),
   additions: additionsSchema,
 });
+const sourceIsOriginal = z.boolean().describe("Whether the series was made in the language of the source");
+/** Asked only about a source that is not English, whose language may have no code in `originalLanguage`. */
+const otherAnswerSchema = answerSchema.extend({ sourceIsOriginal });
+export const analysisSchema = answerSchema.extend({ sourceIsOriginal: sourceIsOriginal.optional() });
 
 export type CueAnalysis = z.infer<typeof cueAnalysisSchema>;
 export type Analysis = z.infer<typeof analysisSchema>;
@@ -61,14 +65,15 @@ function sceneProblem(scenes: Analysis["scenes"], part: Part): string | null {
 function partRequest({ first, last }: Part, before: Analysis | null): string {
   const request = `This episode is long, so it is analyzed in parts. Read all of it, then answer only for cues ${first} to ${last}. The scenes cover exactly these cues.`;
   if (!before) return request;
-  const { originalLanguage, scenes, additions } = before;
-  return `${request}\nFound in the earlier parts. Keep the same names and spelling, and do not list these additions again:\n${JSON.stringify({ originalLanguage, scenes, additions })}`;
+  const { originalLanguage, sourceIsOriginal, scenes, additions } = before;
+  return `${request}\nFound in the earlier parts. Keep the same names and spelling, and do not list these additions again:\n${JSON.stringify({ originalLanguage, sourceIsOriginal, scenes, additions })}`;
 }
 
 function join(before: Analysis | null, next: Analysis): Analysis {
   if (!before) return next;
   return {
     originalLanguage: before.originalLanguage,
+    sourceIsOriginal: before.sourceIsOriginal,
     scenes: [...before.scenes, ...next.scenes],
     cues: [...before.cues, ...next.cues],
     additions: mergeAdditions(before.additions, next.additions),
@@ -101,7 +106,7 @@ export async function analyze(
               { type: "text", text: subtitles, endsSharedPrefix: true },
               { type: "text", text: partRequest(part, before) },
             ],
-      schema: analysisSchema,
+      schema: lang === "eng" ? answerSchema : otherAnswerSchema,
       maxTokens: MAX_TOKENS,
       check: (analysis) => {
         const indexes = cues.slice(part.first - 1, part.last).map((cue) => cue.index);

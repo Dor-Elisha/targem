@@ -14,6 +14,7 @@ const MIN_CUES = 20;
 /** Cues of unrelated episodes start together about a quarter of the time. Below this, a file is not a reference. */
 const MIN_REFERENCE_MATCH = 0.4;
 const REFERENCE_TRIES = 3;
+const DOWNLOAD_TRIES = 2;
 const SAMPLE_START = 15;
 const SAMPLE_END = 5;
 
@@ -51,8 +52,8 @@ class Library {
   private readonly kitsuIds = new Set<string>();
   private readonly files = new Map<string, ListedFile>();
   private readonly downloads = new Map<string, Promise<Cue[]>>();
-  /** Files the agent asked to see, also when they could not be read. */
-  private readonly tried = new Set<string>();
+  /** How many times each file the agent asked to see could not be downloaded. */
+  private readonly failures = new Map<string, number>();
   private readonly inspected = new Map<string, Cue[]>();
 
   constructor(private readonly source: SubtitleSource) {}
@@ -78,8 +79,10 @@ class Library {
   async inspect(fileId: string): Promise<string> {
     const entry = this.files.get(fileId);
     if (!entry) throw new Error("That file is not in any list you have asked for.");
-    this.tried.add(fileId);
-    const cues = await this.cuesOf(entry.file);
+    const cues = await this.cuesOf(entry.file).catch((error: unknown) => {
+      this.failures.set(fileId, (this.failures.get(fileId) ?? 0) + 1);
+      throw error;
+    });
     this.inspected.set(fileId, cues);
     if (cues.length === 0) return "This is not a readable SRT file.";
 
@@ -134,8 +137,37 @@ class Library {
     return this.inspected.get(fileId) ?? [];
   }
 
+  /** True once the agent has seen what is in a file, or that it cannot be downloaded. */
+  private isSettled = ({ file }: ListedFile): boolean =>
+    this.inspected.has(file.id) || (this.failures.get(file.id) ?? 0) >= DOWNLOAD_TRIES;
+
+  /** Positions that list English files, none of which the agent has looked at. */
+  private skippedEnglish(): EpisodeRef[] {
+    const positions = new Map<string, ListedFile[]>();
+    for (const entry of this.files.values()) {
+      if (entry.file.lang !== "eng") continue;
+      const key = keyOf(entry.ref);
+      positions.set(key, [...(positions.get(key) ?? []), entry]);
+    }
+    return [...positions.values()].flatMap((entries) => (entries[0] && !entries.some(this.isSettled) ? [entries[0].ref] : []));
+  }
+
+  /** English comes first, so any other answer has to wait until it was looked at. */
+  private problemWithoutEnglish(): string | null {
+    const skipped = this.skippedEnglish().map(({ season, episode }) => `season ${season} episode ${episode}`);
+    if (skipped.length === 0) return null;
+    return `Inspect an English file listed at ${skipped.join(" and at ")} before giving up on English. If a download fails, try it once more.`;
+  }
+
+  private problemWithNone(): string | null {
+    const others = [...this.files.values()].filter(({ file }) => file.lang !== "eng" && file.lang !== "heb");
+    if (others.length > 0 && !others.some(this.isSettled)) return "Inspect a file in another language before giving up.";
+    return this.problemWithoutEnglish();
+  }
+
   /** Returns what is wrong with a choice, or null. */
   problemWith({ outcome, source, kitsuId, fileId, evidence }: Choice): string | null {
+    if (outcome === "no_subtitles") return this.problemWithNone();
     if (outcome !== "found") return null;
     if (!source || !fileId || !evidence) {
       return 'The outcome "found" needs a source, fileId and evidence.';
@@ -144,10 +176,8 @@ class Library {
     if (!entry) return `File ${fileId} is not in any list you have asked for.`;
     const { lang } = entry.file;
     if (lang === "heb") return `File ${fileId} is already Hebrew. Choose the language to translate from.`;
-    const english = entry.siblings.filter((sibling) => sibling.lang === "eng");
-    if (lang !== "eng" && english.length > 0 && !english.some(({ id }) => this.tried.has(id))) {
-      return "Inspect an English file at this position before choosing another language.";
-    }
+    const problem = lang === "eng" ? null : this.problemWithoutEnglish();
+    if (problem) return problem;
     if (keyOf(entry.ref) !== keyOf(source)) return `File ${fileId} is listed under ${keyOf(entry.ref)}.`;
     if (kitsuId !== null && !this.kitsuIds.has(kitsuId)) {
       return `No search returned the Kitsu id ${kitsuId}. Give the exact id of a Kitsu result, or null.`;
@@ -161,6 +191,8 @@ class Library {
   private cuesOf(file: SubtitleFile): Promise<Cue[]> {
     const pending = this.downloads.get(file.id) ?? this.source.download(file).then(parseSrt);
     this.downloads.set(file.id, pending);
+    // A failure may be temporary, so the next request downloads again.
+    pending.catch(() => this.downloads.delete(file.id));
     return pending;
   }
 }

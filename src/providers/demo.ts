@@ -79,6 +79,7 @@ const issue: ReviewIssue = {
 
 const analysis: Analysis = {
   originalLanguage: "eng",
+  sourceIsOriginal: false,
   scenes: [
     { first: 1, last: FIRST_SCENE_END, summary: "Mira and Tomas find the lighthouse dark." },
     { first: FIRST_SCENE_END + 1, last: dialogue.length, summary: "They surprise Captain Orr in the tower." },

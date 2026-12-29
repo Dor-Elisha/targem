@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { z } from "zod";
 import { textReply } from "@/providers/fakes";
 import { partsOf } from "@/engine/model";
 import { testContext } from "@tests/fixtures/context";
@@ -40,12 +41,22 @@ it.each<[string, Analysis, string]>([
 });
 
 it("explains a source that is not English, and adds nothing when it is", async () => {
-  const { ctx, model } = testContext({ analyze: [textReply(good), textReply(good)] });
+  const { ctx, model } = testContext({ analyze: [textReply(good), textReply({ ...good, sourceIsOriginal: true })] });
   for (const lang of ["eng", "jpn"]) await analyze(ctx, { cues: alignedCues, lang, glossary });
   const [english, japanese] = model.calls.map(({ request }) => request.system);
   expect(english).toBe(analyzePrompt.text);
   expect(japanese?.startsWith(analyzePrompt.text)).toBe(true);
   expect(japanese).toContain("The source is Japanese, marked JPN");
+});
+
+it("asks whether a source that is not English is the original", async () => {
+  const { ctx, model } = testContext({ analyze: [textReply({ ...good, sourceIsOriginal: true }), textReply(good)] });
+  const korean = await analyze(ctx, { cues: alignedCues, lang: "kor", glossary });
+  expect(korean.sourceIsOriginal).toBe(true);
+  await analyze(ctx, { cues: alignedCues, lang: "eng", glossary });
+  const [asked, english] = model.calls.map(({ request }) => Object.keys((request.answer as z.ZodObject).shape));
+  expect(asked).toContain("sourceIsOriginal");
+  expect(english).not.toContain("sourceIsOriginal");
 });
 
 it("refuses a file longer than an episode before calling the model", async () => {

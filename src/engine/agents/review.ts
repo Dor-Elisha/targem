@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ask } from "../ask";
 import type { AgentContext } from "../ports";
 import { reviewPrompt } from "../prompts/review";
-import { renderCues, renderHebrew } from "../render";
+import { languageName, renderCues, renderHebrew } from "../render";
 import type { ReviewIssue } from "../types";
 import { contextBlocks, type TranslatedCue, type TranslationInput } from "./translate";
 
@@ -15,6 +15,9 @@ export const reviewIssueSchema: z.ZodType<ReviewIssue> = z.object({
   reason: z.string(),
   suggestion: z.string().nullable(),
 });
+
+const sourceTitle = (lang: string) =>
+  lang === "eng" ? "The source:" : `The source, ${languageName(lang)} first in every cue:`;
 
 /** Reads the finished Hebrew as a viewer would, then checks it against the analysis and the source. */
 export async function review(
@@ -29,7 +32,7 @@ export async function review(
     content: [
       { type: "text", text: `The Hebrew subtitles:\n${renderHebrew(current)}` },
       ...contextBlocks(input),
-      { type: "text", text: `The source:\n<subtitle_data>\n${renderCues(input.cues, input.lang)}\n</subtitle_data>` },
+      { type: "text", text: `${sourceTitle(input.lang)}\n<subtitle_data>\n${renderCues(input.cues, input.lang)}\n</subtitle_data>` },
     ],
     schema: z.object({ issues: z.array(reviewIssueSchema) }),
     maxTokens: MAX_TOKENS,

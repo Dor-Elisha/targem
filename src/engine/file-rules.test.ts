@@ -70,7 +70,7 @@ describe("problems that only warn", () => {
   it("no Hebrew at all", () => expect(warningsFor(long, ["Summer Time"])).toEqual([[1, "no-hebrew"]]));
 });
 
-it.each(["어디 있었어?", "Где ты был?", "อยู่ที่ไหน", "Πού ήσουν;"])("notices a line that stayed as it was: %s", (line) => {
+it.each(["어디 있었어?", "Где ты был?", "อยู่ที่ไหน", "Πού ήσουν;", "എവിടെ", "কোথায়", "எங்கே", "სად იყავი"])("notices a line that stayed as it was: %s", (line) => {
   const out = buildSrt(base, hebrew({ 2: [line] }));
   if (out.ok) throw new Error("expected errors");
   expect(rules(out.errors)).toEqual([[2, "source-text"]]);

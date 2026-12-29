@@ -75,6 +75,7 @@ it("explains a source that is not English, and adds nothing when it is", async (
     await translateScene(ctx, { ...input, lang }, 1, [scenes[0]]);
     await fixCues(ctx, { ...input, lang }, scenes.flat(), [issue(3)]);
     for (const { request } of model.calls) {
+      expect(sentTo(request).map(({ text }) => text).join()).toContain(`${lang.toUpperCase()} Line `);
       expect(request.system.startsWith(translatePrompt.text)).toBe(true);
       expect(request.system.slice(translatePrompt.text.length)).toEqual(extra ? expect.stringContaining(extra) : "");
     }

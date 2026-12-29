@@ -167,7 +167,7 @@ it("translates from the original language when that is all there is, and does no
       { file: { id: "original", lang: "jpn", fileName: "b.srt", url: "https://subs5.strem.io/b" }, ref: source, text: toSrt(alignedCues) },
     ],
   });
-  const { record, model } = await run((await create()).id, everything({ locate: locateReplies("original") }), japanese);
+  const { record, model } = await run((await create()).id, everything({ locate: locateReplies("original"), analyze: [textReply({ ...analysis, sourceIsOriginal: true })] }), japanese);
   expect(record).toMatchObject({ status: "uploaded", summary: { sourceLang: "jpn", missingRefs: ["ara", "por"] } });
   for (const { agent, request } of model.calls.filter(({ agent }) => agent !== "locate")) {
     expect(JSON.stringify(request.messages), agent).toContain("JPN Line 1");

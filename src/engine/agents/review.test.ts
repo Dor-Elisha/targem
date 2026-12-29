@@ -15,6 +15,12 @@ it("drops issues about cues that do not exist and reports the round once", async
   expect(events.filter((event) => event.type === "review")).toEqual([{ type: "review", round: 2, issues: [issue(4)] }]);
 });
 
+it("names a source that is not English", async () => {
+  const { ctx, model } = testContext({ review: [textReply({ issues: [] })] });
+  await review(ctx, { ...input, lang: "kor" }, hebrewFor(1, 20), 1);
+  expect(partsOf(model.calls[0]?.request.messages[0]).at(-1)?.text).toContain("The source, Korean first in every cue:");
+});
+
 it("shows the plain Hebrew before anything else", async () => {
   const { ctx, model } = testContext({ review: [textReply({ issues: [] })] });
   await review(ctx, input, hebrewFor(1, 20), 1);
