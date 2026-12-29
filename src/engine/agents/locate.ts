@@ -18,7 +18,7 @@ const SAMPLE_START = 15;
 const SAMPLE_END = 5;
 
 const choice = z.object({
-  outcome: z.enum(["found", "no_match", "no_english"]),
+  outcome: z.enum(["found", "no_match", "no_subtitles"]),
   explanation: z.string(),
   source: episodeRefSchema.nullable().describe("Where the subtitle library files it"),
   kitsuId: z.string().nullable(),
@@ -42,13 +42,17 @@ export type LocatedFiles = { located: Located; base: Cue[]; refs: References };
 
 const keyOf = ({ imdb, season, episode }: EpisodeRef) => `${imdb}:${season}:${episode}`;
 
+/** A file with the position it is listed at and everything else listed there. */
+type ListedFile = { file: SubtitleFile; ref: EpisodeRef; siblings: SubtitleFile[] };
 type Reference = { lang: Lang; cues: Cue[]; match: number };
 
 /** Remembers what the agent has looked at, so its choice can be checked against facts. */
 class Library {
   private readonly kitsuIds = new Set<string>();
-  private readonly files = new Map<string, { file: SubtitleFile; ref: EpisodeRef; siblings: SubtitleFile[] }>();
+  private readonly files = new Map<string, ListedFile>();
   private readonly downloads = new Map<string, Promise<Cue[]>>();
+  /** Files the agent asked to see, also when they could not be read. */
+  private readonly tried = new Set<string>();
   private readonly inspected = new Map<string, Cue[]>();
 
   constructor(private readonly source: SubtitleSource) {}
@@ -74,11 +78,12 @@ class Library {
   async inspect(fileId: string): Promise<string> {
     const entry = this.files.get(fileId);
     if (!entry) throw new Error("That file is not in any list you have asked for.");
+    this.tried.add(fileId);
     const cues = await this.cuesOf(entry.file);
     this.inspected.set(fileId, cues);
     if (cues.length === 0) return "This is not a readable SRT file.";
 
-    const references = await this.bestReferences(entry.siblings, cues);
+    const references = await this.bestReferences(entry, cues);
     const agreement = references.map(({ lang, match }) => `${lang} ${Math.round(match * 100)}%`);
     const tail = Math.max(SAMPLE_START, cues.length - SAMPLE_END);
     const text = (sample: Cue[]) => sample.map((cue) => cue.lines.join(" / ")).join("\n");
@@ -90,15 +95,14 @@ class Library {
 
   /** What other languages say in this episode. Files that fit another episode are left out. */
   async references(fileId: string): Promise<References> {
-    const siblings = this.files.get(fileId)?.siblings ?? [];
-    const best = await this.bestReferences(siblings, this.chosen(fileId));
+    const best = await this.bestReferences(this.listed(fileId), this.chosen(fileId));
     return Object.fromEntries(
       best.filter(({ match }) => match >= MIN_REFERENCE_MATCH).map(({ lang, cues }) => [lang, cues]),
     );
   }
 
-  private async bestReferences(siblings: SubtitleFile[], base: Cue[]): Promise<Reference[]> {
-    const others = LANGS.filter((lang) => lang !== "eng");
+  private async bestReferences({ file, siblings }: ListedFile, base: Cue[]): Promise<Reference[]> {
+    const others = LANGS.filter((lang) => lang !== file.lang);
     const found = await Promise.all(others.map((lang) => this.bestReference(lang, siblings, base)));
     return found.filter((reference) => reference !== null);
   }
@@ -117,9 +121,13 @@ class Library {
   }
 
   languageOf(fileId: string): string {
+    return this.listed(fileId).file.lang;
+  }
+
+  private listed(fileId: string): ListedFile {
     const entry = this.files.get(fileId);
     if (!entry) throw new Error("A file that was never listed was accepted");
-    return entry.file.lang;
+    return entry;
   }
 
   chosen(fileId: string): Cue[] {
@@ -134,7 +142,12 @@ class Library {
     }
     const entry = this.files.get(fileId);
     if (!entry) return `File ${fileId} is not in any list you have asked for.`;
-    if (entry.file.lang !== "eng") return `File ${fileId} is not English.`;
+    const { lang } = entry.file;
+    if (lang === "heb") return `File ${fileId} is already Hebrew. Choose the language to translate from.`;
+    const english = entry.siblings.filter((sibling) => sibling.lang === "eng");
+    if (lang !== "eng" && english.length > 0 && !english.some(({ id }) => this.tried.has(id))) {
+      return "Inspect an English file at this position before choosing another language.";
+    }
     if (keyOf(entry.ref) !== keyOf(source)) return `File ${fileId} is listed under ${keyOf(entry.ref)}.`;
     if (kitsuId !== null && !this.kitsuIds.has(kitsuId)) {
       return `No search returned the Kitsu id ${kitsuId}. Give the exact id of a Kitsu result, or null.`;
@@ -152,7 +165,7 @@ class Library {
   }
 }
 
-/** Finds an English subtitle file that belongs to the chosen episode. */
+/** Finds the subtitle file to translate from: English, or another language when the episode has no usable English. */
 export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: Episode): Promise<LocatedFiles> {
   const { title, target } = chosen;
   const listed = await source.listEpisodes(target.imdb, target.season);
@@ -163,7 +176,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
   const result = await runToolAgent(ctx, {
     agent: "locate",
     system: locatePrompt.text,
-    input: `Find English subtitles for this episode:\n${JSON.stringify({ title, imdb: target.imdb, ...known })}`,
+    input: `Find subtitles to translate from for this episode:\n${JSON.stringify({ title, imdb: target.imdb, ...known })}`,
     maxSteps: MAX_STEPS,
     maxTokens: MAX_TOKENS,
     tools: [
@@ -194,7 +207,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
     ],
     submit: {
       name: "submit_choice",
-      description: 'Ends the search. For "no_match" and "no_english", unknown fields are null.',
+      description: 'Ends the search. For "no_match" and "no_subtitles", unknown fields are null.',
       schema: choice,
       check: (value) => library.problemWith(value),
     },

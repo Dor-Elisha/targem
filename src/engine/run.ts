@@ -37,6 +37,7 @@ export const runRecordSchema = z.object({
     .object({
       reason: z.enum([
         "no_match",
+        "no_subtitles",
         "no_english",
         "already_uploaded",
         "budget",

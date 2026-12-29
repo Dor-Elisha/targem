@@ -14,8 +14,8 @@ import { RunManager, type Person, type StartResult } from "./run-manager";
 const owner: Person = { kind: "owner" };
 const asGuest = (guest: Guest): Person => ({ kind: "guest", guest });
 const episode = (number = 1, imdb = "tt0000001") => ({ title: "Quiet Harbor", target: { imdb, season: 1, episode: number } });
-/** The invented series has no English subtitles for this one. */
-const withoutEnglish = episode(12);
+/** The invented series has no subtitles for this one. */
+const withoutSubtitles = episode(12);
 
 let now: number;
 let runs: KvRunStore;
@@ -86,8 +86,8 @@ it("translates a series for one person at a time, without telling who", async ()
 it("counts an episode once its subtitles were found, and stops at the last one", async () => {
   const guest = await invite(1);
   const mine = manager.as(asGuest(guest));
-  const failed = await finish(idOf(await mine.start(withoutEnglish)));
-  expect(failed.stop?.reason).toBe("no_english");
+  const failed = await finish(idOf(await mine.start(withoutSubtitles)));
+  expect(failed.stop?.reason).toBe("no_subtitles");
   expect(await usage()).toEqual([0]);
 
   const id = idOf(await mine.start(episode(1)));
@@ -219,8 +219,8 @@ it("continues after a long pause when nobody took its place", async () => {
 
 it("limits searches that find nothing, until the next day", async () => {
   const mine = manager.as(asGuest(await invite(1)));
-  for (let i = 0; i < 11; i++) await finish(idOf(await mine.start(withoutEnglish)));
-  await expect(mine.start(withoutEnglish)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("tomorrow") });
+  for (let i = 0; i < 11; i++) await finish(idOf(await mine.start(withoutSubtitles)));
+  await expect(mine.start(withoutSubtitles)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("tomorrow") });
   now += 24 * 60 * 60 * 1000;
   await expect(mine.start(episode())).resolves.toMatchObject({ ok: true });
 });

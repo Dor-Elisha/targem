@@ -10,6 +10,11 @@ it("reads files that were found when only English was possible", () => {
   expect(locateCheckpoint.parse({ located, base: [], refs: {} }).located.lang).toBe("eng");
 });
 
+it("reads a run that stopped because it had no English", () => {
+  const stop = { reason: "no_english", message: "No English subtitles." };
+  expect(runRecordSchema.parse({ ...recording.run, status: "stopped", stop }).stop).toEqual(stop);
+});
+
 it("reads the summary of a run from that time", () => {
   const { summary, ...run } = recording.run;
   if (!summary) throw new Error("The recorded run has a summary");

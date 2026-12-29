@@ -85,7 +85,6 @@ it("shows a marked sample and how well each reference agrees", async () => {
 
 it.each([
   ["a file it never listed", { fileId: "invented" }, "not in any list"],
-  ["a file that is not English", { fileId: "arabic" }, "not English"],
   ["a file that is too short", { fileId: "short" }, "19 cues"],
   ["a source other than the file's", { source: target }, "listed under"],
   ["missing details", { evidence: null }, "needs"],
@@ -94,7 +93,7 @@ it.each([
 ])("sends back %s and accepts a correction", async (_, changes, problem) => {
   const test = run(
     toolReply(look),
-    toolReply(inspect("good", "short", "arabic")),
+    toolReply(inspect("good", "short")),
     toolReply([choice(changes)]),
     toolReply([choice()]),
   );
@@ -108,7 +107,7 @@ it("asks for a look inside the file before it is chosen", async () => {
   expect(sentAt(test, 2)).toContain("Inspect");
 });
 
-it.each(["no_match", "no_english"] as const)("stops with the explanation on %s", async (outcome) => {
+it.each(["no_match", "no_subtitles"] as const)("stops with the explanation on %s", async (outcome) => {
   const nothing = { source: null, kitsuId: null, fileId: null, evidence: null };
   const { result } = run(toolReply([choice({ ...nothing, outcome, explanation: "The files belong to another episode." })]));
   await expect(result).rejects.toMatchObject({ reason: outcome, message: "The files belong to another episode." });
@@ -126,6 +125,67 @@ function locateWith(...references: FakeSubtitle[]) {
   const test = testContext({ locate: [toolReply(look), toolReply(inspect("good")), toolReply([choice()])] });
   return { ...test, result: locate(test.ctx, files, { title: "Quiet Harbor", target }) };
 }
+
+/** The files of one episode, whatever their languages, and what the agent does with them. */
+function locateAmong(subtitles: FakeSubtitle[], ...replies: FakeReply[]) {
+  const files = new FakeSource({
+    series: [],
+    episodes: [{ imdb, season: 2, episode: 1, name: "The Lamp", released: null }],
+    subtitles,
+  });
+  const list = toolReply([{ name: "list_subtitles", input: source }]);
+  const test = testContext({ locate: [list, ...replies] });
+  return { ...test, result: locate(test.ctx, files, { title: "Quiet Harbor", target }) };
+}
+const choose = (fileId: string) => toolReply([choice({ fileId, kitsuId: null })]);
+const spanish = subtitle("spanish", "spa", toSrt(twentyCues));
+
+it.each(["spa", "kor"])("uses %s when there is no English", async (lang) => {
+  const only = subtitle("only", lang, toSrt(twentyCues));
+  const { located, base } = await locateAmong([only], toolReply(inspect("only")), choose("only")).result;
+  expect(located.lang).toBe(lang);
+  expect(base).toEqual(twentyCues);
+});
+
+it("uses another language when the English file is not usable", async () => {
+  const short = subtitle("short", "eng", toSrt(twentyCues.slice(0, 19)));
+  const { result } = locateAmong([short, spanish], toolReply(inspect("short", "spanish")), choose("spanish"));
+  await expect(result).resolves.toMatchObject({ located: { lang: "spa" } });
+});
+
+it("uses another language when the English file cannot be downloaded", async () => {
+  const broken = subtitle("broken", "eng", new Error("offline"));
+  const { result } = locateAmong([broken, spanish], toolReply(inspect("broken", "spanish")), choose("spanish"));
+  await expect(result).resolves.toMatchObject({ located: { lang: "spa" } });
+});
+
+it("does not give up on English without looking at it", async () => {
+  const good = subtitle("good", "eng", toSrt(twentyCues));
+  const test = locateAmong(
+    [good, spanish],
+    toolReply(inspect("spanish")),
+    choose("spanish"),
+    toolReply(inspect("good")),
+    choose("good"),
+  );
+  await expect(test.result).resolves.toMatchObject({ located: { lang: "eng" } });
+  expect(JSON.stringify(test.model.calls[3]?.request.messages.at(-1))).toContain("Inspect an English file");
+});
+
+it("never translates from Hebrew", async () => {
+  const hebrew = subtitle("hebrew", "heb", toSrt(twentyCues));
+  const test = locateAmong([hebrew, spanish], toolReply(inspect("hebrew", "spanish")), choose("hebrew"), choose("spanish"));
+  await expect(test.result).resolves.toMatchObject({ located: { lang: "spa" } });
+  expect(JSON.stringify(test.model.calls[3]?.request.messages.at(-1))).toContain("already Hebrew");
+});
+
+it("keeps partial English as a reference for the language it translates from", async () => {
+  const longer = [...twentyCues, ...twentyCues.map((c, i) => cue(21 + i, c.startMs + 90_000, c.endMs + 90_000, `More ${i}`))];
+  const english = subtitle("partial", "eng", toSrt(twentyCues));
+  const full = subtitle("full", "spa", toSrt(longer));
+  const { refs } = await locateAmong([english, full], toolReply(inspect("partial", "full")), choose("full")).result;
+  expect(Object.keys(refs)).toEqual(["eng"]);
+});
 
 it("does not use a reference from another episode, but tells the agent how badly it fits", async () => {
   const test = locateWith(subtitle("wrong", "jpn", toSrt(unrelated)));

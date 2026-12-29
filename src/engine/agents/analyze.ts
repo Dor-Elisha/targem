@@ -118,6 +118,6 @@ export async function analyze(
     const work = () => analyzePart(part, before);
     result = join(before, parts.length === 1 ? await work() : await save(`analyze-${i + 1}`, work));
   }
-  if (!result) throw new RunStopped("no_english", "The English subtitles have no lines.");
+  if (!result) throw new RunStopped("no_subtitles", "The subtitles have no lines.");
   return result;
 }

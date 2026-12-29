@@ -51,6 +51,8 @@ export type AgentName = "locate" | "analyze" | "translate" | "review" | "judge";
 
 export type StopReason =
   | "no_match"
+  | "no_subtitles"
+  /** Only in older runs, which could not use another language. */
   | "no_english"
   | "already_uploaded"
   | "budget"

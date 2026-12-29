@@ -13,7 +13,7 @@ const SERIES = [
   { id: "tt0000002", name: "The Quiet Hours", year: "2019", seasons: [6] },
 ];
 /** Shows what happens when an episode cannot be translated. */
-const EPISODE_WITHOUT_ENGLISH = 12;
+const EPISODE_WITHOUT_SUBTITLES = 12;
 const THINKING_MS = 120;
 const FIRST_SCENE_END = 12;
 const WRONG_CUE = 5;
@@ -126,10 +126,10 @@ function locateReply(messages: ModelMessage[]): ModelReply {
         { name: "list_subtitles", input: target },
       ]);
     case 2:
-      if (target.episode !== EPISODE_WITHOUT_ENGLISH) return toolReply([{ name: "inspect_subtitle", input: { fileId } }]);
+      if (target.episode !== EPISODE_WITHOUT_SUBTITLES) return toolReply([{ name: "inspect_subtitle", input: { fileId } }]);
       return submit({
-        outcome: "no_english",
-        explanation: `Episode ${target.episode} has no English subtitles yet.`,
+        outcome: "no_subtitles",
+        explanation: `Episode ${target.episode} has no subtitles yet.`,
         source: null,
         kitsuId: null,
         fileId: null,
@@ -197,7 +197,7 @@ export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossarySto
     series: SERIES.map(({ id, name, year }) => ({ source: "imdb", id, name, year, episodes: null })),
     episodes,
     subtitles: episodes
-      .filter(({ episode }) => episode !== EPISODE_WITHOUT_ENGLISH)
+      .filter(({ episode }) => episode !== EPISODE_WITHOUT_SUBTITLES)
       .map(({ imdb, season, episode }) => {
         const ref = { imdb, season, episode };
         const id = fileIdOf(ref);
