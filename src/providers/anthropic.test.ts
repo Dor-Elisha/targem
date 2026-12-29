@@ -32,7 +32,7 @@ it.each([
 ])("explains a %i without leaking the response", async (status, type, message) => {
   const { client } = clientReplying(status, { type: "error", error: { type, message: "secret-key leaked" } });
   await expect(new AnthropicModel(client).send("review", request)).rejects.toMatchObject({
-    reason: "provider_error",
+    reason: type === "authentication_error" ? "account" : "provider_error",
     message,
   });
 });
