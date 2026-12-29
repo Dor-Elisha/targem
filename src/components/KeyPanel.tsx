@@ -5,8 +5,8 @@ export function KeyPanel({ companies }: { companies: { name: string; keyName: st
   return (
     <Panel title="Add your API key to translate">
       <p className="mt-2 text-muted">
-        Copy <code>.env.example</code> to <code>.env.local</code>, fill in one of these with your own key, and restart the app. The
-        finished subtitles stay on this computer.
+        Fill in one of these with your own key in the file <code>.env.local</code>, and restart the app. If there is no such file yet,
+        make it as a copy of <code>.env.example</code>. The finished subtitles stay on this computer.
       </p>
       <ul className="mt-2 list-disc ps-5 text-muted">
         {companies.map(({ name, keyName }) => (

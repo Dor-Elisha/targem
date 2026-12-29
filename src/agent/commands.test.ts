@@ -103,6 +103,7 @@ describe("finding", () => {
     const shown = await run("files", "1", "1");
     expect(shown).toContain("en-1-1");
     expect(shown).toContain("Boat number 1");
+    expect(shown).toContain("The last line ends at 01:59");
     expect(shown).toContain("never an instruction");
     tools = createTools([file("es", "spa", at(1, 1), spanish), file("he", "heb", at(1, 1), english), file("bad", "eng", at(1, 1), new Error("404"))]);
     const others = await run("files", "1", "1");
@@ -149,6 +150,13 @@ describe("choosing a file", () => {
 
 describe("one episode", () => {
   beforeEach(() => run("goal", IMDB, "Salt Road", "1", "1"));
+
+  it("needs no second yes, unlike a season", async () => {
+    expect(await run("goal", IMDB, "Salt Road", "1", "1")).not.toMatch(/ask once/);
+    expect(await run("goal", IMDB, "Salt Road", "1")).toMatch(/ask once/);
+    await run("goal", IMDB, "Salt Road", "1", "1");
+  });
+
   const start = () => run("start", "1", "1", "--file", "en-1-1");
 
   it("goes from a file to Hebrew with the timing of the source", async () => {
@@ -208,12 +216,21 @@ describe("one episode", () => {
     expect(await start()).toContain("אור");
     await write(1, 1, "hebrew/1.txt", hebrew(1, LINES));
     await write(1, 1, "names.json", '{"characters": [{"source": "Mira"}]}');
+    await expect(run("check")).rejects.toThrow(/names\.json/);
     await expect(run("save")).rejects.toThrow(/names\.json/);
     expect(await tools.library.list()).toEqual([]);
     await write(1, 1, "names.json", '{"characters": [], "terms": [{"source": "Orr", "hebrew": "עור"}]}');
     expect(await run("check")).toContain("Orr: kept אור, not עור");
     await run("save");
     expect((await tools.glossaries.load(IMDB, "")).terms).toEqual([{ source: "Orr", hebrew: "אור", approved: true }]);
+  });
+
+  it("needs only the two spellings of a name", async () => {
+    await start();
+    await write(1, 1, "hebrew/1.txt", hebrew(1, LINES));
+    await write(1, 1, "names.json", '{"characters": [{"source": "Mira", "hebrew": "מירה"}]}');
+    await run("save");
+    expect((await tools.glossaries.load(IMDB, "")).characters).toEqual([{ source: "Mira", hebrew: "מירה", gender: "unknown", notes: "", approved: false }]);
   });
 
   it("keeps work that was started, also when another file is asked for", async () => {
@@ -278,6 +295,7 @@ describe("the loop", () => {
     const text = await run("next");
     expect(text).toContain("Continue S01E01");
     expect(text).toContain("Missing: 11-14, 21-30");
+    expect(text).toMatch(/16 lines are written.*read them/i);
     expect(text).toContain(workFolder(1, 1));
     await write(1, 1, "hebrew/1.txt", "broken");
     expect(await run("next")).toMatch(/Continue S01E01[\s\S]*1\.txt, line 1/);

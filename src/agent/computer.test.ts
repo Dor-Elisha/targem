@@ -17,14 +17,14 @@ let stopped: number[];
 /** What answers at the address of the website. */
 let page: string | null;
 let running: Map<number, string>;
+let hasKey: boolean;
 
 beforeEach(async () => {
   folder = await mkdtemp(path.join(tmpdir(), "targem-computer-"));
   project = path.join(folder, "it's a folder");
   home = path.join(folder, "home");
   await mkdir(path.join(project, "data"), { recursive: true });
-  await writeFile(path.join(project, ".env.example"), "OPENAI_API_KEY=\n");
-  [shown, background, stopped, page, running] = [[], [], [], null, new Map()];
+  [shown, background, stopped, page, running, hasKey] = [[], [], [], null, new Map(), true];
 });
 afterEach(() => rm(folder, { recursive: true, force: true }));
 
@@ -53,7 +53,7 @@ function commands(options: Partial<System> = {}) {
     ...options,
   };
   const root = path.join(project, "data");
-  const all = { ...openCommands({ system, project, root, isFake: false }), ...installCommands({ system, project }) };
+  const all = { ...openCommands({ system, project, root, isFake: false, hasKey: () => hasKey }), ...installCommands({ system, project }) };
   return (name: string, ...args: string[]) => {
     const command = all[name];
     if (!command) throw new Error(`No command ${name}`);
@@ -103,6 +103,12 @@ describe("the website", () => {
     await expect(commands({ startInBackground: async () => 77 })("open", "website")).rejects.toThrow(/website\.log/);
   });
 
+  it("says when there is no key yet", async () => {
+    expect(await commands()("open", "website")).not.toMatch(/No key/);
+    hasKey = false;
+    expect(await commands()("open", "website")).toMatch(/No key[\s\S]*open settings/);
+  });
+
   it("gives the address when no browser opens", async () => {
     expect(await commands({ show: async () => false })("open", "website")).toMatch(/open it themselves: http:/);
   });
@@ -127,6 +133,8 @@ describe("the settings", () => {
     const file = path.join(project, ".env.local");
     await commands()("open", "settings");
     expect((await stat(file)).mode & 0o777).toBe(0o600);
+    const settings = (await readFile(file, "utf8")).split("\n").filter((line) => line && !line.startsWith("#"));
+    expect(settings).toEqual(["ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "GEMINI_API_KEY="]);
     await writeFile(file, "OPENAI_API_KEY=sk-secret");
     expect(await commands()("open", "settings")).not.toContain("sk-secret");
     expect(await readFile(file, "utf8")).toBe("OPENAI_API_KEY=sk-secret");
@@ -152,9 +160,19 @@ describe("the skill", () => {
     const description = /^description: (.+)$/m.exec(head)?.[1] ?? "";
     expect(description.length).toBeGreaterThan(50);
     expect(description.length).toBeLessThanOrEqual(1024);
-    expect(head.includes("allowed-tools")).toBe(agent === "claude");
+    expect(head).not.toContain("allowed-tools");
     expect(body).toContain(path.join(project, "skill", "translate.md"));
     expect(body).not.toContain("{{");
+  });
+
+  it("allows its own commands only when that was asked for, and only where it is known to work", async () => {
+    const file = path.join(home, ".claude/skills/targem/SKILL.md");
+    expect(await commands()("install", "--for", "claude", "--without-asking")).toMatch(/without asking/);
+    const rules = [...(await readFile(file, "utf8")).matchAll(/^  - '(\w+)\(/gm)].map(([, tool]) => tool);
+    expect(rules).toEqual(["Bash", "Read", "Edit"]);
+    await commands()("install", "--for", "claude");
+    expect(await readFile(file, "utf8")).not.toContain("allowed-tools");
+    await expect(commands()("install", "--for", "codex", "--without-asking")).rejects.toThrow(/only for claude/);
   });
 
   it("follows the project to a new folder, and leaves no trace when removed", async () => {

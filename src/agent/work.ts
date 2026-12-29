@@ -5,7 +5,7 @@ import { alignCues } from "@/engine/align";
 import type { LocatedFiles } from "@/engine/agents/locate";
 import { locateCheckpoint } from "@/engine/checkpoints";
 import { buildSrt, type BuiltFile, type FileProblem, type HebrewLine } from "@/engine/file-rules";
-import { additionsSchema, type GlossaryAdditions } from "@/engine/glossary";
+import { genderSchema, type GlossaryAdditions } from "@/engine/glossary";
 import { clock, languageName, renderCues } from "@/engine/render";
 import type { EpisodeRef } from "@/engine/types";
 import { isMissing, replaceFile } from "@/providers/files";
@@ -45,6 +45,14 @@ const readOr = async <T>(read: Promise<T>, fallback: T): Promise<T> => {
   }
 };
 
+/** Only the two spellings are needed. */
+const namesSchema = z.object({
+  characters: z
+    .array(z.object({ source: z.string(), hebrew: z.string(), gender: genderSchema.default("unknown"), notes: z.string().default("") }))
+    .default([]),
+  terms: z.array(z.object({ source: z.string(), hebrew: z.string() })).default([]),
+});
+
 /** One episode on its way to Hebrew. The agent writes text files here, and code reads them. */
 export class WorkFolder {
   readonly path: string;
@@ -78,18 +86,18 @@ export class WorkFolder {
   /** New names of the episode. Nothing when the agent wrote no file. */
   async names(): Promise<GlossaryAdditions> {
     const text = await readOr(readFile(this.file("names.json"), "utf8"), "{}");
-    const parsed = additionsSchema.partial().safeParse(parseJson(text));
+    const parsed = namesSchema.safeParse(parseJson(text));
     if (!parsed.success) {
       throw new Explained(
         [
           "names.json is not readable. It has to look like this:",
-          '{"characters": [{"source": "Mira", "hebrew": "מירה", "gender": "f", "notes": "keeps the lighthouse"}], "terms": [{"source": "tide bell", "hebrew": "פעמון הגאות"}]}',
+          '{"characters": [{"source": "Nora", "hebrew": "נורה", "gender": "f", "notes": "the baker"}], "terms": [{"source": "storm lantern", "hebrew": "פנס הסערה"}]}',
           "gender is one of m, f, mp, fp, unknown.",
           z.prettifyError(parsed.error),
         ].join("\n"),
       );
     }
-    return { characters: parsed.data.characters ?? [], terms: parsed.data.terms ?? [] };
+    return parsed.data;
   }
 
   /** What the agent was not sure of, with the time, so that a person can find it in the video. */

@@ -66,8 +66,10 @@ async function describeWork(tools: Tools, goal: Goal, work: WorkFolder): Promise
   if (!files) return null;
   let progress: string;
   try {
-    const missing = missingLines(files, await work.hebrew());
-    progress = missing ? `Missing: ${missing}` : `All lines are written. ${next(tools, "check")}`;
+    const hebrew = await work.hebrew();
+    const missing = missingLines(files, hebrew);
+    const written = hebrew.length > 0 ? `${count(hebrew.length, "line")} are written in the hebrew folder. Read them too, and correct them where needed.\n` : "";
+    progress = missing ? `${written}Missing: ${missing}` : `All lines are written. ${next(tools, "check")}`;
   } catch (error) {
     if (!(error instanceof Explained)) throw error;
     progress = error.message;
@@ -256,7 +258,7 @@ export const commands: Record<string, Command> = {
       await new GoalStore(tools.root).save(goal);
       return [
         `${title}: ${count(left.length, "episode")} to translate, ${ready.length} ready.`,
-        `If the person has not agreed to this yet, ask once, with the number of episodes. ${next(tools, "next")}`,
+        `${left.length > 1 ? "If the person has not agreed to this yet, ask once, with the number of episodes. " : ""}${next(tools, "next")}`,
       ].join("\n");
     },
   },

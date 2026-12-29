@@ -72,7 +72,7 @@ You pay that company for what you use, and the app sets no limit. The dialogue i
 
 An agent that translates by itself uses `npm run agent`. The commands find a file, show it in parts, check the Hebrew and save it, and the agent only reads and writes text. It cannot change the timing, and an episode with a missing line is not saved. The work is kept in `data/agent`, so "continue" is enough in a new conversation. The quality depends on the agent, and the evals do not measure it.
 
-With your permission the agent also installs a small skill, one file that tells it where Targem is. `npm run agent -- uninstall` removes it.
+With your permission the agent also installs a small skill, one file that tells it where Targem is. It changes no permissions, unless you add `--without-asking`, which lets Claude Code run Targem's own commands without a question for each. `npm run agent -- uninstall` removes it.
 
 ## Put it online
 

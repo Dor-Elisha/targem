@@ -10,7 +10,7 @@ description: Translates subtitles of TV and anime episodes to natural Hebrew, an
 
 Targem is installed here: `{{project}}`
 
-Every command starts like this, from any folder:
+Commands work from any folder. This is the one that says where the work stands. For the others, write their name instead of `next`:
 
 ```bash
 {{command}} next

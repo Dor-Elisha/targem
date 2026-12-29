@@ -11,6 +11,7 @@ Say what happened in one plain sentence, and what you do about it. Do not show t
 | The address of the website is used by another program | Ask the person to close that program. Do not close it yourself |
 | The website did not start | Read the log that is named. If a package is missing, run `npm install` and open it again |
 | The key was refused, in the terminal or on the website | The person checks on the page of the company that the key exists and that there is credit. They type a new one in the terminal, or in the file that `npm run agent -- open settings` opens. Never here |
+| The website still asks for a key | It was not saved, or the website was already open. Use `open settings` again, look whether the person saved, then `close website` and `open website`. Do not read the file yourself |
 | The person has no key | Offer to translate in the conversation, where none is needed |
 | No subtitles exist | A new episode may get them in a few days. Skip it with that reason |
 | The file could not be put in Downloads | It is safe in the folder that was named. The next try is made at the end |

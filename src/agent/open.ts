@@ -1,8 +1,8 @@
-import { constants } from "node:fs";
-import { chmod, copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "@/providers/stored-json";
+import { COMPANIES } from "@/server/model-choice";
 import { quote, type System } from "./system";
 import { Explained, type Command } from "./tools";
 
@@ -13,6 +13,13 @@ const START_PAUSE_MS = 1000;
 const PRIVATE = 0o600;
 const EXECUTABLE = 0o755;
 
+/** Only what a person has to fill in. `.env.example` also explains how to put the app online. */
+const SETTINGS = [
+  "# Put your API key right after the = of its company, and save this file. One key is enough.",
+  ...Object.values(COMPANIES).map(({ keyName }) => `${keyName}=`),
+  "",
+].join("\n");
+
 /** Terminals of Linux, and what each needs before the program it should run. */
 const LINUX_TERMINALS = [["x-terminal-emulator", "-e"], ["gnome-terminal", "--"], ["konsole", "-e"], ["xterm", "-e"]] as const;
 
@@ -22,6 +29,8 @@ type OpenOptions = {
   root: string;
   /** The new window has to use the invented series as well. */
   isFake: boolean;
+  /** Whether the website has a key to work with. */
+  hasKey: () => boolean;
 };
 
 const processSchema = z.object({ pid: z.number().int().positive() });
@@ -53,9 +62,11 @@ class Opener {
       if (!(await this.isAnswering())) throw new Explained(`The website did not start. The reason is in ${log}`);
     }
     const isOpen = await this.show(ADDRESS);
-    return isOpen
+    const text = isOpen
       ? `The website is open in the browser: ${ADDRESS}\nIt works until the computer is turned off, or until close website.`
       : `The website is running, but no browser could be opened from here. Ask the person to open it themselves: ${ADDRESS}`;
+    if (this.options.hasKey()) return text;
+    return `${text}\nNo key was found, so nothing can be translated there yet. Use open settings, and after the person has saved: close website, and open website again.`;
   }
 
   async closeWebsite(): Promise<string> {
@@ -75,8 +86,7 @@ class Opener {
     const { project, system } = this.options;
     const file = path.join(project, ".env.local");
     try {
-      await copyFile(path.join(project, ".env.example"), file, constants.COPYFILE_EXCL);
-      await chmod(file, PRIVATE);
+      await writeFile(file, SETTINGS, { flag: "wx", mode: PRIVATE });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }

@@ -44,17 +44,19 @@ export function installCommands(options: InstallOptions): Record<string, Command
   const fileIn = (folder: string) => path.join(system.home, folder, "targem", "SKILL.md");
 
   const install: Command = {
-    usage: `install --for ${Object.keys(AGENTS).join(" | ")}`,
-    async run([option, name = ""]) {
+    usage: `install --for ${Object.keys(AGENTS).join(" | ")} [--without-asking]`,
+    async run([option, name = "", permission]) {
       const agent = option === "--for" && Object.hasOwn(AGENTS, name) ? AGENTS[name] : undefined;
       if (!agent) throw new Explained(`Choose one: ${Object.keys(AGENTS).join(", ")}. For example: install --for claude`);
+      const isAllowed = permission === "--without-asking";
+      if (isAllowed && name !== "claude") throw new Explained("--without-asking works only for claude. Install without it.");
       const file = fileIn(agent.folder);
       const current = await readSkill(file);
       if (current !== null && !current.includes(MARK)) {
         throw new Explained(`There is already another skill with this name, so nothing was changed: ${file}`);
       }
       const values: Record<string, string> = {
-        "\n{{permissions}}": name === "claude" ? `\n${permissions(options).join("\n")}` : "",
+        "\n{{permissions}}": isAllowed ? `\n${permissions(options).join("\n")}` : "",
         "{{mark}}": MARK,
         "{{project}}": project,
         "{{guides}}": path.join(project, "skill") + path.sep,
@@ -63,7 +65,8 @@ export function installCommands(options: InstallOptions): Record<string, Command
       const template = await readFile(TEMPLATE, "utf8");
       const text = Object.entries(values).reduce((result, [key, value]) => result.replaceAll(key, () => value), template);
       await replaceFile(file, text);
-      return `Installed: ${file}\n${agent.notice} From now on the person can simply ask for a translation, in any folder.`;
+      const allowed = isAllowed ? "\nTargem's own commands now run without asking each time." : "";
+      return `Installed: ${file}${allowed}\n${agent.notice} From now on the person can simply ask for a translation, in any folder.`;
     },
   };
 

@@ -1,8 +1,8 @@
 import { MIN_CUES, SourceLibrary, type LocatedFiles } from "@/engine/agents/locate";
 import type { Episode } from "@/engine/episode";
 import type { SubtitleFile, SubtitleSource } from "@/engine/ports";
-import { languageName } from "@/engine/render";
-import type { EpisodeRef } from "@/engine/types";
+import { clock, languageName } from "@/engine/render";
+import type { Cue, EpisodeRef } from "@/engine/types";
 import { clean } from "@/terminal/clean";
 import { AS_DATA, cleanLines, count, Explained } from "./tools";
 
@@ -24,6 +24,12 @@ async function look(library: SourceLibrary, id: string): Promise<string | null> 
   return null;
 }
 
+/** Shows whether a file covers a whole episode. */
+function endOf(cues: Cue[]): string {
+  const last = cues.at(-1);
+  return last ? `The last line ends at ${clock(last.endMs).slice(0, 5)}. ` : "";
+}
+
 /** The files at one position, with samples of those that are most likely to be used. */
 export async function describeFiles(source: SubtitleSource, at: EpisodeRef): Promise<string> {
   const library = new SourceLibrary(source);
@@ -40,7 +46,7 @@ export async function describeFiles(source: SubtitleSource, at: EpisodeRef): Pro
 
   const sample = async (chosen: SubtitleFile[]) => {
     const looks = await Promise.all(chosen.slice(0, SAMPLES).map(async ({ id }) => ({ id, text: await look(library, id) })));
-    return looks.map(({ id, text }) => `File ${id}: ${text === null ? "could not be downloaded." : cleanLines(text)}`);
+    return looks.map(({ id, text }) => `File ${id}: ${text === null ? "could not be downloaded." : `${endOf(library.chosen(id))}${cleanLines(text)}`}`);
   };
   const samples = await sample(files.filter(isEnglish));
   const hasEnglish = files.some((file) => isEnglish(file) && library.chosen(file.id).length >= MIN_CUES);

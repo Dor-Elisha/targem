@@ -37,12 +37,12 @@ For each line, know who speaks, to whom and about whom.
 - The spelling in the list of the series is final.
 - Write a new name by its sound in the original language, not by its English letters, and the same way every time.
 - Use a geresh in ג׳ ז׳ צ׳, the marks ״ ״ for quotes, and a maqaf (־) inside a name.
-- New ones go to `names.json`, with the gender only when the episode shows it: m, f, mp for a mixed or male group, fp for a group of women, or unknown.
+- New ones go to `names.json`, with the gender only when the episode shows it: m, f, mp for a mixed or male group, fp for a group of women, or unknown. `source` and `hebrew` are required, and the rest is not.
 
 ```json
 {
-  "characters": [{ "source": "Mira", "hebrew": "מירה", "gender": "f", "notes": "keeps the lighthouse" }],
-  "terms": [{ "source": "tide bell", "hebrew": "פעמון הגאות" }]
+  "characters": [{ "source": "Nora", "hebrew": "נורה", "gender": "f", "notes": "the baker" }],
+  "terms": [{ "source": "storm lantern", "hebrew": "פנס הסערה" }]
 }
 ```
 

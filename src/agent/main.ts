@@ -4,7 +4,9 @@ import { StremioSource } from "@/providers/catalog";
 import { createDemoDeps } from "@/providers/demo";
 import { FileLibrary } from "@/providers/file-library";
 import { inFiles } from "@/server/local";
+import { chooseModel } from "@/server/model-choice";
 import { Downloads } from "@/terminal/downloads";
+import { readEnv } from "@/terminal/key";
 import { runCommand } from "./commands";
 import { describeFailure } from "./failure";
 import { installCommands } from "./install";
@@ -19,6 +21,8 @@ function run(args: string[]): Promise<string> {
   const root = isFake ? path.join(tmpdir(), "targem-fake") : path.join(project, "data");
   const system = realSystem();
   const stores = inFiles(root);
+  // Only whether there is a key. The key itself is never printed.
+  const hasKey = () => isFake || Boolean(chooseModel(readEnv(path.join(project, ".env.local"))));
   return runCommand(args, {
     source: isFake ? createDemoDeps(stores).source : new StremioSource(),
     library: new FileLibrary(root),
@@ -27,7 +31,7 @@ function run(args: string[]): Promise<string> {
     root,
     now: () => new Date(),
     command: commandFor(project, system.platform),
-    extra: { ...openCommands({ system, project, root, isFake }), ...installCommands({ system, project }) },
+    extra: { ...openCommands({ system, project, root, isFake, hasKey }), ...installCommands({ system, project }) },
   });
 }
 
