@@ -1,0 +1,31 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, expect, it } from "vitest";
+import { commandFor } from "./system";
+
+const folder = mkdtempSync(path.join(tmpdir(), "targem-main-"));
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
+/** As an agent runs it: through a shell, from another folder. */
+function run(command: string) {
+  const line = `${commandFor(process.cwd(), process.platform)} ${command}`;
+  const env = { ...process.env, HOME: folder, TMPDIR: folder, TARGEM_FAKE: "1" };
+  const { status, stdout, stderr } = spawnSync(line, { shell: true, cwd: folder, env, encoding: "utf8" });
+  return { status, stdout, stderr };
+}
+
+it("answers from any folder", () => {
+  expect(run("search quiet")).toEqual({
+    status: 0,
+    stdout: "tt0000001 · Quiet Harbor (2024)\ntt0000002 · The Quiet Hours (2019)\n",
+    stderr: "",
+  });
+}, 20_000);
+
+it("explains a mistake without a stack", () => {
+  const { status, stdout, stderr } = run("save");
+  expect({ status, stderr }).toEqual({ status: 1, stderr: "" });
+  expect(stdout).toMatch(/^Nothing was asked for yet[^\n]+\n$/);
+}, 20_000);

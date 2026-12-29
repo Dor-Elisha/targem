@@ -1,0 +1,40 @@
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { StremioSource } from "@/providers/catalog";
+import { createDemoDeps } from "@/providers/demo";
+import { FileLibrary } from "@/providers/file-library";
+import { inFiles } from "@/server/local";
+import { Downloads } from "@/terminal/downloads";
+import { runCommand } from "./commands";
+import { describeFailure } from "./failure";
+import { installCommands } from "./install";
+import { openCommands } from "./open";
+import { commandFor, realSystem } from "./system";
+
+const project = path.join(import.meta.dirname, "../..");
+
+function run(args: string[]): Promise<string> {
+  // An invented series, for trying the commands themselves.
+  const isFake = process.env.TARGEM_FAKE === "1";
+  const root = isFake ? path.join(tmpdir(), "targem-fake") : path.join(project, "data");
+  const system = realSystem();
+  const stores = inFiles(root);
+  return runCommand(args, {
+    source: isFake ? createDemoDeps(stores).source : new StremioSource(),
+    library: new FileLibrary(root),
+    glossaries: stores.glossaries,
+    downloads: new Downloads(),
+    root,
+    now: () => new Date(),
+    command: commandFor(project, system.platform),
+    extra: { ...openCommands({ system, project, root, isFake }), ...installCommands({ system, project }) },
+  });
+}
+
+run(process.argv.slice(2)).then(
+  (text) => void process.stdout.write(`${text}\n`),
+  (error: unknown) => {
+    process.stdout.write(`${describeFailure(error)}\n`);
+    process.exitCode = 1;
+  },
+);

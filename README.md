@@ -6,7 +6,19 @@ Search for a series and choose an episode. Targem finds its subtitles, translate
 
 Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
 
-## Run it
+## Ask your agent
+
+Paste this into Claude Code, Codex, Gemini CLI or another agent that can run commands on your computer:
+
+```text
+Set up https://github.com/Dor-Elisha/targem for me and help me use it. Start with skill/start.md in that repository.
+```
+
+The agent installs Targem and opens the website or the terminal for you. It can also translate in the conversation itself, one episode, a season or a whole series. That needs no API key, and uses the plan you have with the agent.
+
+> **For the agent:** read [`skill/start.md`](skill/start.md) first. Never ask for an API key in the conversation.
+
+## Run it yourself
 
 Requires Node 22 and an API key from one of these companies. A ChatGPT, Claude or Gemini subscription is not an API key.
 
@@ -22,7 +34,7 @@ cd targem
 npm install
 ```
 
-Then use it in the terminal or in the browser. Both keep their work in the `data` folder, so an episode that was translated in one is ready in the other, and names learned in one help the other.
+Then use it in the terminal or in the browser. They keep their work in the `data` folder, so an episode that was translated in one is ready in the other, and names learned in one help the other.
 
 ### In the terminal
 
@@ -55,6 +67,12 @@ Finished files are kept in `data/subtitles`, and an episode that is there is not
 The app uses the company whose key it finds, in the order of the table. With several keys, the terminal asks which one to use. `TARGEM_MODEL` selects another model of that company. The prompts were written and tuned with Claude.
 
 You pay that company for what you use, and the app sets no limit. The dialogue is sent to it for translation. Google also has a free tier, with lower rate limits, and uses what is sent there to improve its products. The finished files are not uploaded anywhere. The app answers only on your own computer.
+
+### In a conversation
+
+An agent that translates by itself uses `npm run agent`. The commands find a file, show it in parts, check the Hebrew and save it, and the agent only reads and writes text. It cannot change the timing, and an episode with a missing line is not saved. The work is kept in `data/agent`, so "continue" is enough in a new conversation. The quality depends on the agent, and the evals do not measure it.
+
+With your permission the agent also installs a small skill, one file that tells it where Targem is. `npm run agent -- uninstall` removes it.
 
 ## Put it online
 
@@ -137,6 +155,8 @@ src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about N
 src/providers/   Models, subtitle sources, finished files, storage in files or Redis, and fakes for tests
 src/server/      Settings, access, request checks, active runs and the demo replay
 src/terminal/    The conversation of npm run terminal. Does not load the website
+src/agent/       The commands for an agent that translates in a conversation
+skill/           What that agent reads: setting up, translating, Hebrew, problems
 src/workflows/   Runs that continue across requests
 src/recordings/  The event log of the run that the demo plays
 src/app/         Pages and routes
@@ -149,7 +169,7 @@ data/            Your runs, glossaries and finished subtitles. Not in git
 |---|---|
 | `npm test` | Unit and full-pipeline tests, with a scripted model |
 | `npm run e2e` | Browser tests against a production build. Needs Google Chrome |
-| `npm run lint`, `npm run typecheck` | Static checks, including the boundaries around `src/engine` and `src/terminal` |
+| `npm run lint`, `npm run typecheck` | Static checks, including the boundaries around `src/engine`, `src/terminal` and `src/agent` |
 
 None of these calls a paid service.
 
