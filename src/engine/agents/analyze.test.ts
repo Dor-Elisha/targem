@@ -63,7 +63,7 @@ it("refuses a file longer than an episode before calling the model", async () =>
   const { ctx, model } = testContext({ analyze: [] });
   const many = Array.from({ length: 1201 }, (_, i) => ({ ...cue(i + 1, i * 1000, i * 1000 + 900, "x"), refs: {} }));
   await expect(analyze(ctx, { cues: many, lang: "eng", glossary })).rejects.toMatchObject({
-    reason: "provider_error",
+    reason: "file_errors",
     message: "This file is too long for one episode",
   });
   expect(model.calls).toHaveLength(0);

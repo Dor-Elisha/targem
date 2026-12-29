@@ -31,6 +31,13 @@ const STEP_TEXT: Record<StepName, string> = {
   publish: "Saving",
 };
 
+/** A run that goes on keeps its source file. After these reasons that would only fail again. */
+const NEEDS_ANOTHER_FILE = new Set<StopReason | undefined>(["refused", "file_errors"]);
+/** Reasons that say nothing about the other episodes. */
+const ABOUT_ONE_EPISODE = new Set<StopReason>(["no_match", "no_subtitles", "refused"]);
+/** Whether the same run may still succeed at another time. */
+export const canContinue = (reason: StopReason): boolean => !ABOUT_ONE_EPISODE.has(reason) && !NEEDS_ANOTHER_FILE.has(reason);
+
 const UNEXPECTED = "Something went wrong. The details are in data/terminal.log.";
 const fail = (message: string, reason: StopReason = "provider_error"): Outcome => ({ kind: "failed", reason, message });
 
@@ -70,8 +77,8 @@ export class Translator {
       if (stored !== null) return { kind: "already", srt: stored };
 
       const latest = (await this.runs.list()).find(({ target }) => isSameEpisode(target, episode.target));
-      const isUnfinished = latest && latest.status !== "uploaded";
-      const started = isUnfinished ? await this.runs.resume(latest.id) : await this.runs.start(episode);
+      const canGoOn = latest && latest.status !== "uploaded" && !NEEDS_ANOTHER_FILE.has(latest.stop?.reason);
+      const started = canGoOn ? await this.runs.resume(latest.id) : await this.runs.start(episode);
       if (!started.ok) return fail(started.error);
       await this.follow(started.id, onStep);
 
@@ -128,7 +135,7 @@ export async function translateSeason(
     }
     result.failed.push({ episode: episode.target.episode, message: outcome.message });
     if (outcome.reason === "account") return { ...result, stoppedBy: "account" };
-    inARow = outcome.reason === "provider_error" ? inARow + 1 : 0;
+    inARow = ABOUT_ONE_EPISODE.has(outcome.reason) ? 0 : inARow + 1;
     if (inARow === MAX_FAILURES_IN_A_ROW) return { ...result, stoppedBy: "failures" };
   }
   return result;

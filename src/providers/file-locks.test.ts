@@ -68,6 +68,22 @@ it("is free at once when its process is gone, or its file is damaged", async () 
   expect(await website.hold(["lock:x"], "1", 60)).toBe(true);
 });
 
+it("does not remove a lock that someone took while an old one was looked at", async () => {
+  let now = 0;
+  const [first, second] = [new FileLockKv(folder, () => now), new FileLockKv(folder, () => now)];
+  for (let round = 1; round <= 50; round++) {
+    await first.hold(["lock:x"], `old ${round}`, 1);
+    now += 1000;
+    const answers = await Promise.all([
+      first.hold(["lock:x"], `a ${round}`, 1),
+      second.get("lock:x"),
+      second.hold(["lock:x"], `b ${round}`, 1),
+    ]);
+    expect([answers[0], answers[2]].filter(Boolean)).toHaveLength(1);
+    now += 1000;
+  }
+});
+
 it("keeps everything else in memory", async () => {
   await website.set("guest", "a");
   await website.increment("starts", 60);

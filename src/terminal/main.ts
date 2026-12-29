@@ -21,8 +21,15 @@ async function main(): Promise<void> {
   const root = isFake ? path.join(tmpdir(), "targem-fake") : path.join(project, "data");
   mkdirSync(root, { recursive: true });
   // Details of a failure would break the screen, so they go to a file.
-  console.error = (...details: unknown[]) =>
-    appendFileSync(path.join(root, "terminal.log"), `${new Date().toISOString()} ${format(...details)}\n`);
+  console.error = (...details: unknown[]) => {
+    try {
+      appendFileSync(path.join(root, "terminal.log"), `${new Date().toISOString()} ${format(...details)}\n`);
+    } catch {
+      // A full disk must not turn the handling of one failure into another.
+    }
+  };
+  // The spinner listens to these signals only to show a message, and that keeps the process alive.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, () => process.exit(0));
 
   const stores = inFiles(root);
   const library = new FileLibrary(root);
@@ -31,7 +38,7 @@ async function main(): Promise<void> {
   await runFlow({
     screen: new ClackScreen(STOPPED),
     envFile,
-    env: readEnv(envFile, isFake ? {} : process.env),
+    readEnv: () => readEnv(envFile, isFake ? {} : process.env),
     catalog: fake?.source ?? new StremioSource(),
     library,
     downloads: new Downloads(),

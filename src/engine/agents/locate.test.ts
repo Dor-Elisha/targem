@@ -204,6 +204,19 @@ it("looks at English that is listed at another position first", async () => {
   expect(answerTo(test, 3)).toContain("season 9 episode 1");
 });
 
+it("tells a library that does not answer from an episode without subtitles", async () => {
+  const none = toolReply([choice({ outcome: "no_subtitles", source: null, kitsuId: null, fileId: null, evidence: null })]);
+  const offline = { reason: "provider_error", message: "The subtitle library is not responding. Try again later." };
+  const files = new FakeSource({ series: [], episodes, subtitles: [] });
+  files.listSubtitles = () => Promise.reject(new Error("503"));
+  const { ctx } = testContext({ locate: [toolReply([{ name: "list_subtitles", input: source }]), none] });
+  await expect(locate(ctx, files, { title: "Quiet Harbor", target })).rejects.toMatchObject(offline);
+
+  const broken = subtitle("broken", "spa", new Error("503"));
+  const { result } = locateAmong([broken], toolReply(inspect("broken")), toolReply(inspect("broken")), none);
+  await expect(result).rejects.toMatchObject(offline);
+});
+
 it("does not say that there are no subtitles before looking at other languages", async () => {
   const none = { outcome: "no_subtitles", source: null, kitsuId: null, fileId: null, evidence: null };
   const test = locateAmong([spanish], toolReply([choice(none)]), toolReply(inspect("spanish")), choose("spanish"));

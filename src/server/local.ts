@@ -16,8 +16,8 @@ export const inFiles = (root: string): Stores => ({
   glossaries: new FileGlossaryStore(root),
 });
 
-/** Nothing cuts a call off on a computer, so this only ends one that hangs. */
-export const LOCAL_SLICE_MS = 20 * 60_000;
+/** Ends a call that hangs before the lock of its run is over, so that nobody else can take the run meanwhile. */
+export const LOCAL_SLICE_MS = 9 * 60_000;
 
 export const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -55,6 +55,7 @@ class Library {
   /** How many times each file the agent asked to see could not be downloaded. */
   private readonly failures = new Map<string, number>();
   private readonly inspected = new Map<string, Cue[]>();
+  private readonly lists = { answered: 0, failed: 0 };
 
   constructor(private readonly source: SubtitleSource) {}
 
@@ -70,7 +71,11 @@ class Library {
   }
 
   async listSubtitles(ref: EpisodeRef): Promise<string> {
-    const files = await this.source.listSubtitles(ref);
+    const files = await this.source.listSubtitles(ref).catch((error: unknown) => {
+      this.lists.failed++;
+      throw error;
+    });
+    this.lists.answered++;
     for (const file of files) this.files.set(file.id, { file, ref, siblings: files });
     if (files.length === 0) return "There are no subtitles at that position.";
     return JSON.stringify(files.map(({ id, lang, fileName }) => ({ fileId: id, lang, fileName })));
@@ -135,6 +140,12 @@ class Library {
 
   chosen(fileId: string): Cue[] {
     return this.inspected.get(fileId) ?? [];
+  }
+
+  /** True when no list, or no file, could be read. Then nothing is known about the episode. */
+  get isUnreachable(): boolean {
+    const { answered, failed } = this.lists;
+    return (failed > 0 && answered === 0) || (this.failures.size > 0 && this.inspected.size === 0);
   }
 
   /** True once the agent has seen what is in a file, or that it cannot be downloaded. */
@@ -246,7 +257,11 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
   });
 
   const { outcome, explanation, source: filedAt, fileId, evidence, kitsuId } = result;
-  if (outcome !== "found") throw new RunStopped(outcome, explanation);
+  if (outcome !== "found") {
+    throw library.isUnreachable
+      ? new RunStopped("provider_error", "The subtitle library is not responding. Try again later.")
+      : new RunStopped(outcome, explanation);
+  }
   if (!filedAt || !fileId || !evidence) throw new Error("An incomplete choice was accepted");
   return {
     located: {

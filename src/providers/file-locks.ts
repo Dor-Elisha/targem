@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { isMissing, replaceFile } from "./files";
@@ -10,13 +10,17 @@ const lockSchema = z.object({ value: z.string(), pid: z.number().int().positive(
 
 const isLock = (key: string) => key.startsWith("lock:");
 
+const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException).code ?? "";
+/** What a disk without hard links answers, such as a USB stick. */
+const NO_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
+
 function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
     // A process of another user exists, but may not be asked.
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return codeOf(error) === "EPERM";
   }
 }
 
@@ -67,33 +71,64 @@ export class FileLockKv extends MemoryKv {
   private async take(key: string, text: string): Promise<boolean> {
     const file = this.file(key);
     const temporary = `${file}.${randomBytes(4).toString("hex")}.tmp`;
+    await this.removeOld(key);
     await mkdir(this.folder, { recursive: true });
     await writeFile(temporary, text);
     try {
       await link(temporary, file);
       return true;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-      throw error;
+      if (codeOf(error) === "EEXIST") return false;
+      if (!NO_LINKS.has(codeOf(error))) throw error;
+      return await this.create(file, text);
     } finally {
       await rm(temporary, { force: true });
     }
   }
 
-  /** Who holds a lock now. One that is over is removed. */
-  private async holderOf(key: string): Promise<string | null> {
-    const file = this.file(key);
-    let text: string;
+  private async create(file: string, text: string): Promise<boolean> {
     try {
-      text = await readFile(file, "utf8");
+      await writeFile(file, text, { flag: "wx" });
+      return true;
+    } catch (error) {
+      if (codeOf(error) === "EEXIST") return false;
+      throw error;
+    }
+  }
+
+  /** Who holds a lock now. Null also for one that is over. */
+  private async holderOf(key: string): Promise<string | null> {
+    const text = await this.readText(this.file(key));
+    return text === null ? null : this.holderIn(text);
+  }
+
+  private holderIn(text: string): string | null {
+    const lock = lockSchema.safeParse(parseJson(text)).data;
+    return lock && lock.expiresAt > this.clock() && isAlive(lock.pid) ? lock.value : null;
+  }
+
+  /** Makes place for a new lock. Another process may have done so first, and then its lock is put back. */
+  private async removeOld(key: string): Promise<void> {
+    const file = this.file(key);
+    const aside = `${file}.${randomBytes(4).toString("hex")}.old`;
+    try {
+      await rename(file, aside);
+    } catch (error) {
+      if (isMissing(error)) return;
+      throw error;
+    }
+    const text = await this.readText(aside);
+    if (text !== null && this.holderIn(text) !== null) await this.create(file, text);
+    await rm(aside, { force: true });
+  }
+
+  private async readText(file: string): Promise<string | null> {
+    try {
+      return await readFile(file, "utf8");
     } catch (error) {
       if (isMissing(error)) return null;
       throw error;
     }
-    const lock = lockSchema.safeParse(parseJson(text)).data;
-    if (lock && lock.expiresAt > this.clock() && isAlive(lock.pid)) return lock.value;
-    await rm(file, { force: true });
-    return null;
   }
 
   private file(key: string): string {

@@ -101,7 +101,7 @@ async function run(answers: Answer[], env: Record<string, string> = {}, change?:
   await runFlow({
     screen,
     envFile,
-    env: readEnv(envFile, env),
+    readEnv: () => readEnv(envFile, env),
     catalog: deps.source,
     library,
     downloads: new Downloads(folder),
@@ -268,6 +268,7 @@ it("goes on with the season from the episode that met a rejected key", async () 
   );
   expect(shown.join("\n")).toContain("11 of 12 episodes are in");
   expect(shown.filter((text) => text === "Episode 1 saved")).toHaveLength(1);
+  expect(shown.at(-5)).toMatch(/^! 11 of 12 [^\n]+\nEpisode 12: [^\n]+$/);
 });
 
 it("offers to continue what was stopped, and forgets it when it is finished or refused", async () => {
@@ -283,6 +284,29 @@ it("offers to continue what was stopped, and forgets it when it is finished or r
   await new JobStore(root).save({ imdb: "tt0000001", title: "Quiet Harbor", season: 1, episode: 2 });
   await run([[/^Continue Quiet Harbor S01E02\?$/, false], [/^Which series/, CANCEL]], withKey);
   expect(await new JobStore(root).load()).toBeNull();
+});
+
+it("offers to continue one episode after the connection was lost", async () => {
+  breakAt = () => new RunStopped("provider_error", "Offline");
+  await run([...toEpisode("1. Episode 1"), exit], withKey);
+  breakAt = null;
+  await run([[/^Continue Quiet Harbor S01E01\?$/, true], [/^Episode translated/, false], exit], withKey);
+});
+
+it("says when a saved key is hidden by one in the shell", async () => {
+  breakAt = refuse;
+  const save: Answer[] = [[/^Paste another/, true], [/^Paste your/, "sk-ant-api03-a-newer-invented-key"], [/^Save the key/, true]];
+  const shown = await run([...toEpisode("1. Episode 1"), ...save, [/^Episode translated/, false], exit], withKey);
+  expect(shown).toContain("! Your shell also sets ANTHROPIC_API_KEY, and that key will be used next time. Remove it there.");
+});
+
+it("does not ask one company for the model of another", async () => {
+  breakAt = refuse;
+  const other: Answer[] = [[/^Paste another/, true], [/^Paste your/, OTHER_KEY], [/^Save the key/, false]];
+  const env = { ...withKey, TARGEM_MODEL: "claude-of-some-kind" };
+  await run([...toEpisode("1. Episode 1"), ...other, [/^Episode translated/, false], exit], env);
+  expect(calls[0]?.model).toBe("claude-of-some-kind");
+  expect(calls.at(-1)).toMatchObject({ provider: "openai", model: "gpt-6.2-sol" });
 });
 
 it("explains an episode that cannot be translated, and goes on", async () => {

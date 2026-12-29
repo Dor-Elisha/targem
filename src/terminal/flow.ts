@@ -7,11 +7,12 @@ import type { Downloads } from "./downloads";
 import type { Job, JobStore } from "./job";
 import { detectCompany, problemWithKey, saveKey } from "./key";
 import { Cancelled, type Choice, type Screen, type WorkResult } from "./screen";
-import { translateSeason, type Outcome, type SeasonResult, type Translator } from "./translator";
+import { canContinue, translateSeason, type Outcome, type SeasonResult, type Translator } from "./translator";
 
 export type FlowOptions = {
   screen: Screen;
-  env: Record<string, string | undefined>;
+  /** The settings as the next start would find them. */
+  readEnv: () => Record<string, string | undefined>;
   envFile: string;
   catalog: SeriesCatalog;
   library: Pick<Library, "list">;
@@ -44,6 +45,7 @@ export async function runFlow(options: FlowOptions): Promise<void> {
 
 class Flow {
   private translator: Translator | undefined;
+  private key: ModelChoice | undefined;
 
   constructor(private readonly options: FlowOptions) {}
 
@@ -66,11 +68,13 @@ class Flow {
   // The key
 
   private useKey(choice: ModelChoice): void {
+    this.key = choice;
     this.translator = this.options.createTranslator(choice);
   }
 
   private async findKey(): Promise<ModelChoice> {
-    const { screen, env } = this.options;
+    const { screen, readEnv } = this.options;
+    const env = readEnv();
     const found = PROVIDER_IDS.flatMap((id) => chooseModel(env, id) ?? []);
     const [first] = found;
     if (!first) return this.askForKey();
@@ -86,7 +90,7 @@ class Flow {
   }
 
   private async askForKey(): Promise<ModelChoice> {
-    const { screen, env, envFile } = this.options;
+    const { screen, readEnv, envFile } = this.options;
     const key = (await screen.secret("Paste your API key (Anthropic, OpenAI or Google)", problemWithKey)).trim();
     const provider =
       detectCompany(key) ??
@@ -97,8 +101,14 @@ class Flow {
     if (await screen.confirm("Save the key on this computer, so you don't need to paste it again?", { initial: false })) {
       await saveKey(envFile, provider, key);
       screen.say("Saved in .env.local");
+      if (chooseModel(readEnv(), provider)?.apiKey !== key) {
+        screen.warn(`Your shell also sets ${COMPANIES[provider].keyName}, and that key will be used next time. Remove it there.`);
+      }
     }
-    const choice = chooseModel({ ...env, [COMPANIES[provider].keyName]: key }, provider);
+    const env = { ...readEnv(), [COMPANIES[provider].keyName]: key };
+    // A chosen model belongs to the company it was chosen for.
+    if (this.key && this.key.provider !== provider) env.TARGEM_MODEL = undefined;
+    const choice = chooseModel(env, provider);
     if (!choice) throw new Error("A key that was accepted is empty");
     return choice;
   }
@@ -227,8 +237,7 @@ class Flow {
       if (outcome.kind !== "failed" || outcome.reason !== "account" || !(await this.replaceKey())) break;
     }
     if (outcome.kind === "failed") {
-      // Trying again helps only when the reason was not the episode itself.
-      if (outcome.reason !== "account" && outcome.reason !== "provider_error") await jobs.clear();
+      if (!canContinue(outcome.reason)) await jobs.clear();
       return;
     }
     await jobs.clear();

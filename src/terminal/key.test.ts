@@ -46,12 +46,12 @@ describe("the settings file", () => {
     expect(chooseModel(readEnv(file, {}))).toMatchObject({ provider: "anthropic", apiKey: KEY });
   });
 
-  it("keeps everything else in it", async () => {
+  it("keeps everything else in it, and closes it to other people", async () => {
     const example = await readFile(".env.example", "utf8");
-    await writeFile(file, example, { mode: 0o640 });
+    await writeFile(file, example, { mode: 0o644 });
     await saveKey(file, "openai", KEY);
     expect(await readFile(file, "utf8")).toBe(example.replace("OPENAI_API_KEY=", `OPENAI_API_KEY=${KEY}`));
-    expect((await stat(file)).mode & 0o777).toBe(0o640);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
 
   it.each([

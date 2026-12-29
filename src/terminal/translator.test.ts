@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Episode } from "@/engine/episode";
 import { RunStopped } from "@/engine/errors";
 import type { ModelClient, ModelRequest } from "@/engine/model";
-import type { AgentName } from "@/engine/types";
+import type { AgentName, StopReason } from "@/engine/types";
 import { createDemoDeps } from "@/providers/demo";
 import { MemoryKv } from "@/providers/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
@@ -92,6 +92,16 @@ it("starts over when the finished file was deleted", async () => {
   expect(await deps.runs.list()).toHaveLength(2);
 });
 
+it("looks for another file when the text itself was the problem", async () => {
+  const { translator, deps } = setUp();
+  breakAt = (agent) => (agent === "analyze" ? new RunStopped("refused", "Declined") : null);
+  await translator.translate(episode(1), () => undefined);
+  sent = [];
+  await translator.translate(episode(1), () => undefined);
+  expect(sent[0]?.agent).toBe("locate");
+  expect(await deps.runs.list()).toHaveLength(2);
+});
+
 it("explains when the website is translating", async () => {
   const { translator, kv } = setUp();
   await kv.hold(["lock:by:owner"], "website", 60);
@@ -125,7 +135,7 @@ it("uses the names of one episode in the next", async () => {
 });
 
 const done: Outcome = { kind: "translated", srt: "" };
-const failed = (reason: "no_subtitles" | "provider_error" | "account"): Outcome => ({ kind: "failed", reason, message: reason });
+const failed = (reason: StopReason): Outcome => ({ kind: "failed", reason, message: reason });
 
 /** Runs a season whose episodes end in the given way, and returns how many were started. */
 async function seasonOf(...outcomes: Outcome[]) {
@@ -147,9 +157,19 @@ it("stops when the key cannot be used", async () => {
   await expect(seasonOf(done, failed("account"), done)).resolves.toMatchObject({ saved: 1, stoppedBy: "account", started: 2 });
 });
 
+it.each(["no_match", "no_subtitles", "refused"] as const)("does not count %s, which is about one episode", async (reason) => {
+  const outcome = failed(reason);
+  await expect(seasonOf(outcome, outcome, outcome, outcome)).resolves.toMatchObject({ stoppedBy: null, started: 4 });
+});
+
+it("stops after three answers in a row that cannot be used", async () => {
+  const unusable = failed("bad_model_output");
+  await expect(seasonOf(unusable, unusable, unusable, done)).resolves.toMatchObject({ stoppedBy: "failures", started: 3 });
+});
+
 it("stops after three failures of the connection in a row", async () => {
   const offline = failed("provider_error");
   await expect(seasonOf(offline, offline, offline, done, done)).resolves.toMatchObject({ stoppedBy: "failures", started: 3 });
   await expect(seasonOf(offline, offline, done, offline, offline)).resolves.toMatchObject({ stoppedBy: null, started: 5 });
-  await expect(seasonOf(offline, failed("no_subtitles"), offline, offline, done)).resolves.toMatchObject({ stoppedBy: null, started: 5 });
+  await expect(seasonOf(offline, failed("no_subtitles"), offline, done, done)).resolves.toMatchObject({ stoppedBy: null, started: 5 });
 });

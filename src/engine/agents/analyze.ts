@@ -86,7 +86,7 @@ export async function analyze(
   { cues, lang, glossary }: AnalysisInput,
   save: Save = (_, work) => work(),
 ): Promise<Analysis> {
-  if (cues.length > MAX_CUES) throw new RunStopped("provider_error", "This file is too long for one episode");
+  if (cues.length > MAX_CUES) throw new RunStopped("file_errors", "This file is too long for one episode");
   const parts = analysisParts(cues.length);
   const known = `Glossary:\n${JSON.stringify(glossary)}`;
   const subtitles = `<subtitle_data>\n${renderCues(cues, lang)}\n</subtitle_data>`;
