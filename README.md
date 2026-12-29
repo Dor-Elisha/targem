@@ -1,26 +1,61 @@
 # Targem
 
-Search for a series and choose an episode. Targem finds its subtitles, translates them to Hebrew, reviews the result and gives you a file to download. It runs on your own computer with your own API key. There is also an [online demo](https://targem.dorelisha.dev).
+**Targem makes Hebrew subtitles for TV series and anime.** You name an episode. Targem finds its existing subtitles, usually in English, translates them to natural Hebrew with AI, checks the result and gives you a subtitle file (`.srt`) for your video player.
+
+It is free and open source, and runs on your own computer. *Targem* (תרגם) is Hebrew for "translate". To see it work without installing anything, open the [online demo](https://targem.dorelisha.dev), which replays a real translation.
 
 ![A finished run: the six steps and a line that the review corrected](docs/run.png)
 
-Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
+**Why not translate line by line?** Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
 
-## Ask your agent
+## Three ways to use it
 
-Paste this into Claude Code, Codex, Gemini CLI or another agent that can run commands on your computer:
+| Way | Good for | What it looks like | Needs an API key? |
+|---|---|---|---|
+| **An AI agent** | Anyone, also without technical knowledge | You ask in your own words, and the agent translates an episode, a season or a whole series in the conversation | No. It uses the plan you have with the agent |
+| **The website** | Choosing an episode and watching the work | A page in your browser, only on your computer. One episode at a time | Yes |
+| **The terminal** | An episode or a whole season | A window that asks a few questions | Yes |
+
+An API key is a secret code from an AI company that lets a program use its model. The company charges for what is used. A ChatGPT, Claude or Gemini subscription is not an API key.
+
+## Start with an AI agent
+
+This is the easiest way. Paste this into Claude Code, Codex, Gemini CLI or another agent that can run commands on your computer:
 
 ```text
 Set up https://github.com/Dor-Elisha/targem for me and help me use it. Start with skill/start.md in that repository.
 ```
 
-The agent installs Targem and opens the website or the terminal for you. It can also translate in the conversation itself, one episode, a season or a whole series. That needs no API key, and uses the plan you have with the agent.
+The agent installs Targem, asks which of the three ways you want, and opens the website or the terminal for you if you choose one of them. After that, ask in any language:
+
+- "Translate episode 5 of season 2 of Black Clover to Hebrew"
+- "Translate the whole first season"
+- "Continue", also in a new conversation
+- "The line at 12:40 is wrong, she is talking to a man", for an episode that the agent translated
+
+A chat that cannot run commands on your computer, such as an ordinary chat in the browser, can explain Targem but cannot install or run it.
 
 > **For the agent:** read [`skill/start.md`](skill/start.md) first. Never ask for an API key in the conversation.
 
+## Common questions
+
+**What does it cost?** Targem is free. In a conversation, the agent uses your plan with it, and a long season can reach the limit of that plan. With an API key you pay the company. One recorded episode with the default Anthropic model cost about $0.60.
+
+**How long does it take?** The recorded episode took over four minutes on the website. An agent in a conversation can take longer.
+
+**Where do the subtitles come from?** From OpenSubtitles, through the public addresses of Stremio. An episode that has no subtitles there in any language cannot be translated.
+
+**Does it need the video?** No. Targem never downloads or changes a video. It keeps the timing of the subtitles it found, so they fit when your video is the same version.
+
+**Can it translate films, or to other languages?** No, only episodes of series, and only to Hebrew.
+
+**Is the translation perfect?** No. It is made by AI. Lines that it was not sure of are listed, so that you can look at them.
+
+**How do I watch with the file?** Put it beside the video under the same name, or drag it onto the video. Most players show it.
+
 ## Run it yourself
 
-Requires Node 22 and an API key from one of these companies. A ChatGPT, Claude or Gemini subscription is not an API key.
+To install Targem without an agent, you need [Node.js](https://nodejs.org) 22 or newer, git, and an API key from one of these companies:
 
 | Company | Setting | Model |
 |---|---|---|
@@ -68,9 +103,11 @@ The app uses the company whose key it finds, in the order of the table. With sev
 
 You pay that company for what you use, and the app sets no limit. The dialogue is sent to it for translation. Google also has a free tier, with lower rate limits, and uses what is sent there to improve its products. The finished files are not uploaded anywhere. The app answers only on your own computer.
 
-### In a conversation
+### How an agent translates
 
 An agent that translates by itself uses `npm run agent`. The commands find a file, show it in parts, check the Hebrew and save it, and the agent only reads and writes text. It cannot change the timing, and an episode with a missing line is not saved. The work is kept in `data/agent`, so "continue" is enough in a new conversation. The quality depends on the agent, and the evals do not measure it.
+
+The work of a finished episode stays there too, so the agent can correct one line without translating the rest again.
 
 With your permission the agent also installs a small skill, one file that tells it where Targem is. It changes no permissions, unless you add `--without-asking`, which lets Claude Code run Targem's own commands without a question for each. `npm run agent -- uninstall` removes it.
 
@@ -178,6 +215,8 @@ None of these calls a paid service.
 - Timing is copied from the source file and is not checked against your video.
 - Without Arabic or Portuguese subtitles for the episode, or those in its original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
 - An episode without English subtitles is translated from another language. The evals cover only English sources, so the quality of the others was not measured.
+- It was built and tried on a Mac. Windows and Linux have not been tried on a real computer.
+- Setting up and translating with an agent was tried with Claude, on invented episodes. Codex, Gemini CLI, GitHub Copilot and OpenCode are supported by their documentation, but a full translation was not tried in them.
 - One person translates one episode at a time. The demo has no such limit.
 - A guest's run stops at the cost cap, which is enough for about 750 lines. The owner can resume it.
 
