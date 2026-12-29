@@ -125,3 +125,7 @@ None of these calls a paid service.
 - An episode without English subtitles is not translated.
 - One person translates one episode at a time. The demo has no such limit.
 - A guest's run stops at the cost cap, which is enough for about 750 lines. The owner can resume it.
+
+## License
+
+[MIT](LICENSE). It does not cover the recorded run in `src/recordings`, which quotes dialogue from Black Clover. That dialogue belongs to its owners.
