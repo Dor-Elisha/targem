@@ -223,7 +223,7 @@ class Flow {
     await jobs.save(jobOf(order));
     let outcome: Outcome;
     for (;;) {
-      outcome = await screen.work(clean(episodeName(episode)), async (update) => resultOf(await this.translate(episode, update)));
+      outcome = await screen.work(clean(episodeName(episode)), async (update) => resultOf(episode, await this.translate(episode, update)));
       if (outcome.kind !== "failed" || outcome.reason !== "account" || !(await this.replaceKey())) break;
     }
     if (outcome.kind === "failed") {
@@ -307,7 +307,7 @@ class Flow {
 
 const jobOf = ({ imdb, title, season, episode }: Order): Job => ({ imdb, title, season, episode });
 const episodeOf = ({ imdb, title, season }: Order, episode: number): Episode => ({ title, target: { imdb, season, episode } });
-const resultOf = (outcome: Outcome): WorkResult<Outcome> =>
+const resultOf = (episode: Episode, outcome: Outcome): WorkResult<Outcome> =>
   outcome.kind === "failed"
     ? { text: outcome.message, isOk: false, value: outcome }
-    : { text: "Ready", isOk: true, value: outcome };
+    : { text: clean(`${episodeName(episode)} is ready`), isOk: true, value: outcome };

@@ -17,7 +17,26 @@ Requires Node 22 and an API key from one of these companies. A ChatGPT, Claude o
 | [Google](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` | `gemini-helium` |
 
 ```bash
+git clone https://github.com/Dor-Elisha/targem.git
+cd targem
 npm install
+```
+
+Then use it in the terminal or in the browser. Both keep their work in the `data` folder, so an episode that was translated in one is ready in the other, and names learned in one help the other.
+
+### In the terminal
+
+```bash
+npm run terminal
+```
+
+It asks for your key, the series and the season, and then translates one episode or the whole season. The key is not shown, and it is saved in `.env.local` only if you agree. One episode is saved to your Downloads folder when you say yes. A season gets a folder of its own there, and each file is saved as soon as it is ready.
+
+Press Ctrl+C to stop. The next start offers to continue, and finished work is not paid for again. An episode that cannot be translated does not stop the season. A rejected key does, and so do three failures in a row.
+
+### In the browser
+
+```bash
 cp .env.example .env.local
 ```
 
@@ -27,9 +46,13 @@ Put your key next to its setting in `.env.local`, and start the app:
 npm run dev
 ```
 
-Open `http://127.0.0.1:3200`, choose an episode and download the file when the run ends. Finished files are also kept in `data/subtitles`, and an episode that is there is not translated again. Delete its file to start over.
+Open `http://127.0.0.1:3200`, choose an episode and download the file when the run ends.
 
-The app uses the company whose key it finds, in the order of the table. `TARGEM_MODEL` selects another model of that company. The prompts were written and tuned with Claude.
+### Files, keys and cost
+
+Finished files are kept in `data/subtitles`, and an episode that is there is not translated again. Delete its file to start over.
+
+The app uses the company whose key it finds, in the order of the table. With several keys, the terminal asks which one to use. `TARGEM_MODEL` selects another model of that company. The prompts were written and tuned with Claude.
 
 You pay that company for what you use, and the app sets no limit. The dialogue is sent to it for translation. Google also has a free tier, with lower rate limits, and uses what is sent there to improve its products. The finished files are not uploaded anywhere. The app answers only on your own computer.
 
