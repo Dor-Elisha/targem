@@ -16,7 +16,9 @@ const MAX_CHARS_PER_SECOND = 20;
 const HEBREW_LETTER = /[א-ת]/;
 const LATIN_LETTER = /[A-Za-z]/;
 const NIQQUD = /[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/;
-const SOURCE_SCRIPT = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\p{Script=Arabic}\p{Script=Devanagari}]/u;
+/** Text left from the source. A single Greek letter is common in names, so Greek counts from two. */
+const SOURCE_SCRIPT =
+  /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Cyrillic}\p{Script=Thai}]|\p{Script=Greek}{2}/u;
 const LINE_BREAK = /[\r\n]/;
 const RLM = "\u200F";
 
