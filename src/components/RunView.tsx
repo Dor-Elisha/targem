@@ -6,7 +6,7 @@ import { episodeName } from "@/engine/episode";
 import { getJson, RequestFailed } from "@/lib/get-json";
 import type { RunDetails, RunUpdate, VisibleEvent } from "@/lib/run-view";
 import { Corrections } from "./Corrections";
-import { readProgress } from "./progress";
+import { readProgress } from "@/lib/progress";
 import { ResumeForm } from "./ResumeForm";
 import { RunReport } from "./RunReport";
 import { RunStatusText, statusLabel } from "./RunStatusText";

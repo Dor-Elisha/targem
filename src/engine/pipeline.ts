@@ -280,7 +280,7 @@ class EpisodeRun {
     const { reason, message } =
       error instanceof RunStopped
         ? error
-        : new RunStopped("provider_error", "Something went wrong. The details are in the server log.");
+        : new RunStopped("provider_error", "Something went wrong. The details are in the log.");
     this.emit({ type: "stopped", reason, message });
     this.run.status = "stopped";
     this.run.stop = { reason, message };

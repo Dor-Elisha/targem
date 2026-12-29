@@ -238,7 +238,7 @@ it("continues from the last finished scene", async () => {
   const first = await run(id, everything({ translate: [scene1, crash] }));
   expect(first.record).toMatchObject({
     status: "stopped",
-    stop: { reason: "provider_error", message: "Something went wrong. The details are in the server log." },
+    stop: { reason: "provider_error", message: "Something went wrong. The details are in the log." },
   });
 
   const second = await run(id, { translate: [scene2], review: [noIssues] });

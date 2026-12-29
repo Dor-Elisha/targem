@@ -44,6 +44,7 @@ export const runRecordSchema = z.object({
         "refused",
         "bad_model_output",
         "file_errors",
+        "account",
         "provider_error",
       ]),
       message: z.string(),

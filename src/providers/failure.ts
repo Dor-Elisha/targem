@@ -26,10 +26,16 @@ function explain({ name, keyName }: Company, cause: FailureCause): string {
   return `The ${name} API rejected the request (${status}).`;
 }
 
+/** Statuses that every later call would get too: a wrong key, no credit, or a model that is not offered. */
+const LASTING = [401, 402, 403, 404];
+const isLasting = (cause: FailureCause) =>
+  typeof cause === "string" ? cause === "account" || cause === "key" : LASTING.includes(cause.status);
+
 /** The error that ends a run after a failed call. Pass the usage when an answer had already begun, since it is paid for. */
 export function failure(company: Company, cause: FailureCause, usage?: TokenUsage): RunStopped {
   const label = typeof cause === "string" ? cause : `status ${cause.status}`;
   console.error(`${company.name} request failed: ${label}`);
   const message = explain(company, cause);
-  return usage ? new ModelInterrupted(message, usage) : new RunStopped("provider_error", message);
+  const reason = isLasting(cause) ? "account" : "provider_error";
+  return usage ? new ModelInterrupted(message, usage, reason) : new RunStopped(reason, message);
 }

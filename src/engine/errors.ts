@@ -17,8 +17,9 @@ export class ModelInterrupted extends RunStopped {
   constructor(
     message: string,
     readonly usage: TokenUsage,
+    reason: StopReason = "provider_error",
   ) {
-    super("provider_error", message);
+    super(reason, message);
     this.name = "ModelInterrupted";
   }
 }

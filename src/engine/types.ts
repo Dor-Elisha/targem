@@ -59,6 +59,8 @@ export type StopReason =
   | "refused"
   | "bad_model_output"
   | "file_errors"
+  /** The key, the account or the model cannot be used, so every other run would stop as well. */
+  | "account"
   | "provider_error";
 
 export type ReviewIssue = {

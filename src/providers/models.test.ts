@@ -265,7 +265,7 @@ describe.each(providers)("$name", (provider) => {
     [503, `The ${provider.name} API is not available right now. Try again later.`],
   ])("explains a %i without repeating what the API wrote", async (status, message) => {
     respond = () => Response.json({ error: { type: "error", code: "error", message: "secret-key leaked" } }, { status, headers: SOON });
-    await expect(provider.create().send("review", request)).rejects.toMatchObject({ reason: "provider_error", message });
+    await expect(provider.create().send("review", request)).rejects.toMatchObject({ reason: status < 429 ? "account" : "provider_error", message });
     expect(vi.mocked(console.error).mock.calls.join()).not.toContain("secret");
   });
 

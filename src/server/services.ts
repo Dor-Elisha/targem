@@ -2,14 +2,13 @@ import "server-only";
 import path from "node:path";
 import { cookies, headers } from "next/headers";
 import type { Episode } from "@/engine/episode";
-import type { EngineDeps, GlossaryStore, Library, LibraryEntry, RunStore } from "@/engine/ports";
+import type { EngineDeps, Library, LibraryEntry } from "@/engine/ports";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import { RUN_CAP_USD } from "@/engine/budget";
 import { StremioAddon } from "@/providers/addon";
 import { StremioSource } from "@/providers/catalog";
 import { createDemoDeps } from "@/providers/demo";
 import { FileLibrary } from "@/providers/file-library";
-import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { MemoryKv, type Kv } from "@/providers/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
 import { RedisKv } from "@/providers/redis-kv";
@@ -17,6 +16,7 @@ import { recording } from "@/recordings";
 import { Access } from "./access";
 import { readAddon, readAddonLink, readDatabase, type AddonLink } from "./config";
 import { isWorkflowNeeded, launchHere, launchWorkflow } from "./launch";
+import { inFiles, pause, type Stores } from "./local";
 import { createModel, NO_KEY } from "./model-choice";
 import { isReplay, ReplayRuns } from "./replay";
 import { RunManager, type Runs } from "./run-manager";
@@ -71,15 +71,7 @@ function createDemo(): Services {
   };
 }
 
-type Stores = { kv: Kv; runs: RunStore; glossaries: GlossaryStore };
-
 const inDatabase = (kv: Kv): Stores => ({ kv, runs: new KvRunStore(kv), glossaries: new KvGlossaryStore(kv) });
-/** On a person's own computer everything stays in readable files. */
-const inFiles = (root: string): Stores => ({
-  kv: new MemoryKv(),
-  runs: new FileRunStore(root),
-  glossaries: new FileGlossaryStore(root),
-});
 
 function createReal(settings: Settings): Real {
   const { mode, access: control } = settings;
@@ -115,7 +107,7 @@ function createReal(settings: Settings): Real {
         source,
         model: createModel(choice, AbortSignal.timeout(isWorkflowNeeded() ? HOSTED_SLICE_MS : LOCAL_SLICE_MS)),
         library: library(),
-        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        wait: pause,
       };
     };
   }

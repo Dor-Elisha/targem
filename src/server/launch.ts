@@ -8,7 +8,8 @@ export async function launchHere(manager: Advancing, id: string, attempt: string
   void runToEnd(manager, id, attempt);
 }
 
-async function runToEnd(manager: Advancing, id: string, attempt: string): Promise<void> {
+/** Resolves when nothing is left to do, also after a failure. */
+export async function runToEnd(manager: Advancing, id: string, attempt: string): Promise<void> {
   try {
     for (let isFirst = true; !(await manager.advance(id, attempt, isFirst)); isFirst = false);
   } catch (error) {

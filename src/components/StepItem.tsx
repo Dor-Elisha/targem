@@ -1,4 +1,4 @@
-import type { Activity, StepProgress, StepStatus } from "./progress";
+import type { Activity, StepProgress, StepStatus } from "@/lib/progress";
 
 const looks: Record<StepStatus, { symbol: string; label: string; color: string }> = {
   waiting: { symbol: "○", label: "Waiting", color: "text-muted" },

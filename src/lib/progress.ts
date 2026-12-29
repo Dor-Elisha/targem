@@ -1,5 +1,5 @@
 import { STEPS, type StepName } from "@/engine/types";
-import type { VisibleEvent } from "@/lib/run-view";
+import type { VisibleEvent } from "./run-view";
 
 export type StepStatus = "waiting" | "working" | "done" | "stopped";
 export type Activity = Extract<VisibleEvent, { type: "model_call" | "tool_call" | "review" }>;
