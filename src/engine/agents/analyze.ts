@@ -95,7 +95,7 @@ export async function analyze(
             ]
           : [
               { type: "text", text: known },
-              { type: "text", text: subtitles, cache_control: { type: "ephemeral" } },
+              { type: "text", text: subtitles, endsSharedPrefix: true },
               { type: "text", text: partRequest(part, before) },
             ],
       schema: analysisSchema,

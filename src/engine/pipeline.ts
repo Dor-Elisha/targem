@@ -66,7 +66,7 @@ class EpisodeRun {
     private readonly deps: EngineDeps,
     private readonly run: RunRecord,
   ) {
-    const budget = new Budget(run.capUsd, run.spentUsd);
+    const budget = new Budget({ capUsd: run.capUsd, spentUsd: run.spentUsd, prices: deps.model.prices });
     this.ctx = {
       model: deps.model,
       budget,

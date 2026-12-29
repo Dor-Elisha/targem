@@ -1,16 +1,10 @@
 import { expect, it } from "vitest";
-import { readAddon, readAddonLink, readApiKey, readDatabase } from "./config";
+import { readAddon, readAddonLink, readDatabase } from "./config";
 
 const complete = {
-  ANTHROPIC_API_KEY: "secret-1",
   ADDON_URL: "https://addon.example/secret-2",
   ADDON_PASSWORD: "secret-3",
 };
-
-it("reads the key without asking for an addon", () => {
-  expect(readApiKey({ ANTHROPIC_API_KEY: " secret-1 " })).toBe("secret-1");
-  expect(() => readApiKey({})).toThrow("Missing settings: ANTHROPIC_API_KEY. Add them to .env.local and restart.");
-});
 
 it("reads the addon", () => {
   expect(readAddon(complete)).toEqual({ url: "https://addon.example/secret-2", password: "secret-3" });

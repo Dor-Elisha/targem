@@ -1,13 +1,11 @@
 import "server-only";
 import path from "node:path";
-import Anthropic from "@anthropic-ai/sdk";
 import { cookies, headers } from "next/headers";
 import type { Episode } from "@/engine/episode";
 import type { EngineDeps, GlossaryStore, Library, LibraryEntry, RunStore } from "@/engine/ports";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import { RUN_CAP_USD } from "@/engine/budget";
 import { StremioAddon } from "@/providers/addon";
-import { AnthropicModel } from "@/providers/anthropic";
 import { StremioSource } from "@/providers/catalog";
 import { createDemoDeps } from "@/providers/demo";
 import { FileLibrary } from "@/providers/file-library";
@@ -17,12 +15,14 @@ import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
 import { RedisKv } from "@/providers/redis-kv";
 import { recording } from "@/recordings";
 import { Access } from "./access";
-import { readAddon, readAddonLink, readApiKey, readDatabase, type AddonLink } from "./config";
+import { readAddon, readAddonLink, readDatabase, type AddonLink } from "./config";
 import { isWorkflowNeeded, launchHere, launchWorkflow } from "./launch";
+import { createModel, NO_KEY } from "./model-choice";
 import { isReplay, ReplayRuns } from "./replay";
 import { RunManager, type Runs } from "./run-manager";
 import { GUEST_COOKIE, OWNER_COOKIE } from "./session";
-import { readSettings, type Settings } from "./settings";
+import { modelFor, readSettings, type Settings } from "./settings";
+import { SettingsError } from "./settings-error";
 import { identify, type Viewer } from "./viewer";
 
 type DemoRun = Episode & { series: SeriesSuggestion };
@@ -53,7 +53,9 @@ type App = { settings: Settings; demo: Services; real: () => Real };
  * A hosted request may last 300 seconds, and a slice may start up to a minute into one. This leaves time to record what
  * was spent.
  */
-const SLICE_MS = 220_000;
+const HOSTED_SLICE_MS = 220_000;
+/** On a computer nothing cuts a request off, so this only ends one that hangs. */
+const LOCAL_SLICE_MS = 20 * 60_000;
 
 const DATA = path.join(process.cwd(), "data");
 
@@ -79,7 +81,8 @@ const inFiles = (root: string): Stores => ({
   glossaries: new FileGlossaryStore(root),
 });
 
-function createReal({ mode, access: control }: Settings): Real {
+function createReal(settings: Settings): Real {
+  const { mode, access: control } = settings;
   if (mode === "demo") throw new Error("The demo cannot translate");
   const isFake = mode === "fake";
   const stores = isFake
@@ -103,14 +106,18 @@ function createReal({ mode, access: control }: Settings): Real {
     const source = new StremioSource();
     catalog = source;
     library = control ? () => new StremioAddon(readAddon()) : () => new FileLibrary(DATA);
-    createDeps = () => ({
-      runs,
-      glossaries,
-      source,
-      model: new AnthropicModel(new Anthropic({ apiKey: readApiKey() }), AbortSignal.timeout(SLICE_MS)),
-      library: library(),
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    });
+    createDeps = () => {
+      const choice = modelFor(settings);
+      if (!choice) throw new SettingsError(NO_KEY);
+      return {
+        runs,
+        glossaries,
+        source,
+        model: createModel(choice, AbortSignal.timeout(isWorkflowNeeded() ? HOSTED_SLICE_MS : LOCAL_SLICE_MS)),
+        library: library(),
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      };
+    };
   }
   const launch = isWorkflowNeeded() ? launchWorkflow : (id: string, attempt: string) => launchHere(manager, id, attempt);
   const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch, capUsd: control ? RUN_CAP_USD : null });

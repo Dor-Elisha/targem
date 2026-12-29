@@ -34,7 +34,8 @@ export type RunEventBody =
       inputTokens: number;
       cachedTokens: number;
       outputTokens: number;
-      costUsd: number;
+      /** Null when the prices of the model are not known. */
+      costUsd: number | null;
       ms: number;
       stopReason: string;
     }

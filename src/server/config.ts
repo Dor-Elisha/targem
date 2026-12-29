@@ -1,4 +1,5 @@
 import "server-only";
+import { SettingsError } from "./settings-error";
 
 type Env = Record<string, string | undefined>;
 
@@ -7,17 +8,15 @@ function readAll<Name extends string>(env: Env, names: readonly Name[]): Record<
   const values = names.map((name) => [name, env[name]?.trim() ?? ""] as const);
   const missing = values.filter(([, value]) => !value).map(([name]) => name);
   if (missing.length > 0) {
-    throw new Error(`Missing settings: ${missing.join(", ")}. Add them to .env.local and restart.`);
+    throw new SettingsError(`Missing settings: ${missing.join(", ")}. Add them to .env.local and restart.`);
   }
   return Object.fromEntries(values) as Record<Name, string>;
 }
 
-export const readApiKey = (env: Env = process.env): string => readAll(env, ["ANTHROPIC_API_KEY"]).ANTHROPIC_API_KEY;
-
 /** The Stremio addon that a public app uploads to. */
 export function readAddon(env: Env = process.env): { url: string; password: string } {
   const values = readAll(env, ["ADDON_URL", "ADDON_PASSWORD"]);
-  if (!values.ADDON_URL.startsWith("https://")) throw new Error("ADDON_URL must be an https address.");
+  if (!values.ADDON_URL.startsWith("https://")) throw new SettingsError("ADDON_URL must be an https address.");
   return { url: values.ADDON_URL, password: values.ADDON_PASSWORD };
 }
 

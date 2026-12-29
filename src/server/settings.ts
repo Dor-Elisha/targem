@@ -1,3 +1,5 @@
+import { chooseModel, type ModelChoice } from "./model-choice";
+
 /** `demo` replays a recording, `live` translates for real, `fake` runs the engine on invented data for tests. */
 export type Mode = "demo" | "live" | "fake";
 /** Set when the app is on a public address: visitors get the demo, and real work takes an invite or the password. */
@@ -35,6 +37,11 @@ export function readSettings(env: Env = process.env): Settings {
   return DEMO;
 }
 
+/** The model that translates. A public address uses only the default one of Anthropic, because its cap needs known prices. */
+export function modelFor({ access }: Settings, env: Env = process.env): ModelChoice | null {
+  return access ? chooseModel({ ...env, TARGEM_MODEL: undefined }, "anthropic") : chooseModel(env);
+}
+
 /** True on a computer where nobody has added a key yet. */
-export const isKeyMissing = ({ mode }: Settings, env: Env = process.env): boolean =>
-  mode === "live" && read(env, "ANTHROPIC_API_KEY") === "";
+export const isKeyMissing = (settings: Settings, env: Env = process.env): boolean =>
+  settings.mode === "live" && modelFor(settings, env) === null;

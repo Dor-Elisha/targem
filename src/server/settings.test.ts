@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { isKeyMissing, readSettings } from "./settings";
+import { isKeyMissing, modelFor, readSettings } from "./settings";
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => undefined));
 afterEach(() => vi.restoreAllMocks());
@@ -23,6 +23,20 @@ it.each([undefined, "", "  "])("asks for a key instead of showing the demo (key:
   const env = { ANTHROPIC_API_KEY: key };
   expect(readSettings(env)).toEqual(personal);
   expect(isKeyMissing(readSettings(env), env)).toBe(true);
+});
+
+it("takes a key of any company on a person's own computer", () => {
+  const env = { GEMINI_API_KEY: "secret-key", TARGEM_MODEL: "gemini-4-neon" };
+  expect(readSettings(env)).toEqual(personal);
+  expect(isKeyMissing(readSettings(env), env)).toBe(false);
+  expect(modelFor(readSettings(env), env)).toMatchObject({ provider: "gemini", model: "gemini-4-neon" });
+});
+
+it("uses only the default Anthropic model on a public address, where a cap applies", () => {
+  const env = { ...hosted, OPENAI_API_KEY: "secret-key-2", TARGEM_MODEL: "claude-other" };
+  expect(modelFor(readSettings(env), env)).toMatchObject({ provider: "anthropic", model: "claude-sonnet-5-6" });
+  const withoutAnthropic = { ...env, ANTHROPIC_API_KEY: undefined };
+  expect(readSettings(withoutAnthropic)).toEqual(demo);
 });
 
 it("never asks visitors of the demo or the tests for a key", () => {

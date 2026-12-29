@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { textReply } from "@/providers/fakes";
+import { partsOf } from "@/engine/model";
 import { testContext } from "@tests/fixtures/context";
 import { cue } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, glossary } from "@tests/fixtures/episode";
@@ -15,12 +16,12 @@ const withScenes = (...ranges: [number, number][]): Analysis => ({
 it("sends the glossary before the cues", async () => {
   const { ctx, model } = testContext({ analyze: [textReply(good)] });
   await expect(analyze(ctx, alignedCues, glossary)).resolves.toEqual(good);
-  const content = model.calls[0]?.params.messages[0]?.content;
+  const content = partsOf(model.calls[0]?.request.messages[0]);
   expect(content).toMatchObject([
     { text: expect.stringContaining("מירה") },
     { text: expect.stringContaining("<subtitle_data>\n#1 ") },
   ]);
-  expect(model.calls[0]?.params.max_tokens).toBe(96_000);
+  expect(model.calls[0]?.request.maxTokens).toBe(96_000);
 });
 
 it.each<[string, Analysis, string]>([
@@ -34,7 +35,7 @@ it.each<[string, Analysis, string]>([
 ])("asks again after %s", async (_, bad, problem) => {
   const { ctx, model } = testContext({ analyze: [textReply(bad), textReply(good)] });
   await expect(analyze(ctx, alignedCues, glossary)).resolves.toEqual(good);
-  expect(JSON.stringify(model.calls[1]?.params.messages.at(-1))).toContain(problem);
+  expect(JSON.stringify(model.calls[1]?.request.messages.at(-1))).toContain(problem);
 });
 
 it("refuses a file longer than an episode before calling the model", async () => {
@@ -85,11 +86,11 @@ it("analyzes a long episode in parts that each read all of it", async () => {
   expect(result.cues.map((entry) => entry.cue)).toEqual(longEpisode.map(({ index }) => index));
   expect(result.additions.terms).toEqual([{ source: "tide bell", hebrew: "פעמון הגאות" }]);
 
-  const contents = model.calls.map(({ params }) => params.messages[0]?.content as { text: string; cache_control?: unknown }[]);
+  const contents = model.calls.map(({ request }) => partsOf(request.messages[0]));
   for (const [, subtitles] of contents) {
     expect(subtitles?.text).toContain("Line 1");
     expect(subtitles?.text).toContain("Line 800");
-    expect(subtitles?.cache_control).toEqual({ type: "ephemeral" });
+    expect(subtitles?.endsSharedPrefix).toBe(true);
   }
   // What comes before the part's own instructions is identical, so later parts read it from the cache.
   expect(contents[1]?.slice(0, 2)).toEqual(contents[0]?.slice(0, 2));
@@ -101,5 +102,5 @@ it("asks again when a part leaves its range", async () => {
   const good = [answerFor(1, 200), answerFor(201, 400), answerFor(401, 600), answerFor(601, 800)].map((reply) => textReply(reply));
   const { ctx, model } = testContext({ analyze: [textReply(answerFor(1, 201)), ...good] });
   await analyze(ctx, longEpisode, glossary);
-  expect(JSON.stringify(model.calls[1]?.params.messages.at(-1))).toContain("The last scene must end at cue 200");
+  expect(JSON.stringify(model.calls[1]?.request.messages.at(-1))).toContain("The last scene must end at cue 200");
 });

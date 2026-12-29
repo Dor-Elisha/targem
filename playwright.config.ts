@@ -48,7 +48,7 @@ export default defineConfig({
     {
       // A fresh copy without a key. The empty values win over a developer's own .env.local.
       command: `npx next start -H 127.0.0.1 -p ${localPort}`,
-      env: { ANTHROPIC_API_KEY: "", ADMIN_PASSWORD: "", TARGEM_ORIGIN: "" },
+      env: { ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", GEMINI_API_KEY: "", ADMIN_PASSWORD: "", TARGEM_ORIGIN: "" },
       url: `http://127.0.0.1:${localPort}`,
       timeout: 30_000,
     },

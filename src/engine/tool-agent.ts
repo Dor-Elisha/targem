@@ -1,7 +1,7 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
-import { apiSchema, callModel, type Effort } from "./call-model";
+import { callModel } from "./call-model";
 import { RunStopped } from "./errors";
+import type { Effort, ModelMessage, ToolCall, ToolResult, ToolSpec } from "./model";
 import type { AgentContext } from "./ports";
 import type { AgentName } from "./types";
 
@@ -9,10 +9,7 @@ const REPORTED_RESULT_LENGTH = 500;
 
 type ToolOutcome = { ok: true; text: string } | { ok: false; text: string };
 
-export type AgentTool = {
-  name: string;
-  description: string;
-  schema: z.ZodType;
+export type AgentTool = ToolSpec & {
   /** Validates the model's input before running. */
   call: (input: unknown) => Promise<ToolOutcome>;
 };
@@ -57,13 +54,6 @@ export type ToolAgentOptions<T> = {
   };
 };
 
-const describeTool = (tool: Pick<AgentTool, "name" | "description" | "schema">): Anthropic.Tool => ({
-  name: tool.name,
-  description: tool.description,
-  strict: true,
-  input_schema: apiSchema(tool.schema) as Anthropic.Tool.InputSchema,
-});
-
 /** Lets the model choose tools, step by step, until it submits an answer that passes the check. */
 export async function runToolAgent<T>(ctx: AgentContext, options: ToolAgentOptions<T>): Promise<T> {
   const { agent, submit } = options;
@@ -80,10 +70,10 @@ export async function runToolAgent<T>(ctx: AgentContext, options: ToolAgentOptio
   });
   const tools = [...options.tools, submitTool];
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: options.input }];
+  const messages: ModelMessage[] = [{ role: "user", content: options.input }];
   let reminded = false;
 
-  async function runCall(call: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
+  async function runCall(call: ToolCall): Promise<ToolResult> {
     const outcome: ToolOutcome = (await toolsByName.get(call.name)?.call(call.input)) ?? {
       ok: false,
       text: `There is no tool named ${call.name}`,
@@ -96,38 +86,36 @@ export async function runToolAgent<T>(ctx: AgentContext, options: ToolAgentOptio
       result: outcome.text.slice(0, REPORTED_RESULT_LENGTH),
       isError: !outcome.ok,
     });
-    return { type: "tool_result", tool_use_id: call.id, content: outcome.text, is_error: !outcome.ok };
+    return { callId: call.id, name: call.name, text: outcome.text, isError: !outcome.ok };
   }
 
   for (let step = 0; step < options.maxSteps; step++) {
     const reply = await callModel(ctx, agent, {
-      max_tokens: options.maxTokens,
       system: options.system,
       messages,
-      tools: tools.map(describeTool),
-      cache_control: { type: "ephemeral" },
-      output_config: { effort: options.effort ?? "medium" },
+      maxTokens: options.maxTokens,
+      effort: options.effort ?? "medium",
+      tools: tools.map(({ name, description, schema }) => ({ name, description, schema })),
     });
 
-    if (reply.stop_reason === "end_turn") {
+    if (reply.finish === "done") {
       if (reminded) break;
       reminded = true;
       messages.push(
-        { role: "assistant", content: reply.content },
+        { role: "assistant", reply },
         { role: "user", content: `Finish by calling ${submit.name}.` },
       );
       continue;
     }
-    if (reply.stop_reason !== "tool_use") {
-      throw new RunStopped("bad_model_output", `The ${agent} step ended early (${reply.stop_reason}).`);
+    if (reply.finish !== "tools") {
+      throw new RunStopped("bad_model_output", `The ${agent} step ended early.`);
     }
 
-    const calls = reply.content.filter((block) => block.type === "tool_use");
-    const results = await Promise.all(calls.map(runCall));
+    const results = await Promise.all(reply.toolCalls.map(runCall));
     // Assigned inside a callback, which TypeScript's narrowing does not see.
     const accepted = submitted as { value: T } | null;
     if (accepted) return accepted.value;
-    messages.push({ role: "assistant", content: reply.content }, { role: "user", content: results });
+    messages.push({ role: "assistant", reply }, { role: "tools", results });
   }
   throw new RunStopped("no_match", `The ${agent} step did not reach an answer within its limit.`);
 }

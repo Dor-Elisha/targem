@@ -1,7 +1,6 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { expect, it } from "vitest";
 import { textReply } from "@/providers/fakes";
-import type { ModelParams } from "@/engine/ports";
+import { partsOf, type ModelRequest } from "@/engine/model";
 import type { ReviewIssue } from "@/engine/types";
 import { testContext } from "@tests/fixtures/context";
 import { alignedCues, analysisOf, glossary, hebrewFor } from "@tests/fixtures/episode";
@@ -12,20 +11,17 @@ const scenes = [hebrewFor(1, 5), hebrewFor(6, 12), hebrewFor(13, 20)] as const;
 const reply = (cues: ReturnType<typeof hebrewFor>) => textReply({ cues });
 const issue = (cue: number): ReviewIssue => ({ cue, kind: "gender", severity: "high", reason: "Mira is a woman", suggestion: null });
 
-function blocksOf(params: ModelParams | undefined): Anthropic.TextBlockParam[] {
-  const content = params?.messages[0]?.content;
-  return Array.isArray(content) ? content.flatMap((block) => (block.type === "text" ? [block] : [])) : [];
-}
+const sentTo = (request: ModelRequest | undefined) => partsOf(request?.messages[0]);
 
 it("translates only the cues of the scene", async () => {
   const { ctx, model } = testContext({ translate: [reply(scenes[1])] });
   await expect(translateScene(ctx, input, 1, [scenes[0]])).resolves.toEqual(scenes[1]);
-  const source = blocksOf(model.calls[0]?.params).at(-1)?.text;
+  const source = sentTo(model.calls[0]?.request).at(-1)?.text;
   expect(source).toContain("#6 ");
   expect(source).toContain("#12 ");
   expect(source).not.toContain("#5 ");
   expect(source).not.toContain("#13 ");
-  expect(model.calls[0]?.params.max_tokens).toBe(16_000);
+  expect(model.calls[0]?.request.maxTokens).toBe(16_000);
 });
 
 it.each([
@@ -35,22 +31,22 @@ it.each([
 ])("asks again after %s", async (_, bad, problem) => {
   const { ctx, model } = testContext({ translate: [reply(bad), reply(scenes[1])] });
   await expect(translateScene(ctx, input, 1, [scenes[0]])).resolves.toEqual(scenes[1]);
-  expect(JSON.stringify(model.calls[1]?.params.messages.at(-1))).toContain(problem);
+  expect(JSON.stringify(model.calls[1]?.request.messages.at(-1))).toContain(problem);
 });
 
 it("repeats the start of the previous request, so it can be read from the cache", async () => {
   const { ctx, model } = testContext({ translate: [reply(scenes[1]), reply(scenes[2])] });
   await translateScene(ctx, input, 1, [scenes[0]]);
   await translateScene(ctx, input, 2, [scenes[0], scenes[1]]);
-  const [second, third] = model.calls.map((call) => blocksOf(call.params));
+  const [second, third] = model.calls.map((call) => sentTo(call.request));
   if (!second || !third) throw new Error("expected two calls");
 
   expect(third).toHaveLength(5);
   expect(third.slice(0, 3).map((b) => b.text)).toEqual(second.slice(0, 3).map((b) => b.text));
   expect(third[2]?.text).toContain("#1 שורה 1");
   expect(third[3]?.text).toContain("#6 שורה 6");
-  expect(third.map((b) => Boolean(b.cache_control))).toEqual([false, false, false, true, false]);
-  expect(model.calls[1]?.params.system).toBe(model.calls[0]?.params.system);
+  expect(third.map((b) => Boolean(b.endsSharedPrefix))).toEqual([false, false, false, true, false]);
+  expect(model.calls[1]?.request.system).toBe(model.calls[0]?.request.system);
 });
 
 it("returns exactly the cues that have issues", async () => {
@@ -59,8 +55,8 @@ it("returns exactly the cues that have issues", async () => {
   const issues = [issue(3), issue(9), issue(3)];
   await expect(fixCues(ctx, input, scenes.flat(), issues)).resolves.toEqual(fixed);
   expect(model.calls).toHaveLength(2);
-  expect(blocksOf(model.calls[0]?.params).at(-1)?.text).toContain("Mira is a woman");
-  expect(model.calls[0]?.params.max_tokens).toBe(32_000);
+  expect(sentTo(model.calls[0]?.request).at(-1)?.text).toContain("Mira is a woman");
+  expect(model.calls[0]?.request.maxTokens).toBe(32_000);
 });
 
 it.each([

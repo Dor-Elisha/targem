@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { isOwnRequest } from "./guard";
 import type { StartResult } from "./run-manager";
 import type { Settings } from "./settings";
+import { isSettingsError } from "./settings-error";
 
 export const problem = (status: number, error: string, extra: object = {}) => Response.json({ error, ...extra }, { status });
 
@@ -17,8 +18,7 @@ export async function handleChange<T>(request: Request, settings: Settings, { sc
   } catch (error) {
     // The only expected failure here is a missing setting, whose message has no values in it.
     console.error("The request failed:", error);
-    const isSetting = error instanceof Error && /^(Missing settings|ADDON_URL)/.test(error.message);
-    return problem(500, isSetting ? error.message : "Something went wrong. The details are in the server log");
+    return problem(500, isSettingsError(error) ? error.message : "Something went wrong. The details are in the server log");
   }
 }
 

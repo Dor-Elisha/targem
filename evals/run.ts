@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import Anthropic from "@anthropic-ai/sdk";
 import { Budget } from "@/engine/budget";
-import { AnthropicModel } from "@/providers/anthropic";
+import { chooseModel, createModel, NO_KEY, PROVIDER_IDS } from "@/server/model-choice";
 import { loadCases } from "./cases";
 import { evaluate } from "./evaluate";
 import { compareReports, readReport, saveReport, summarize } from "./report";
@@ -16,6 +15,7 @@ const { values } = parseArgs({
     label: { type: "string", default: "latest" },
     compare: { type: "string" },
     cap: { type: "string", default: "2" },
+    provider: { type: "string" },
   },
 });
 
@@ -26,15 +26,19 @@ const reports = values.private ? path.join(privateFolder, "reports") : path.join
 async function runEvaluation(capUsd: number): Promise<void> {
   const cases = await loadCases(path.join(import.meta.dirname, "cases"));
   if (values.private) cases.push(...(await loadCases(privateFolder)));
-  if (!values.yes) {
-    console.log(`${cases.length} cases, at most $${capUsd.toFixed(2)}. This calls the paid API. Add --yes to start.`);
-    return;
-  }
-
   const envFile = path.join(root, ".env.local");
   if (existsSync(envFile)) process.loadEnvFile(envFile);
-  const budget = new Budget(capUsd);
-  const ctx = { model: new AnthropicModel(new Anthropic()), budget, emit: () => undefined };
+  const choice = chooseModel(process.env, PROVIDER_IDS.find((id) => id === values.provider));
+  const model = choice && createModel(choice);
+  if (!values.yes) {
+    const limit = model?.prices === null ? "with no limit, because its prices are not known" : `at most $${capUsd.toFixed(2)}`;
+    console.log(`${cases.length} cases with ${choice?.model ?? "the model of your key"}, ${limit}. This calls the paid API. Add --yes to start.`);
+    return;
+  }
+  if (!model) throw new Error(NO_KEY);
+
+  const budget = new Budget({ capUsd: model.prices && capUsd, prices: model.prices });
+  const ctx = { model, budget, emit: () => undefined };
   const withReview = !values["no-review"];
   const evaluation = await evaluate(ctx, cases, { withReview });
 
@@ -42,7 +46,7 @@ async function runEvaluation(capUsd: number): Promise<void> {
     console.log(`${passed}/${total} ${id}${failures.map((failure) => `\n    ${failure}`).join("")}`);
   }
   const report = summarize({ ...evaluation, label: values.label, withReview, costUsd: budget.spentUsd });
-  console.log(`${report.isComplete ? "Complete" : "Incomplete"}, $${report.costUsd.toFixed(2)}`);
+  console.log(`${report.isComplete ? "Complete" : "Incomplete"}, ${model.prices ? `$${report.costUsd.toFixed(2)}` : "cost not known"}`);
   console.log(`Saved to ${path.relative(root, await saveReport(reports, report))}`);
 }
 
@@ -50,6 +54,9 @@ async function main(): Promise<void> {
   const labels = [values.label, values.compare ?? "latest"];
   if (!labels.every((label) => /^[a-z0-9-]+$/.test(label))) {
     throw new Error("Use lowercase letters, digits and hyphens in a label");
+  }
+  if (values.provider && !PROVIDER_IDS.some((id) => id === values.provider)) {
+    throw new Error(`Choose a provider: ${PROVIDER_IDS.join(", ")}`);
   }
   const capUsd = Number(values.cap);
   if (!(capUsd > 0)) throw new Error("The cap must be a positive number");

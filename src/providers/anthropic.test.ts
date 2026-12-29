@@ -1,8 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { expect, it } from "vitest";
-import { AnthropicModel, MODEL } from "./anthropic";
+import { ANTHROPIC, AnthropicModel } from "./anthropic";
 
-const params = { max_tokens: 100, messages: [{ role: "user" as const, content: "Hi" }] };
+const request = { system: "", messages: [{ role: "user" as const, content: "Hi" }], maxTokens: 100, effort: "low" as const };
+const MODEL = "claude-sonnet-5-6";
 
 function clientReplying(status: number, body: unknown) {
   const bodies: unknown[] = [];
@@ -17,10 +18,10 @@ function clientReplying(status: number, body: unknown) {
   return { client, bodies };
 }
 
-it("always asks for the same model, as a stream", async () => {
+it("asks for the default model, as a stream", async () => {
   const { client, bodies } = clientReplying(401, {});
-  await new AnthropicModel(client).send("review", params).catch(() => undefined);
-  expect(MODEL).toBe("claude-sonnet-5-6");
+  await new AnthropicModel(client).send("review", request).catch(() => undefined);
+  expect(ANTHROPIC.model).toBe(MODEL);
   expect(bodies[0]).toMatchObject({ model: MODEL, stream: true, max_tokens: 100 });
 });
 
@@ -30,7 +31,7 @@ it.each([
   [529, "overloaded_error", "The Anthropic API is not available right now. Try again later."],
 ])("explains a %i without leaking the response", async (status, type, message) => {
   const { client } = clientReplying(status, { type: "error", error: { type, message: "secret-key leaked" } });
-  await expect(new AnthropicModel(client).send("review", params)).rejects.toMatchObject({
+  await expect(new AnthropicModel(client).send("review", request)).rejects.toMatchObject({
     reason: "provider_error",
     message,
   });
@@ -39,7 +40,7 @@ it.each([
 it("recognises an account without credit", async () => {
   const body = { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } };
   const { client } = clientReplying(400, body);
-  await expect(new AnthropicModel(client).send("review", params)).rejects.toMatchObject({
+  await expect(new AnthropicModel(client).send("review", request)).rejects.toMatchObject({
     message: "The Anthropic account needs attention before more can be translated.",
   });
 });
@@ -62,10 +63,10 @@ it.each([
     maxRetries: 0,
     fetch: async () => new Response(stream, { headers: { "content-type": "text/event-stream" } }),
   });
-  await expect(new AnthropicModel(client).send("review", params)).rejects.toMatchObject({
+  await expect(new AnthropicModel(client).send("review", request)).rejects.toMatchObject({
     name: "ModelInterrupted",
     reason: "provider_error",
-    usage: { input_tokens: 40, output_tokens: outputTokens },
+    usage: { input: 40, output: outputTokens },
   });
 });
 
@@ -76,9 +77,15 @@ it("gives up at the deadline, before the server would cut it off", async () => {
     fetch: (_url, init) =>
       new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")))),
   });
-  const model = new AnthropicModel(client, AbortSignal.timeout(20));
-  await expect(model.send("analyze", params)).rejects.toMatchObject({
+  const model = new AnthropicModel(client, MODEL, AbortSignal.timeout(20));
+  await expect(model.send("analyze", request)).rejects.toMatchObject({
     reason: "provider_error",
     message: "This step took too long. Resume to try again.",
   });
+});
+
+it("knows the prices of the default model only, since a cap depends on them", () => {
+  const { client } = clientReplying(200, {});
+  expect(new AnthropicModel(client).prices).toEqual({ input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 });
+  expect(new AnthropicModel(client, "claude-other").prices).toBeNull();
 });

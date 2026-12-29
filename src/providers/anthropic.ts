@@ -1,55 +1,114 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { ModelInterrupted, RunStopped } from "@/engine/errors";
-import type { ModelClient, ModelParams } from "@/engine/ports";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { z } from "zod";
+import type { Finish, ModelClient, ModelMessage, ModelReply, ModelRequest, Prices, TextPart, TokenUsage } from "@/engine/model";
 import type { AgentName } from "@/engine/types";
+import { failure, type Company, type FailureCause } from "./failure";
 
-export const MODEL = "claude-sonnet-5-6";
+export const ANTHROPIC = {
+  name: "Anthropic",
+  keyName: "ANTHROPIC_API_KEY",
+  model: "claude-sonnet-5-6",
+} as const satisfies Company & { model: string };
 
-function explain(error: unknown): string {
-  if (error instanceof Anthropic.APIUserAbortError) return "This step took too long. Resume to try again.";
-  if (error instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.";
-  if (error instanceof Anthropic.PermissionDeniedError) return "The Anthropic API key may not use this model.";
-  if (error instanceof Anthropic.RateLimitError) {
-    return "The Anthropic API is rate limited. Try again in a few minutes.";
+const SONNET_PRICES: Prices = { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 };
+
+/** The JSON schema the API accepts for a Zod type, limited to the keywords it supports. */
+const schemaOf = (schema: z.ZodType) => zodOutputFormat(schema).schema as Anthropic.Tool.InputSchema;
+
+const toBlock = ({ text, endsSharedPrefix }: TextPart): Anthropic.TextBlockParam => ({
+  type: "text",
+  text,
+  ...(endsSharedPrefix && { cache_control: { type: "ephemeral" } }),
+});
+
+function toMessage(message: ModelMessage): Anthropic.MessageParam {
+  switch (message.role) {
+    case "user":
+      return { role: "user", content: typeof message.content === "string" ? message.content : message.content.map(toBlock) };
+    case "assistant":
+      return { role: "assistant", content: message.reply.native as Anthropic.ContentBlock[] };
+    case "tools":
+      return {
+        role: "user",
+        content: message.results.map(({ callId, text, isError }) => ({
+          type: "tool_result",
+          tool_use_id: callId,
+          content: text,
+          is_error: isError,
+        })),
+      };
   }
-  if (error instanceof Anthropic.InternalServerError) {
-    return "The Anthropic API is not available right now. Try again later.";
-  }
-  if (error instanceof Anthropic.APIConnectionError) return "Could not reach the Anthropic API.";
-  if (error instanceof Anthropic.APIError) {
-    return /credit balance/i.test(error.message)
-      ? "The Anthropic account needs attention before more can be translated."
-      : `The Anthropic API rejected the request (${error.status ?? "no status"}).`;
-  }
-  return "The connection to the Anthropic API failed, or no API key is set up.";
+}
+
+function toParams({ system, messages, maxTokens, effort, answer, tools }: ModelRequest) {
+  return {
+    max_tokens: maxTokens,
+    system,
+    messages: messages.map(toMessage),
+    output_config: { effort, ...(answer && { format: { type: "json_schema" as const, schema: schemaOf(answer) } }) },
+    ...(tools && {
+      tools: tools.map(({ name, description, schema }) => ({ name, description, strict: true, input_schema: schemaOf(schema) })),
+      // The conversation only grows, so each step reads the previous ones from the cache.
+      cache_control: { type: "ephemeral" as const },
+    }),
+  };
+}
+
+const FINISH: Partial<Record<Anthropic.StopReason, Finish>> = { end_turn: "done", tool_use: "tools", refusal: "refused" };
+
+const toUsage = (usage: Anthropic.Usage): TokenUsage => ({
+  input: usage.input_tokens,
+  cacheWrite: usage.cache_creation_input_tokens ?? 0,
+  cacheRead: usage.cache_read_input_tokens ?? 0,
+  output: usage.output_tokens,
+});
+
+function toReply({ content, stop_reason, usage }: Anthropic.Message): ModelReply {
+  return {
+    text: content.findLast((block) => block.type === "text")?.text ?? "",
+    toolCalls: content.flatMap((block) => (block.type === "tool_use" ? [{ id: block.id, name: block.name, input: block.input }] : [])),
+    finish: (stop_reason && FINISH[stop_reason]) ?? "cut_off",
+    usage: toUsage(usage),
+    native: content,
+  };
+}
+
+function causeOf(error: InstanceType<typeof Anthropic.AnthropicError>): FailureCause {
+  if (error instanceof Anthropic.APIUserAbortError) return "timeout";
+  if (!(error instanceof Anthropic.APIError) || error.status === undefined) return "connection";
+  return /credit balance/i.test(error.message) ? "account" : { status: error.status };
 }
 
 /** Output tokens are counted only at the end of an answer. Until then, assume it used all it was allowed. */
-function worstCaseUsage({ usage, stop_reason }: Anthropic.Message, maxTokens: number): Anthropic.Usage {
-  return stop_reason ? usage : { ...usage, output_tokens: maxTokens };
+function worstCaseUsage({ usage, stop_reason }: Anthropic.Message, maxTokens: number): TokenUsage {
+  return stop_reason ? toUsage(usage) : { ...toUsage(usage), output: maxTokens };
 }
 
 export class AnthropicModel implements ModelClient {
+  readonly prices: Prices | null;
+
   /** The signal ends a call that would outlast the request it runs in, while there is still time to record it. */
   constructor(
     private readonly client: Anthropic,
+    private readonly model: string = ANTHROPIC.model,
     private readonly deadline?: AbortSignal,
-  ) {}
+  ) {
+    this.prices = model === ANTHROPIC.model ? SONNET_PRICES : null;
+  }
 
-  async send(_agent: AgentName, params: ModelParams): Promise<Anthropic.Message> {
+  async send(_agent: AgentName, request: ModelRequest): Promise<ModelReply> {
     let received: Anthropic.Message | null = null;
     try {
       // Streaming keeps long answers from hitting the request timeout.
-      const stream = this.client.messages.stream({ ...params, model: MODEL }, { signal: this.deadline });
+      const stream = this.client.messages.stream({ ...toParams(request), model: this.model }, { signal: this.deadline });
       stream.on("streamEvent", (_event, snapshot) => {
         received = snapshot;
       });
-      return await stream.finalMessage();
+      return toReply(await stream.finalMessage());
     } catch (error) {
       if (!(error instanceof Anthropic.AnthropicError)) throw error;
-      console.error("Anthropic request failed:", error.name);
-      if (received) throw new ModelInterrupted(explain(error), worstCaseUsage(received, params.max_tokens));
-      throw new RunStopped("provider_error", explain(error));
+      throw failure(ANTHROPIC, causeOf(error), received ? worstCaseUsage(received, request.maxTokens) : undefined);
     }
   }
 }

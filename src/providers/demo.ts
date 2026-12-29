@@ -1,10 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { Analysis } from "@/engine/agents/analyze";
 import type { TranslatedCue } from "@/engine/agents/translate";
-import type { EngineDeps, GlossaryStore, ModelClient, ModelParams, RunStore } from "@/engine/ports";
+import { partsOf, type ModelClient, type ModelMessage, type ModelReply, type ModelRequest } from "@/engine/model";
+import type { EngineDeps, GlossaryStore, RunStore } from "@/engine/ports";
 import { episodeRefSchema, type AgentName, type EpisodeRef, type ReviewIssue } from "@/engine/types";
-import { FakeLibrary, FakeSource, textReply, toolReply } from "./fakes";
+import { FAKE_PRICES, FakeLibrary, FakeSource, textReply, toolReply } from "./fakes";
 
 // A small invented series that lets the whole app run without a key, a network or a cost.
 
@@ -105,16 +105,15 @@ const analysis: Analysis = {
 const requestSchema = episodeRefSchema.extend({ title: z.string() });
 
 /** The request ends with the chosen episode as JSON. */
-function requestedEpisode(content: unknown) {
-  const text = typeof content === "string" ? content : "";
+function requestedEpisode(text: string) {
   const { title, ...target } = requestSchema.parse(JSON.parse(text.slice(text.indexOf("{"))));
   return { title, target };
 }
 
 const fileIdOf = ({ imdb, season, episode }: EpisodeRef) => `demo-${imdb}-${season}-${episode}`;
 
-function locateReply(messages: Anthropic.MessageParam[]): Anthropic.Message {
-  const { title, target } = requestedEpisode(messages[0]?.content);
+function locateReply(messages: ModelMessage[]): ModelReply {
+  const { title, target } = requestedEpisode(partsOf(messages[0])[0]?.text ?? "");
   const fileId = fileIdOf(target);
   const submit = (input: Record<string, unknown>) => toolReply([{ name: "submit_choice", input }]);
 
@@ -148,7 +147,7 @@ function locateReply(messages: Anthropic.MessageParam[]): Anthropic.Message {
   }
 }
 
-function translateReply(request: string): Anthropic.Message {
+function translateReply(request: string): ModelReply {
   if (request.startsWith("Correct")) return textReply({ cues: [corrected] });
   const isFirst = request.startsWith("Translate scene 1,");
   const cues = translation.filter(({ cue }) => (cue <= FIRST_SCENE_END) === isFirst);
@@ -156,12 +155,13 @@ function translateReply(request: string): Anthropic.Message {
 }
 
 class DemoModel implements ModelClient {
+  readonly prices = FAKE_PRICES;
+
   constructor(private readonly think: () => Promise<void>) {}
 
-  async send(agent: AgentName, { messages }: ModelParams): Promise<Anthropic.Message> {
+  async send(agent: AgentName, { messages }: ModelRequest): Promise<ModelReply> {
     await this.think();
-    const content = messages[0]?.content;
-    const texts = Array.isArray(content) ? content.flatMap((block) => (block.type === "text" ? [block.text] : [])) : [];
+    const texts = partsOf(messages[0]).map(({ text }) => text);
     switch (agent) {
       case "locate":
         return locateReply(messages);

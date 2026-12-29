@@ -1,7 +1,7 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
-import { apiSchema, callModel, type Effort } from "./call-model";
+import { callModel } from "./call-model";
 import { RunStopped } from "./errors";
+import type { Effort, ModelMessage, ModelReply, TextPart } from "./model";
 import type { AgentContext } from "./ports";
 import type { AgentName } from "./types";
 
@@ -10,7 +10,7 @@ const ATTEMPTS = 2;
 export type AskOptions<T> = {
   agent: AgentName;
   system: string;
-  content: Anthropic.TextBlockParam[];
+  content: TextPart[];
   schema: z.ZodType<T>;
   maxTokens: number;
   effort?: Effort;
@@ -20,11 +20,10 @@ export type AskOptions<T> = {
 
 type Outcome<T> = { ok: true; value: T } | { ok: false; problem: string };
 
-function readAnswer<T>(reply: Anthropic.Message, { schema, check }: AskOptions<T>): Outcome<T> {
-  const text = reply.content.findLast((block) => block.type === "text")?.text ?? "";
+function readAnswer<T>(reply: ModelReply, { schema, check }: AskOptions<T>): Outcome<T> {
   let json: unknown;
   try {
-    json = JSON.parse(text);
+    json = JSON.parse(reply.text);
   } catch {
     return { ok: false, problem: "The answer was not valid JSON." };
   }
@@ -36,29 +35,27 @@ function readAnswer<T>(reply: Anthropic.Message, { schema, check }: AskOptions<T
 
 /** Asks for one structured answer, with a single second chance when it cannot be used. */
 export async function ask<T>(ctx: AgentContext, options: AskOptions<T>): Promise<T> {
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: options.content }];
+  const messages: ModelMessage[] = [{ role: "user", content: options.content }];
   let problem = "";
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const reply = await callModel(ctx, options.agent, {
-      max_tokens: options.maxTokens,
       system: options.system,
       messages,
-      output_config: {
-        effort: options.effort ?? "medium",
-        format: { type: "json_schema", schema: apiSchema(options.schema) },
-      },
+      maxTokens: options.maxTokens,
+      effort: options.effort ?? "medium",
+      answer: options.schema,
     });
-    if (reply.stop_reason !== "end_turn") {
+    if (reply.finish !== "done") {
       // The reply is incomplete, so it is dropped and the same request is sent again.
-      problem = `The answer ended early (${reply.stop_reason}).`;
+      problem = "The answer ended early.";
       continue;
     }
     const outcome = readAnswer(reply, options);
     if (outcome.ok) return outcome.value;
     problem = outcome.problem;
     messages.push(
-      { role: "assistant", content: reply.content },
+      { role: "assistant", reply },
       { role: "user", content: `${problem}\nSend the complete corrected answer.` },
     );
   }

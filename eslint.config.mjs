@@ -21,6 +21,7 @@ const eslintConfig = defineConfig([
               group: [
                 "next", "next/*", "react", "react/*", "react-dom", "react-dom/*",
                 "@/app/*", "@/components/*", "@/server/*", "@/providers/*",
+                "@anthropic-ai/*", "openai", "openai/*", "@google/*",
                 "**/app/*", "**/components/*", "**/server/*", "**/providers/*",
               ],
               message: "src/engine only depends on its ports.",

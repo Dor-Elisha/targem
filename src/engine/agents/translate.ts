@@ -1,8 +1,8 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { ask } from "../ask";
 import { coverageProblem } from "../coverage";
 import type { Glossary } from "../glossary";
+import type { TextPart } from "../model";
 import type { AgentContext } from "../ports";
 import { translatePrompt } from "../prompts/translate";
 import { renderAnalysis, renderCues, renderHebrew } from "../render";
@@ -23,15 +23,15 @@ const answerSchema = z.object({ cues: z.array(translatedCueSchema) });
 export type TranslatedCue = z.infer<typeof translatedCueSchema>;
 export type TranslationInput = { cues: AlignedCue[]; analysis: Analysis; glossary: Glossary };
 
-const text = (value: string): Anthropic.TextBlockParam => ({ type: "text", text: value });
+const text = (value: string): TextPart => ({ type: "text", text: value });
 
-export function contextBlocks({ analysis, glossary }: TranslationInput): Anthropic.TextBlockParam[] {
+export function contextBlocks({ analysis, glossary }: TranslationInput): TextPart[] {
   return [text(`Glossary:\n${JSON.stringify(glossary)}`), text(`Analysis:\n${renderAnalysis(analysis)}`)];
 }
 
 async function askForCues(
   ctx: AgentContext,
-  content: Anthropic.TextBlockParam[],
+  content: TextPart[],
   expected: number[],
   maxTokens: number,
 ): Promise<TranslatedCue[]> {
@@ -65,8 +65,8 @@ export async function translateScene(
     ...done.map((lines, i) => text(`Hebrew of scene ${i + 1}:\n${renderHebrew(lines)}`)),
   ];
   const content = [
-    ...shared.map((block, i): Anthropic.TextBlockParam =>
-      i === shared.length - 1 ? { ...block, cache_control: { type: "ephemeral" } } : block,
+    ...shared.map((block, i): TextPart =>
+      i === shared.length - 1 ? { ...block, endsSharedPrefix: true } : block,
     ),
     text(
       `Translate scene ${scene + 1}, cues ${range.first} to ${range.last}.\n<subtitle_data>\n${renderCues(cues)}\n</subtitle_data>`,

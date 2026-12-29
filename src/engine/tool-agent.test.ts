@@ -1,7 +1,7 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { textReply, toolReply, type FakeReply } from "@/providers/fakes";
+import type { ModelMessage, ToolResult } from "./model";
 import { testContext } from "@tests/fixtures/context";
 import { defineTool, runToolAgent } from "./tool-agent";
 
@@ -42,22 +42,22 @@ function setup(replies: FakeReply[]) {
 }
 
 /** The tool results in the last message of a request. */
-function resultsOf(messages: Anthropic.MessageParam[] | undefined): Anthropic.ToolResultBlockParam[] {
-  const content = messages?.at(-1)?.content;
-  return Array.isArray(content) ? content.flatMap((block) => (block.type === "tool_result" ? [block] : [])) : [];
+function resultsOf(messages: ModelMessage[] | undefined): ToolResult[] {
+  const last = messages?.at(-1);
+  return last?.role === "tools" ? last.results : [];
 }
 
 it("runs a tool, returns its result and ends with the submitted value", async () => {
   const { run, model, events } = setup([toolReply([search("harbor")]), toolReply([submit(7)])]);
   await expect(run()).resolves.toEqual({ id: 7 });
-  expect(resultsOf(model.calls[1]?.params.messages)).toMatchObject([{ content: "found harbor" }]);
+  expect(resultsOf(model.calls[1]?.request.messages)).toMatchObject([{ text: "found harbor" }]);
   expect(events).toContainEqual(expect.objectContaining({ type: "tool_call", tool: "search", isError: false }));
 });
 
 it("answers two calls in one message", async () => {
   const { run, model } = setup([toolReply([search("a"), search("b")]), toolReply([submit(7)])]);
   await run();
-  expect(resultsOf(model.calls[1]?.params.messages).map((r) => r.content)).toEqual(["found a", "found b"]);
+  expect(resultsOf(model.calls[1]?.request.messages).map((r) => r.text)).toEqual(["found a", "found b"]);
 });
 
 it.each([
@@ -67,19 +67,19 @@ it.each([
 ])("reports %s as an error and carries on", async (_, call) => {
   const { run, model } = setup([toolReply([call]), toolReply([submit(7)])]);
   await expect(run()).resolves.toEqual({ id: 7 });
-  expect(resultsOf(model.calls[1]?.params.messages)).toMatchObject([{ is_error: true }]);
+  expect(resultsOf(model.calls[1]?.request.messages)).toMatchObject([{ isError: true }]);
 });
 
 it("lets the agent correct a rejected submission", async () => {
   const { run, model } = setup([toolReply([submit(3)]), toolReply([submit(7)])]);
   await expect(run()).resolves.toEqual({ id: 7 });
-  expect(resultsOf(model.calls[1]?.params.messages)).toMatchObject([
-    { is_error: true, content: "There is no id 3" },
+  expect(resultsOf(model.calls[1]?.request.messages)).toMatchObject([
+    { isError: true, text: "There is no id 3" },
   ]);
 });
 
 it("does not run tools from a cut-off reply", async () => {
-  const { run, searched } = setup([toolReply([search("harbor")], "max_tokens")]);
+  const { run, searched } = setup([toolReply([search("harbor")], "cut_off")]);
   await expect(run()).rejects.toMatchObject({ reason: "bad_model_output" });
   expect(searched).toEqual([]);
 });
@@ -101,7 +101,7 @@ it("only ever appends to the conversation", async () => {
   const { run, model } = setup([toolReply([search("a")]), textReply("Hm"), toolReply([submit(3)]), toolReply([submit(7)])]);
   await run();
   model.calls.slice(1).forEach((call, i) => {
-    const previous = model.calls[i]?.params.messages ?? [];
-    expect(call.params.messages.slice(0, previous.length)).toEqual(previous);
+    const previous = model.calls[i]?.request.messages ?? [];
+    expect(call.request.messages.slice(0, previous.length)).toEqual(previous);
   });
 });

@@ -7,8 +7,9 @@ import { RunList } from "@/components/RunList";
 import { StartForm } from "@/components/StartForm";
 import { episodeName } from "@/engine/episode";
 import { countEpisodes } from "@/lib/invites";
+import { COMPANIES } from "@/server/model-choice";
 import { currentViewer, servicesFor, settings } from "@/server/services";
-import { isKeyMissing } from "@/server/settings";
+import { isKeyMissing, modelFor } from "@/server/settings";
 
 export default async function HomePage() {
   await connection();
@@ -16,6 +17,7 @@ export default async function HomePage() {
   const { runs, demo } = servicesFor(viewer);
   const isHosted = settings().access !== null;
   const needsKey = isKeyMissing(settings());
+  const ownModel = settings().mode === "live" && !isHosted ? modelFor(settings())?.model : undefined;
   const left = viewer.kind === "guest" ? Math.max(0, viewer.guest.episodes - viewer.guest.used) : null;
   return (
     <>
@@ -38,7 +40,8 @@ export default async function HomePage() {
         </p>
       )}
       <StartForm shortcut={demo && { label: episodeName(demo), series: demo.series }} canTranslate={left !== 0 && !needsKey} />
-      {needsKey && <KeyPanel />}
+      {ownModel && <p className="mt-3 text-sm text-muted">Translating with {ownModel}.</p>}
+      {needsKey && <KeyPanel companies={Object.values(COMPANIES)} />}
       <RunList runs={await runs.list()} />
       {viewer.kind === "visitor" && !viewer.hadInvite && (
         <AccessPanel title="Want to use it for real?" reason="Translating other episodes is locked.">

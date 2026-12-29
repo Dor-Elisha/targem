@@ -8,14 +8,20 @@ Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. 
 
 ## Run it
 
-Requires Node 22 and an [Anthropic API key](https://platform.claude.com/settings/keys).
+Requires Node 22 and an API key from one of these companies. A ChatGPT, Claude or Gemini subscription is not an API key.
+
+| Company | Setting | Model |
+|---|---|---|
+| [Anthropic](https://platform.claude.com/settings/keys) | `ANTHROPIC_API_KEY` | `claude-sonnet-5-6` |
+| [OpenAI](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` | `gpt-6.2-sol` |
+| [Google](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` | `gemini-helium` |
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Put your key in `ANTHROPIC_API_KEY` in `.env.local`, and start the app:
+Put your key next to its setting in `.env.local`, and start the app:
 
 ```bash
 npm run dev
@@ -23,7 +29,9 @@ npm run dev
 
 Open `http://127.0.0.1:3200`, choose an episode and download the file when the run ends. Finished files are also kept in `data/subtitles`, and an episode that is there is not translated again. Delete its file to start over.
 
-You pay Anthropic for what you use, and the app sets no limit. The dialogue is sent to Anthropic for translation. The finished files are not uploaded anywhere. The app answers only on your own computer.
+The app uses the company whose key it finds, in the order of the table. `TARGEM_MODEL` selects another model of that company. The prompts were written and tuned with Claude.
+
+You pay that company for what you use, and the app sets no limit. The dialogue is sent to it for translation. Google also has a free tier, with lower rate limits, and uses what is sent there to improve its products. The finished files are not uploaded anywhere. The app answers only on your own computer.
 
 ## Put it online
 
@@ -42,7 +50,7 @@ Finished files go to a private Stremio addon, which has to offer these routes:
 The app is built for Vercel, where a request may last five minutes at most:
 
 1. Import the repository as a project, and connect an Upstash Redis database to it.
-2. Add the settings from [`.env.example`](.env.example) to the production environment. Use a separate Anthropic key with a monthly limit.
+2. Add the settings from [`.env.example`](.env.example) to the production environment. A public address always uses Anthropic, because the cost cap needs known prices. Use a separate key with a monthly limit.
 3. Deploy, open `/admin` and create a link.
 
 If the key, the password or the address of the site is missing, the app shows only the demo.
@@ -65,7 +73,9 @@ flowchart LR
 | Check | Code | Verifies lines, characters and timing before anything is saved |
 | Save | Code | Stores the file, reads the copy back, compares it and updates the glossary |
 
-**Only one agent chooses its own actions.** Finding the right file needs judgment: the catalog and the subtitle library can disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](src/engine/tool-agent.ts), directly over the Anthropic SDK.
+**Only one agent chooses its own actions.** Finding the right file needs judgment: the catalog and the subtitle library can disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](src/engine/tool-agent.ts), without an agent framework.
+
+**The engine does not know which company it talks to.** Agents use a small message format of their own ([`model.ts`](src/engine/model.ts)), and one adapter for each company translates it to the official SDK. All three adapters pass [the same tests](src/providers/models.test.ts). Reasoning that a model sends back is returned to it unchanged, and OpenAI and Google are asked not to store the conversation.
 
 **Answers are checked, not trusted.** The agent can only choose a file it has listed and inspected. Each translation must cover every line exactly once. When an answer fails a check, the model is told what is wrong and gets one more try.
 
@@ -75,7 +85,7 @@ flowchart LR
 
 **Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can save a file.
 
-**Online, cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log. An answer that breaks off midway is counted at its highest possible price.
+**Online, cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log, when the prices of the model are known. An answer that breaks off midway is counted at its highest possible price.
 
 **Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own file.
 
@@ -94,13 +104,14 @@ npm run eval                                          # shows the number of case
 npm run eval -- --label new-prompt --yes              # runs them on the paid API
 npm run eval -- --label no-review --no-review --yes   # the same, without the review step
 npm run eval -- --label new-prompt --compare no-review
+npm run eval -- --label openai --provider openai --yes  # with another company, without a cost cap
 ```
 
 ## Code
 
 ```text
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
-src/providers/   Model, subtitle sources, finished files, storage in files or Redis, and fakes for tests
+src/providers/   Models, subtitle sources, finished files, storage in files or Redis, and fakes for tests
 src/server/      Settings, access, request checks, active runs and the demo replay
 src/workflows/   Runs that continue across requests
 src/recordings/  The event log of the run that the demo plays

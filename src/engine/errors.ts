@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { TokenUsage } from "./model";
 import type { StopReason } from "./types";
 
 /** Ends a run in an expected way. The message is written for the person using the app. */
@@ -16,7 +16,7 @@ export class RunStopped extends Error {
 export class ModelInterrupted extends RunStopped {
   constructor(
     message: string,
-    readonly usage: Anthropic.Usage,
+    readonly usage: TokenUsage,
   ) {
     super("provider_error", message);
     this.name = "ModelInterrupted";

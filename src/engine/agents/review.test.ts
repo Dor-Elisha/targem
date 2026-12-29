@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { textReply } from "@/providers/fakes";
 import type { ReviewIssue } from "@/engine/types";
+import { partsOf } from "@/engine/model";
 import { testContext } from "@tests/fixtures/context";
 import { alignedCues, analysisOf, glossary, hebrewFor } from "@tests/fixtures/episode";
 import { review } from "./review";
@@ -17,12 +18,12 @@ it("drops issues about cues that do not exist and reports the round once", async
 it("shows the plain Hebrew before anything else", async () => {
   const { ctx, model } = testContext({ review: [textReply({ issues: [] })] });
   await review(ctx, input, hebrewFor(1, 20), 1);
-  const content = model.calls[0]?.params.messages[0]?.content;
+  const content = partsOf(model.calls[0]?.request.messages[0]);
   expect(content).toMatchObject([
     { text: expect.stringContaining("#1 שורה 1\n#2 שורה 2") },
     { text: expect.stringContaining("מירה") },
     { text: expect.stringContaining("Scene 1") },
     { text: expect.stringContaining("<subtitle_data>") },
   ]);
-  expect(model.calls[0]?.params.max_tokens).toBe(32_000);
+  expect(model.calls[0]?.request.maxTokens).toBe(32_000);
 });

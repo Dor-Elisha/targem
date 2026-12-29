@@ -54,7 +54,7 @@ function run(...replies: FakeReply[]) {
   const test = testContext({ locate: replies });
   return { ...test, result: locate(test.ctx, library, { title: "Quiet Harbor", target }) };
 }
-const sentAt = (test: ReturnType<typeof run>, call: number) => JSON.stringify(test.model.calls[call]?.params.messages.at(-1));
+const sentAt = (test: ReturnType<typeof run>, call: number) => JSON.stringify(test.model.calls[call]?.request.messages.at(-1));
 
 it("keeps the Stremio episode apart from the one in the subtitle library", async () => {
   const { result } = run(toolReply(look), toolReply(inspect("good")), toolReply([choice()]));
@@ -130,7 +130,7 @@ function locateWith(...references: FakeSubtitle[]) {
 it("does not use a reference from another episode, but tells the agent how badly it fits", async () => {
   const test = locateWith(subtitle("wrong", "jpn", toSrt(unrelated)));
   expect((await test.result).refs).toEqual({});
-  expect(JSON.stringify(test.model.calls[2]?.params.messages.at(-1))).toMatch(/jpn \d+%/);
+  expect(JSON.stringify(test.model.calls[2]?.request.messages.at(-1))).toMatch(/jpn \d+%/);
 });
 
 it("tries the next file when the first one is broken or belongs to another episode", async () => {
@@ -146,7 +146,7 @@ it("tries the next file when the first one is broken or belongs to another episo
 it("tells the agent what the catalog knows about the episode", async () => {
   const test = run(toolReply(look), toolReply(inspect("good")), toolReply([choice()]));
   await test.result;
-  const request = JSON.stringify(test.model.calls[0]?.params.messages[0]);
+  const request = JSON.stringify(test.model.calls[0]?.request.messages[0]);
   for (const fact of ["Quiet Harbor", imdb, "The Lamp", "2025-01-05"]) expect(request).toContain(fact);
 });
 

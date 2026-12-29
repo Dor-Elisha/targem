@@ -17,12 +17,11 @@ it("returns the parsed value and reports the call", async () => {
   const { ctx, model, events } = testContext({ analyze: [textReply({ answer: 4 })] });
   await expect(ask(ctx, options)).resolves.toEqual({ answer: 4 });
   expect(events).toEqual([expect.objectContaining({ type: "model_call", agent: "analyze", outputTokens: 200 })]);
-  expect(model.calls[0]?.params.output_config).toMatchObject({ effort: "medium", format: { type: "json_schema" } });
+  expect(model.calls[0]?.request).toMatchObject({ effort: "medium", answer: schema });
 });
 
 it.each([
-  ["a cut-off reply", textReply({ answer: 1 }, "max_tokens")],
-  ["a schema failure", textReply("", "schema_enforcement_failed")],
+  ["a cut-off reply", textReply({ answer: 1 }, "cut_off")],
   ["invalid JSON", textReply("{")],
   ["the wrong shape", textReply({ answer: "four" })],
 ])("retries once after %s", async (_, bad) => {
@@ -42,11 +41,11 @@ it("tells the model what the check found", async () => {
   const { ctx, model } = testContext({ analyze: [textReply({ answer: 5 }), textReply({ answer: 4 })] });
   const check = (value: { answer: number }) => (value.answer === 4 ? null : "Cue 5 does not exist");
   await expect(ask(ctx, { ...options, check })).resolves.toEqual({ answer: 4 });
-  expect(JSON.stringify(model.calls[1]?.params.messages)).toContain("Cue 5 does not exist");
+  expect(JSON.stringify(model.calls[1]?.request.messages)).toContain("Cue 5 does not exist");
 });
 
 it("does not retry a refusal", async () => {
-  const { ctx, model } = testContext({ analyze: [textReply("", "refusal")] });
+  const { ctx, model } = testContext({ analyze: [textReply("", "refused")] });
   await expect(ask(ctx, options)).rejects.toMatchObject({ reason: "refused" });
   expect(model.calls).toHaveLength(1);
 });

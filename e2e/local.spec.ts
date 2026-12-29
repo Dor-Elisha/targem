@@ -14,7 +14,8 @@ test("explains how to add a key, without a demo or anyone to ask", async ({ page
     }),
   );
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Add your API key to translate" })).toContainText("ANTHROPIC_API_KEY");
+  const panel = page.getByRole("region", { name: "Add your API key to translate" });
+  for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"]) await expect(panel).toContainText(name);
   await expect(page.getByRole("main")).not.toContainText(/demo|contact|invite|stremio/i);
 
   await page.getByRole("combobox", { name: "Series" }).fill("quiet");
@@ -27,7 +28,9 @@ test("names the missing setting when a run is asked for anyway", async ({ reques
   const data = { title: "Quiet Harbor", target: { imdb: "tt0000001", season: 1, episode: 1 } };
   const response = await request.post("/api/runs", { data, headers: { origin: baseURL } });
   expect(response.status()).toBe(500);
-  expect(await response.json()).toEqual({ error: "Missing settings: ANTHROPIC_API_KEY. Add them to .env.local and restart." });
+  expect(await response.json()).toEqual({
+    error: "No API key. Add ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY to .env.local and restart.",
+  });
 });
 
 test("has nothing to manage", async ({ request }) => {

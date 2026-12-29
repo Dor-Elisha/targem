@@ -207,7 +207,7 @@ it("sends blocking file errors back once", async () => {
   const script = everything({ translate: [withNiqqud, scene2, fixed(2, "שלום")] });
   const { record, model } = await run((await create()).id, script);
   expect(record.status).toBe("uploaded");
-  expect(JSON.stringify(model.calls.at(-1)?.params.messages)).toContain("niqqud");
+  expect(JSON.stringify(model.calls.at(-1)?.request.messages)).toContain("niqqud");
   expect(record.summary?.uncertain).toMatchObject([{ cue: 2 }]);
 });
 
@@ -279,7 +279,7 @@ it("continues with a higher cap, counting what was already spent", async () => {
   await runs.save({ ...first.record, capUsd: 3 });
   const second = await run(id, everything({ locate: [] }));
   expect(second.record.status).toBe("uploaded");
-  const costs = [...first.events, ...second.events].flatMap((e) => (e.type === "model_call" ? [e.costUsd] : []));
+  const costs = [...first.events, ...second.events].flatMap((e) => (e.type === "model_call" ? [e.costUsd ?? 0] : []));
   expect(second.record.spentUsd).toBeCloseTo(costs.reduce((a, b) => a + b, 0));
 });
 
