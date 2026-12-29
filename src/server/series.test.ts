@@ -28,19 +28,19 @@ it.each(["", "%20a%20", "a".repeat(101)])("does not search for %j", async (query
   expect(suggestSeries).not.toHaveBeenCalled();
 });
 
-it("lists seasons with what is in the cloud", async () => {
+it("lists seasons with what is already translated", async () => {
   const uploaded = async () => [{ imdb: "tt1000001", season: 1, episode: 1, title: "" }];
-  const response = await seasonsResponse(get("/"), local, "tt1000001", { catalog, listUploaded: uploaded });
+  const response = await seasonsResponse(get("/"), local, "tt1000001", { catalog, listFinished: uploaded });
   await expect(response.json()).resolves.toEqual({
-    seasons: [{ season: 1, episodes: [{ episode: 1, name: "The Lamp", blockedBy: "cloud" }] }],
-    isCloudChecked: true,
+    seasons: [{ season: 1, episodes: [{ episode: 1, name: "The Lamp", blockedBy: "finished" }] }],
+    isLibraryChecked: true,
   });
 });
 
-it("still lists seasons when the cloud cannot be read", async () => {
+it("still lists seasons when the library cannot be read", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  const response = await seasonsResponse(get("/"), local, "tt1000001", { catalog, listUploaded: offline });
-  await expect(response.json()).resolves.toMatchObject({ seasons: [{ season: 1 }], isCloudChecked: false });
+  const response = await seasonsResponse(get("/"), local, "tt1000001", { catalog, listFinished: offline });
+  await expect(response.json()).resolves.toMatchObject({ seasons: [{ season: 1 }], isLibraryChecked: false });
   log.mockRestore();
 });
 
@@ -49,7 +49,7 @@ it("explains a catalog that does not answer, without details", async () => {
   const broken = { suggestSeries: offline, listAllEpisodes: offline };
   for (const response of [
     await suggestionsResponse(get("/api/series?q=quiet"), local, broken),
-    await seasonsResponse(get("/"), local, "tt1000001", { catalog: broken, listUploaded: nothing }),
+    await seasonsResponse(get("/"), local, "tt1000001", { catalog: broken, listFinished: nothing }),
   ]) {
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toEqual({ error: "The series catalog is not responding" });
@@ -59,12 +59,12 @@ it("explains a catalog that does not answer, without details", async () => {
 
 it("refuses other hosts and ids that are not from IMDb", async () => {
   expect((await suggestionsResponse(get("/api/series?q=quiet", "evil.example"), local, catalog)).status).toBe(403);
-  expect((await seasonsResponse(get("/", "evil.example"), local, "tt1000001", { catalog, listUploaded: nothing })).status).toBe(403);
-  expect((await seasonsResponse(get("/"), local, "../x", { catalog, listUploaded: nothing })).status).toBe(404);
+  expect((await seasonsResponse(get("/", "evil.example"), local, "tt1000001", { catalog, listFinished: nothing })).status).toBe(403);
+  expect((await seasonsResponse(get("/"), local, "../x", { catalog, listFinished: nothing })).status).toBe(404);
 });
 
 it("offers only the recorded episode in the demo", async () => {
   const demo = { title: "", target: { imdb: "tt1000009", season: 1, episode: 1 }, series: suggestion };
-  const response = await seasonsResponse(get("/"), { mode: "demo", access: null }, "tt1000001", { catalog, listUploaded: nothing, demo });
+  const response = await seasonsResponse(get("/"), { mode: "demo", access: null }, "tt1000001", { catalog, listFinished: nothing, demo });
   await expect(response.json()).resolves.toMatchObject({ seasons: [{ episodes: [{ blockedBy: "demo" }] }] });
 });

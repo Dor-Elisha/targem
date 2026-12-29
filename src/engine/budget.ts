@@ -4,7 +4,7 @@ import { RunStopped } from "./errors";
 /** US dollars for each million tokens of claude-sonnet-5-6. */
 const PRICE = { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 };
 
-/** The most a run may spend. The owner continues past it by resuming, which adds the same amount again. */
+/** The most a run may spend on a public address. The owner continues past it by resuming, which adds the same amount again. */
 export const RUN_CAP_USD = 3;
 
 /** Hebrew and Japanese take more tokens per character than English, so assume few characters each. */
@@ -20,12 +20,12 @@ export function costUsd(usage: Anthropic.Usage): number {
   );
 }
 
-/** Keeps a run under its spending cap by checking the worst case before each call. */
+/** Counts what a run spends. With a cap, it keeps the run under it by checking the worst case before each call. */
 export class Budget {
   #spentUsd: number;
 
   constructor(
-    readonly capUsd: number,
+    readonly capUsd: number | null,
     spentUsd = 0,
   ) {
     this.#spentUsd = spentUsd;
@@ -36,6 +36,7 @@ export class Budget {
   }
 
   reserve(inputChars: number, maxTokens: number): void {
+    if (this.capUsd === null) return;
     const inputTokens = inputChars / CHARS_PER_TOKEN;
     const worstCase = (inputTokens * PRICE.cacheWrite + maxTokens * PRICE.output) / 1_000_000;
     if (this.#spentUsd + worstCase > this.capUsd) {

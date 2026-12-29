@@ -8,11 +8,11 @@ import { currentViewer, servicesFor, settings } from "@/server/services";
 export async function GET(request: Request, { params }: RouteContext<"/api/subtitles/[imdb]/[season]/[episode]">) {
   if (!isAllowedHost(request, settings())) return new Response(null, { status: 403 });
   const target = episodeParams.safeParse(await params);
-  const { addon, listUploaded } = servicesFor(await currentViewer());
-  if (!addon || !target.success) return new Response("Not found", { status: 404 });
+  const { library, listFinished } = servicesFor(await currentViewer());
+  if (!library || !target.success) return new Response("Not found", { status: 404 });
   try {
-    const entry = (await listUploaded()).find((uploaded) => isSameEpisode(uploaded, target.data));
-    const text = entry && (await addon.read(entry));
+    const entry = (await listFinished()).find((finished) => isSameEpisode(finished, target.data));
+    const text = entry && (await library.read(entry));
     if (!text) return new Response("Not found", { status: 404 });
     return new Response(text, {
       headers: {

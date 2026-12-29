@@ -24,7 +24,7 @@ async function start(page: Page, episode: number) {
 
 test("translates an episode and explains what happened", async ({ page }) => {
   await start(page, 2);
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   await expect(page.getByRole("heading", { name: "Quiet Harbor S01E02" })).toBeVisible();
 
   const corrections = page.getByRole("region", { name: "Corrections" });
@@ -44,7 +44,7 @@ test("translates an episode and explains what happened", async ({ page }) => {
   await expect(page.getByRole("main")).not.toContainText(money);
 
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Quiet Harbor S01E02/ })).toContainText("Uploaded");
+  await expect(page.getByRole("link", { name: /Quiet Harbor S01E02/ })).toContainText("Ready");
   await expect(page.getByRole("main")).not.toContainText(money);
 });
 
@@ -74,11 +74,11 @@ test("offers the seasons and episodes that exist", async ({ page }) => {
   await expect(search(page)).toHaveValue("");
 });
 
-test("marks an episode that is already in the cloud", async ({ page }) => {
+test("marks an episode that is already translated", async ({ page }) => {
   await start(page, 1);
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   await choose(page);
-  await expect(episodes(page).getByRole("option", { name: /^1\b.*In the cloud/ })).toHaveCount(1);
+  await expect(episodes(page).getByRole("option", { name: /^1\b.*Already translated/ })).toHaveCount(1);
   await expect(episodes(page)).not.toHaveValue("1");
 
   await episodes(page).selectOption("1");
@@ -86,6 +86,13 @@ test("marks an episode that is already in the cloud", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download subtitles" }).click();
   expect((await download).suggestedFilename()).toBe("Quiet.Harbor.S01E01.he.srt");
+});
+
+test("only offers a file on a private computer, not an addon", async ({ page }) => {
+  await start(page, 9);
+  await expect(status(page)).toHaveText("Ready");
+  await expect(page.getByRole("link", { name: "Download subtitles" })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(/stremio|addon|upload/i);
 });
 
 test("stops with the agent's explanation, and can be resumed", async ({ page }) => {
@@ -96,17 +103,17 @@ test("stops with the agent's explanation, and can be resumed", async ({ page }) 
   await expect(page.getByRole("main")).not.toContainText(money);
 });
 
-test("says when an episode reached the cloud in the meantime, without calling the model", async ({ page }) => {
+test("says when an episode was translated in the meantime, without calling the model", async ({ page }) => {
   const other = await page.context().newPage();
   await choose(other);
   await episodes(other).selectOption("3");
 
   await start(page, 3);
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   await translate(other).click();
   await other.waitForURL(/\/runs\//);
-  await expect(status(other)).toHaveText("Already uploaded");
-  await expect(other.getByText("Quiet Harbor S01E03 is already in the cloud.")).toBeVisible();
+  await expect(status(other)).toHaveText("Already translated");
+  await expect(other.getByText("Quiet Harbor S01E03 is already translated.")).toBeVisible();
   await expect(other.getByTestId("model-call")).toHaveCount(0);
   await expect(other.getByRole("button", { name: "Resume" })).toHaveCount(0);
 });
@@ -122,7 +129,7 @@ test("shows every event once after a reload, and refuses a second run", async ({
   await expect(second.getByRole("link", { name: "Open the active run" })).toBeVisible();
 
   await page.reload();
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   await page.getByText("Locate", { exact: true }).click();
   const calls = page.getByTestId("step-locate").getByTestId("model-call");
   await expect(calls).toHaveCount(4);
@@ -151,7 +158,7 @@ test("works with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/runs\//);
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   await page.getByTestId("step-locate").locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("step-locate").getByTestId("model-call").first()).toBeVisible();
@@ -163,7 +170,7 @@ test("fits a phone without scrolling sideways", async ({ page }) => {
   await choose(page);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await start(page, 7);
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   for (const summary of await page.locator("summary").all()) await summary.click();
   expect(await overflow()).toBeLessThanOrEqual(0);
   await page.goto("/");

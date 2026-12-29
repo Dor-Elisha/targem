@@ -1,5 +1,4 @@
-import { randomBytes } from "node:crypto";
-import { appendFile, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
 import { RunStopped } from "@/engine/errors";
@@ -7,24 +6,19 @@ import { glossarySchema, type Glossary } from "@/engine/glossary";
 import type { GlossaryStore, RunStore } from "@/engine/ports";
 import { runRecordSchema, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
+import { isMissing, replaceFile } from "./files";
 import { parseJson, safe, SAFE_NAME } from "./stored-json";
 
 async function readIfExists(file: string): Promise<string | null> {
   try {
     return await readFile(file, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (isMissing(error)) return null;
     throw error;
   }
 }
 
-/** Replaces the file in one move, so a crash never leaves half of it. */
-async function writeJson(file: string, value: unknown): Promise<void> {
-  const temporary = `${file}.${randomBytes(4).toString("hex")}.tmp`;
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`);
-  await rename(temporary, file);
-}
+const writeJson = (file: string, value: unknown) => replaceFile(file, `${JSON.stringify(value, null, 2)}\n`);
 
 /** Keeps every run in its own folder: the record, the result of each step and a log of events. */
 export class FileRunStore implements RunStore {

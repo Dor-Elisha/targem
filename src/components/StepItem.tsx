@@ -13,7 +13,7 @@ export const stepNames: Record<StepProgress["name"], string> = {
   translate: "Translate",
   review: "Review",
   check: "Check",
-  publish: "Publish",
+  publish: "Save",
 };
 
 function ActivityRow({ activity }: { activity: Activity }) {

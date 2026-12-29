@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { AccessPanel } from "@/components/AccessPanel";
+import { KeyPanel } from "@/components/KeyPanel";
 import { LockedButton } from "@/components/LockedButton";
 import { RunList } from "@/components/RunList";
 import { StartForm } from "@/components/StartForm";
 import { episodeName } from "@/engine/episode";
 import { countEpisodes } from "@/lib/invites";
 import { currentViewer, servicesFor, settings } from "@/server/services";
+import { isKeyMissing } from "@/server/settings";
 
 export default async function HomePage() {
   await connection();
   const viewer = await currentViewer();
   const { runs, demo } = servicesFor(viewer);
+  const isHosted = settings().access !== null;
+  const needsKey = isKeyMissing(settings());
   const left = viewer.kind === "guest" ? Math.max(0, viewer.guest.episodes - viewer.guest.used) : null;
   return (
     <>
@@ -19,21 +23,22 @@ export default async function HomePage() {
       <p className="mt-2 text-muted">
         {demo
           ? `This is a demo. It replays a real translation of ${episodeName(demo)} in about 40 seconds instead of 4 minutes. Nothing new is translated or uploaded.`
-          : "Search for a series and choose an episode. The subtitles appear in Stremio when the run ends."}
+          : `Search for a series and choose an episode. When the run ends, ${isHosted ? "the subtitles appear in Stremio" : "you can download the subtitles"}.`}
       </p>
       {viewer.kind === "guest" && left !== null && (
         <p className="mt-2 font-medium">
           {left} of {countEpisodes(viewer.guest.episodes)} left
         </p>
       )}
-      {viewer.kind === "owner" && settings().access && (
+      {viewer.kind === "owner" && isHosted && (
         <p className="mt-2">
           <Link href="/admin" className="inline-flex min-h-11 items-center text-accent underline underline-offset-4">
             Manage access
           </Link>
         </p>
       )}
-      <StartForm shortcut={demo && { label: episodeName(demo), series: demo.series }} canTranslate={left !== 0} />
+      <StartForm shortcut={demo && { label: episodeName(demo), series: demo.series }} canTranslate={left !== 0 && !needsKey} />
+      {needsKey && <KeyPanel />}
       <RunList runs={await runs.list()} />
       {viewer.kind === "visitor" && !viewer.hadInvite && (
         <AccessPanel title="Want to use it for real?" reason="Translating other episodes is locked.">

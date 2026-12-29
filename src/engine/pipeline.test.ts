@@ -2,7 +2,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, expect, it } from "vitest";
-import { FakeAddon, FakeModel, FakeSource, textReply, toolReply, type FakeReply } from "@/providers/fakes";
+import { FakeLibrary, FakeModel, FakeSource, textReply, toolReply, type FakeReply } from "@/providers/fakes";
+import { FileLibrary } from "@/providers/file-library";
 import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { toSrt } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, hebrewFor } from "@tests/fixtures/episode";
@@ -49,18 +50,18 @@ const locateReplies: FakeReply[] = [
 
 let runs: FileRunStore;
 let glossaries: FileGlossaryStore;
-let addon: FakeAddon;
+let library: FakeLibrary;
 let waits: number[];
 
 beforeEach(async () => {
   const root = await mkdtemp(path.join(tmpdir(), "targem-"));
   runs = new FileRunStore(root);
   glossaries = new FileGlossaryStore(root);
-  addon = new FakeAddon();
+  library = new FakeLibrary();
   waits = [];
 });
 
-const library = new FakeSource({
+const subtitles = new FakeSource({
   series: [],
   episodes: [{ imdb, season: 2, episode: 1, name: "The Lamp", released: null }],
   subtitles: [
@@ -78,7 +79,7 @@ async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) 
   const model = new FakeModel(script);
   const { length } = await runs.events(id);
   const wait = async (ms: number) => void waits.push(ms);
-  const deps = { model, source: library, addon, runs, glossaries, wait };
+  const deps = { model, source: subtitles, library, runs, glossaries, wait };
   const record = await runPipeline(deps, id);
   const events: RunEvent[] = await runs.events(id, length);
   const agents = model.calls.map((call) => call.agent);
@@ -107,9 +108,9 @@ it("translates, uploads once, verifies and learns the new terms", async () => {
     added: ["tide bell: פעמון הגאות"],
   });
   expect(Object.keys(record.promptVersions)).toEqual(["locate", "analyze", "translate", "review"]);
-  expect(addon.uploads).toHaveLength(1);
-  expect(addon.uploads[0]).toMatchObject({ ...target, title: "Quiet Harbor" });
-  expect(addon.uploads[0]?.srt).toContain("שורה 20");
+  expect(library.saves).toHaveLength(1);
+  expect(library.saves[0]).toMatchObject({ ...target, title: "Quiet Harbor" });
+  expect(library.saves[0]?.srt).toContain("שורה 20");
   expect((await glossaries.load(imdb, "")).terms).toMatchObject([{ source: "tide bell", approved: false }]);
 
   expect(await runs.get(id)).toEqual(record);
@@ -125,8 +126,19 @@ it("translates, uploads once, verifies and learns the new terms", async () => {
   expect(events.at(-1)).toMatchObject({ type: "finished" });
 });
 
-it("fails before any model call when the addon does not answer", async () => {
-  addon.listError = new RunStopped("provider_error", "The addon rejected the password.");
+it("leaves a file on this computer when the library is a folder", async () => {
+  const files = new FileLibrary(await mkdtemp(path.join(tmpdir(), "targem-")));
+  const deps = { source: subtitles, library: files, runs, glossaries, wait: async () => undefined };
+  const first = await runPipeline({ ...deps, model: new FakeModel(everything()) }, (await create()).id);
+  expect(first.status).toBe("uploaded");
+  await expect(files.read(target)).resolves.toContain("שורה 20");
+
+  const again = await runPipeline({ ...deps, model: new FakeModel({}) }, (await create()).id);
+  expect(again.stop?.reason).toBe("already_uploaded");
+});
+
+it("fails before any model call when the library does not answer", async () => {
+  library.listError = new RunStopped("provider_error", "The addon rejected the password.");
   const { record, model, events } = await run((await create()).id, everything());
   expect(record).toMatchObject({ status: "stopped", stop: { message: "The addon rejected the password." } });
   expect(model.calls).toEqual([]);
@@ -134,11 +146,11 @@ it("fails before any model call when the addon does not answer", async () => {
 });
 
 it("does not call the model for an episode that is already uploaded", async () => {
-  addon.files.set("tt1000001:2:1", "old");
+  library.files.set("tt1000001:2:1", "old");
   const { record, agents } = await run((await create()).id, everything());
-  expect(record.stop).toEqual({ reason: "already_uploaded", message: "Quiet Harbor S02E01 is already in the cloud." });
+  expect(record.stop).toEqual({ reason: "already_uploaded", message: "Quiet Harbor S02E01 is already translated." });
   expect(agents).toEqual([]);
-  expect(addon.uploads).toEqual([]);
+  expect(library.saves).toEqual([]);
 });
 
 it("does not count Japanese as missing for a series made in English", async () => {
@@ -149,12 +161,12 @@ it("does not count Japanese as missing for a series made in English", async () =
 
 it("does not overwrite an episode that was uploaded while it was working", async () => {
   const uploadMeanwhile = () => {
-    addon.files.set("tt1000001:2:1", "other");
+    library.files.set("tt1000001:2:1", "other");
     return noIssues;
   };
   const { record } = await run((await create()).id, everything({ review: [uploadMeanwhile] }));
   expect(record.stop?.reason).toBe("already_uploaded");
-  expect(addon.uploads).toEqual([]);
+  expect(library.saves).toEqual([]);
 });
 
 it("fixes what the review found and reviews again", async () => {
@@ -166,7 +178,7 @@ it("fixes what the review found and reviews again", async () => {
   expect(record.summary?.uncertain).toEqual([]);
   expect(agents.filter((agent) => agent === "review")).toHaveLength(2);
   expect(events).toContainEqual(expect.objectContaining({ type: "fix", cue: 4, before: ["שורה 4"], after: ["שורה טובה"] }));
-  expect(addon.uploads[0]?.srt).toContain("שורה טובה");
+  expect(library.saves[0]?.srt).toContain("שורה טובה");
 });
 
 it("stops reviewing after two rounds and lists the last fixes as uncertain", async () => {
@@ -203,7 +215,7 @@ it("does not upload a file that still has errors", async () => {
   const script = everything({ translate: [withNiqqud, scene2, fixed(2, "שָׁלוֹם")] });
   const { record } = await run((await create()).id, script);
   expect(record.stop).toMatchObject({ reason: "file_errors", message: expect.stringContaining("cue 2: niqqud") });
-  expect(addon.uploads).toEqual([]);
+  expect(library.saves).toEqual([]);
 });
 
 it("continues from the last finished scene", async () => {
@@ -225,31 +237,31 @@ it("does not repeat a finished review round", async () => {
   await run(id, everything({ translate: [scene1, scene2, fixed(4, "טוב")], review: [textReply({ issues: [issue(4)] }), crash] }));
   const second = await run(id, { review: [noIssues] });
   expect(second.agents).toEqual(["review"]);
-  expect(addon.uploads[0]?.srt).toContain("טוב");
+  expect(library.saves[0]?.srt).toContain("טוב");
 });
 
 it("recognises its own upload after a crash", async () => {
   const { id } = await create();
-  addon.uploadError = crash;
+  library.saveError = crash;
   const first = await run(id, everything());
   expect(first.record).toMatchObject({ status: "stopped", uploadStarted: true });
-  expect(addon.files.has("tt1000001:2:1")).toBe(true);
+  expect(library.files.has("tt1000001:2:1")).toBe(true);
 
-  addon.uploadError = null;
+  library.saveError = null;
   const second = await run(id, {});
   expect(second.record.status).toBe("uploaded");
   expect(second.agents).toEqual([]);
 });
 
-it("waits for the addon to serve the new file", async () => {
-  addon.staleReads = 2;
+it("waits for the library to serve the new file", async () => {
+  library.staleReads = 2;
   const { record } = await run((await create()).id, everything());
   expect(record.status).toBe("uploaded");
   expect(waits).toEqual([10_000, 10_000]);
 });
 
 it("does not claim success, or learn terms, when the copy never matches", async () => {
-  addon.staleReads = 6;
+  library.staleReads = 6;
   const { record } = await run((await create()).id, everything());
   expect(record.stop).toMatchObject({ reason: "provider_error", message: expect.stringContaining("does not match") });
   expect(waits).toHaveLength(5);
@@ -277,7 +289,7 @@ async function runInSlices(id: string, script: Partial<Record<AgentName, FakeRep
   const callsPerSlice: number[] = [];
   for (let isFirst = true; ; isFirst = false) {
     const before = model.calls.length;
-    const deps = { model, source: library, addon, runs, glossaries, wait: async () => undefined };
+    const deps = { model, source: subtitles, library, runs, glossaries, wait: async () => undefined };
     const { run, isDone } = await advanceRun(deps, id, { isFirst });
     callsPerSlice.push(model.calls.length - before);
     if (isDone) return { record: run, callsPerSlice };
@@ -296,14 +308,14 @@ const withoutTimes = (events: RunEvent[]) =>
 it("gives the same result in slices as in one go", async () => {
   const whole = await create();
   const { record } = await run(whole.id, withOneFix());
-  const uploaded = addon.uploads[0]?.srt;
-  addon.files.clear();
+  const uploaded = library.saves[0]?.srt;
+  library.files.clear();
   await glossaries.save({ imdb, title: "Quiet Harbor", characters: [], terms: [] });
 
   const sliced = await create();
   const result = await runInSlices(sliced.id, withOneFix());
   expect(result.record).toEqual({ ...record, id: sliced.id, createdAt: sliced.createdAt });
-  expect(addon.uploads[1]?.srt).toBe(uploaded);
+  expect(library.saves[1]?.srt).toBe(uploaded);
   expect(withoutTimes(await runs.events(sliced.id))).toEqual(withoutTimes(await runs.events(whole.id)));
 });
 
@@ -313,10 +325,10 @@ it("does one saved piece of work in each slice", async () => {
   expect(callsPerSlice).toEqual([3, 1, 1, 1, 1, 1, 1, 0, 0, 0]);
 });
 
-it("asks the addon for its list only at the start and before publishing", async () => {
+it("asks the library for its list only at the start and before publishing", async () => {
   let lists = 0;
-  const list = addon.list.bind(addon);
-  addon.list = () => {
+  const list = library.list.bind(library);
+  library.list = () => {
     lists++;
     return list();
   };
@@ -330,7 +342,7 @@ it("does nothing when a slice arrives after the run ended", async () => {
   const stopped = await runs.get(id);
   const events = await runs.events(id);
 
-  const deps = { model: new FakeModel({}), source: library, addon, runs, glossaries, wait: async () => undefined };
+  const deps = { model: new FakeModel({}), source: subtitles, library, runs, glossaries, wait: async () => undefined };
   expect(await advanceRun(deps, id, { isFirst: false })).toEqual({ run: stopped, isDone: true });
   expect(await runs.events(id)).toEqual(events);
 });

@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { RUN_CAP_USD } from "@/engine/budget";
 import type { Episode } from "@/engine/episode";
 import { newRun } from "@/engine/new-run";
 import { advanceRun } from "@/engine/pipeline";
@@ -26,6 +25,8 @@ type Options = {
   access: Access;
   kv: Kv;
   createDeps: () => EngineDeps;
+  /** The most one run may spend before its owner has to agree to more. Null for no limit. */
+  capUsd: number | null;
   /** Gets `advance` called until the run is done, without waiting for it. */
   launch: (runId: string, attempt: string) => Promise<void>;
 };
@@ -59,7 +60,7 @@ export class RunManager {
       return run && canSee(run) ? run : null;
     };
     return {
-      start: (episode) => this.begin(newRun(episode, idOf(person)), person),
+      start: (episode) => this.begin(newRun(episode, { startedBy: idOf(person), capUsd: this.options.capUsd }), person),
       resume: async (id) => this.resume(await find(id), person),
       get: async (id) => {
         const run = await find(id);
@@ -92,7 +93,8 @@ export class RunManager {
     if (!run || run.status === "uploaded") return refuse("This run cannot be resumed");
     const isOverLimit = run.stop?.reason === "budget";
     if (isOverLimit && person.kind === "guest") return refuse("This episode needs more work than one run allows");
-    const capUsd = isOverLimit ? run.spentUsd + RUN_CAP_USD : run.capUsd;
+    const { capUsd: limit } = this.options;
+    const capUsd = limit === null ? null : isOverLimit ? run.spentUsd + limit : run.capUsd;
     return this.begin({ ...run, capUsd, status: "running", stop: null }, person);
   }
 

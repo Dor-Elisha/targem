@@ -24,7 +24,7 @@ it("lists what is already uploaded", async () => {
 
 it("uploads with a readable file name", async () => {
   const { addon, requests } = addonWith({ [`${url}/api/upload`]: jsonResponse({ ok: true }) });
-  await addon.upload({ ...ref, title: "Quiet Harbor!", srt: "text", kitsuId: "501" });
+  await addon.save({ ...ref, title: "Quiet Harbor!", srt: "text", kitsuId: "501" });
   expect(bodyOf(requests[0]?.init)).toEqual({
     password,
     ...ref,

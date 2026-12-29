@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+
+// A fresh copy on someone's computer, before a key was added.
+const baseURL = "http://127.0.0.1:3204";
+test.use({ baseURL });
+
+test("explains how to add a key, without a demo or anyone to ask", async ({ page }) => {
+  await page.route("**/api/series?*", (route) =>
+    route.fulfill({ json: [{ imdb: "tt0000001", name: "Quiet Harbor", year: "2024", poster: null }] }),
+  );
+  await page.route("**/api/series/tt*", (route) =>
+    route.fulfill({
+      json: { seasons: [{ season: 1, episodes: [{ episode: 1, name: "The Lamp", blockedBy: null }] }], isLibraryChecked: true },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Add your API key to translate" })).toContainText("ANTHROPIC_API_KEY");
+  await expect(page.getByRole("main")).not.toContainText(/demo|contact|invite|stremio/i);
+
+  await page.getByRole("combobox", { name: "Series" }).fill("quiet");
+  await page.getByRole("option", { name: "Quiet Harbor" }).click();
+  await expect(page.getByLabel("Episode")).toHaveValue("1");
+  await expect(page.getByRole("button", { name: "Translate" })).toBeDisabled();
+});
+
+test("names the missing setting when a run is asked for anyway", async ({ request }) => {
+  const data = { title: "Quiet Harbor", target: { imdb: "tt0000001", season: 1, episode: 1 } };
+  const response = await request.post("/api/runs", { data, headers: { origin: baseURL } });
+  expect(response.status()).toBe(500);
+  expect(await response.json()).toEqual({ error: "Missing settings: ANTHROPIC_API_KEY. Add them to .env.local and restart." });
+});
+
+test("has nothing to manage", async ({ request }) => {
+  expect((await request.get("/admin")).status()).toBe(404);
+});

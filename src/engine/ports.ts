@@ -36,14 +36,14 @@ export interface SubtitleSource {
   download(file: SubtitleFile): Promise<string>;
 }
 
-export type AddonEntry = EpisodeRef & { title: string };
+export type LibraryEntry = EpisodeRef & { title: string };
 
-export interface Addon {
-  list(): Promise<AddonEntry[]>;
-  upload(entry: AddonEntry & { srt: string; kitsuId: string | null }): Promise<void>;
+/** Where finished files are kept: a folder on this computer, or a Stremio addon. */
+export interface Library {
+  list(): Promise<LibraryEntry[]>;
+  save(entry: LibraryEntry & { srt: string; kitsuId: string | null }): Promise<void>;
   read(ref: EpisodeRef): Promise<string | null>;
 }
-
 
 export interface RunStore {
   get(id: string): Promise<RunRecord | null>;
@@ -67,7 +67,7 @@ export interface GlossaryStore {
 export type EngineDeps = {
   model: ModelClient;
   source: SubtitleSource;
-  addon: Addon;
+  library: Library;
   runs: RunStore;
   glossaries: GlossaryStore;
   wait: (ms: number) => Promise<void>;

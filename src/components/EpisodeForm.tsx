@@ -14,9 +14,9 @@ const firstFree = (season: Season | undefined) => season?.episodes.find((episode
 
 /** The first episode to translate, or else the first to download. */
 const firstUseful = (season: Season | undefined) =>
-  firstFree(season) ?? season?.episodes.find((episode) => episode.blockedBy === "cloud");
+  firstFree(season) ?? season?.episodes.find((episode) => episode.blockedBy === "finished");
 
-const blocks: Record<EpisodeBlock, string> = { cloud: "In the cloud", demo: "Not in the demo" };
+const blocks: Record<EpisodeBlock, string> = { finished: "Already translated", demo: "Not in the demo" };
 
 const describe = ({ episode, name, blockedBy }: EpisodeOption) =>
   [String(episode), name, blockedBy ? blocks[blockedBy] : ""].filter(Boolean).join(" · ");
@@ -26,14 +26,14 @@ type EpisodeFormProps = { series: SeriesSuggestion; answer: SeasonsAnswer; canTr
 /** Chooses a season and an episode, starting from the first one that can be translated. */
 export function EpisodeForm({ series, answer, canTranslate }: EpisodeFormProps) {
   const router = useRouter();
-  const { seasons, isCloudChecked } = answer;
+  const { seasons, isLibraryChecked } = answer;
   const [season, setSeason] = useState<Season | undefined>(() => seasons.find(firstFree) ?? seasons[0]);
   const [episode, setEpisode] = useState(() => firstUseful(season)?.episode);
   const { send, isPending, failure } = useSend<{ id: string }>(({ id }) => router.push(`/runs/${id}`));
 
   if (!season) return <p className="mt-6 text-muted">No episodes have aired yet.</p>;
   const target = { imdb: series.imdb, season: season.season, episode: episode ?? 0 };
-  const isInCloud = season.episodes.some((option) => option.episode === episode && option.blockedBy === "cloud");
+  const isFinished = season.episodes.some((option) => option.episode === episode && option.blockedBy === "finished");
 
   return (
     <form
@@ -73,11 +73,11 @@ export function EpisodeForm({ series, answer, canTranslate }: EpisodeFormProps) 
           ))}
         </SelectField>
       </div>
-      {!isCloudChecked && (
-        <p className="mt-3 text-sm text-muted">Could not check which episodes are already in the cloud.</p>
+      {!isLibraryChecked && (
+        <p className="mt-3 text-sm text-muted">Could not check which episodes are already translated.</p>
       )}
       <div className="mt-5">
-        {isInCloud ? (
+        {isFinished ? (
           <ButtonLink href={subtitlePath(target)} download>
             Download subtitles
           </ButtonLink>

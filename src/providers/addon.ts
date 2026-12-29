@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { RunStopped } from "@/engine/errors";
-import type { Addon, AddonEntry } from "@/engine/ports";
+import type { Library, LibraryEntry } from "@/engine/ports";
 import type { EpisodeRef } from "@/engine/types";
 import { subtitleFileName } from "@/lib/subtitles";
 
@@ -16,7 +16,7 @@ const listing = z.object({
 const failure = (message: string) => new RunStopped("provider_error", message);
 
 /** The private Stremio addon. Its address contains a key, so it never appears in an error. */
-export class StremioAddon implements Addon {
+export class StremioAddon implements Library {
   private readonly url: string;
 
   constructor(
@@ -26,14 +26,14 @@ export class StremioAddon implements Addon {
     this.url = options.url.replace(/\/+$/, "");
   }
 
-  async list(): Promise<AddonEntry[]> {
+  async list(): Promise<LibraryEntry[]> {
     const response = await this.post("list", {});
     const parsed = listing.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw failure("The addon gave an unexpected answer.");
     return parsed.data.items;
   }
 
-  async upload(entry: AddonEntry & { srt: string; kitsuId: string | null }): Promise<void> {
+  async save(entry: LibraryEntry & { srt: string; kitsuId: string | null }): Promise<void> {
     const { imdb, season, episode, title, srt, kitsuId } = entry;
     await this.post("upload", { imdb, season, episode, title, name: subtitleFileName(entry), kitsu: kitsuId, text: srt });
   }

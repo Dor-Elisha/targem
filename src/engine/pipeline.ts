@@ -41,7 +41,7 @@ type CheckedFile = z.infer<typeof fileCheckpoint>;
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 
 const alreadyUploaded = (episode: Episode) =>
-  new RunStopped("already_uploaded", `${episodeName(episode)} is already in the cloud.`);
+  new RunStopped("already_uploaded", `${episodeName(episode)} is already translated.`);
 
 /** Languages that would have helped: the original for meaning, Arabic and Portuguese for gender. */
 function missingReferences(refs: LocatedFiles["refs"], original: Lang | null): Lang[] {
@@ -86,7 +86,7 @@ class EpisodeRun {
     this.saveRun();
     try {
       // A wrong password should surface now, not after a translation was paid for.
-      // An episode that is already in the cloud should not cost anything either.
+      // An episode that is already translated should not cost anything either.
       if (isFirst) await this.assertNotUploaded();
       await this.steps();
       // The event comes before the status, so whoever sees that a run ended can also see how.
@@ -188,26 +188,26 @@ class EpisodeRun {
     this.run.uploadStarted = true;
     this.saveRun();
     await this.flush();
-    await this.deps.addon.upload({ ...target, title, kitsuId, srt });
+    await this.deps.library.save({ ...target, title, kitsuId, srt });
     await this.verifyUpload(target, srt);
 
     // Loaded again because the owner may have edited it in the meantime.
     const current = await this.deps.glossaries.load(target.imdb, title);
     const { glossary, added } = mergeGlossary(current, additions);
     if (added.length > 0) await this.deps.glossaries.save(glossary);
-    return { value: undefined, summary: "The copy on the addon is identical" };
+    return { value: undefined, summary: "The saved copy is identical" };
   }
 
   private async verifyUpload(target: EpisodeRef, srt: string): Promise<void> {
     for (let attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt++) {
-      if ((await this.deps.addon.read(target)) === srt) return;
+      if ((await this.deps.library.read(target)) === srt) return;
       if (attempt < VERIFY_ATTEMPTS) await this.deps.wait(VERIFY_DELAY_MS);
     }
-    throw new RunStopped("provider_error", "The copy on the addon does not match the file yet. Resume to try again.");
+    throw new RunStopped("provider_error", "The saved copy does not match the file yet. Resume to try again.");
   }
 
   private async assertNotUploaded(): Promise<void> {
-    const uploaded = await this.deps.addon.list();
+    const uploaded = await this.deps.library.list();
     const isUploaded = uploaded.some((entry) => isSameEpisode(entry, this.run.target));
     if (isUploaded && !this.run.uploadStarted) throw alreadyUploaded(this.run);
   }
@@ -311,7 +311,7 @@ function describeErrors(errors: FileProblem[]): string {
     .map(({ cue, rule }) => (cue === null ? rule : `cue ${cue}: ${rule}`))
     .join(", ");
   const rest = errors.length > REPORTED_ERRORS ? `, and ${errors.length - REPORTED_ERRORS} more` : "";
-  return `The file still has errors, so it was not uploaded (${shown}${rest}).`;
+  return `The file still has errors, so it was not saved (${shown}${rest}).`;
 }
 
 /** The step events since the last stop. A resumed run reports its steps again. */
@@ -321,7 +321,7 @@ function reportedSteps(events: RunEvent[]): Set<string> {
 }
 
 /**
- * Does the next piece of work of a stored run. The first slice after a start or a resume also checks the addon.
+ * Does the next piece of work of a stored run. The first slice after a start or a resume also checks the library.
  * A later slice of a run that has ended changes nothing, so a repeated request is harmless.
  */
 export async function advanceRun(deps: EngineDeps, runId: string, { isFirst }: { isFirst: boolean }): Promise<Slice> {

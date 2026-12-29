@@ -1,7 +1,6 @@
 import "server-only";
 
 type Env = Record<string, string | undefined>;
-export type Config = { apiKey: string; addon: { url: string; password: string } };
 
 /** Reads secrets. Its errors name settings, never their values. */
 function readAll<Name extends string>(env: Env, names: readonly Name[]): Record<Name, string> {
@@ -13,10 +12,13 @@ function readAll<Name extends string>(env: Env, names: readonly Name[]): Record<
   return Object.fromEntries(values) as Record<Name, string>;
 }
 
-export function readConfig(env: Env = process.env): Config {
-  const values = readAll(env, ["ANTHROPIC_API_KEY", "ADDON_URL", "ADDON_PASSWORD"]);
+export const readApiKey = (env: Env = process.env): string => readAll(env, ["ANTHROPIC_API_KEY"]).ANTHROPIC_API_KEY;
+
+/** The Stremio addon that a public app uploads to. */
+export function readAddon(env: Env = process.env): { url: string; password: string } {
+  const values = readAll(env, ["ADDON_URL", "ADDON_PASSWORD"]);
   if (!values.ADDON_URL.startsWith("https://")) throw new Error("ADDON_URL must be an https address.");
-  return { apiKey: values.ANTHROPIC_API_KEY, addon: { url: values.ADDON_URL, password: values.ADDON_PASSWORD } };
+  return { url: values.ADDON_URL, password: values.ADDON_PASSWORD };
 }
 
 /** The names are the ones that Upstash's integration sets on Vercel. */

@@ -3,11 +3,12 @@ import { defineConfig, devices } from "@playwright/test";
 const port = 3201;
 const demoPort = 3202;
 const hostedPort = 3203;
+const localPort = 3204;
 
 export default defineConfig({
   testDir: "./e2e",
   // Every file has a server of its own. Inside a file tests take turns, because one person has one active run.
-  workers: 3,
+  workers: 4,
   timeout: 20_000,
   expect: { timeout: 10_000 },
   forbidOnly: Boolean(process.env.CI),
@@ -21,13 +22,13 @@ export default defineConfig({
   webServer: [
     {
       command: `npm run build && npx next start -H 127.0.0.1 -p ${port}`,
-      env: { TARGEM_FAKE: "1", TARGEM_LIVE: "0" },
+      env: { TARGEM_FAKE: "1" },
       url: `http://127.0.0.1:${port}`,
       timeout: 180_000,
     },
     {
       command: `npx next start -H 127.0.0.1 -p ${demoPort}`,
-      env: { TARGEM_FAKE: "0", TARGEM_LIVE: "0" },
+      env: { TARGEM_DEMO: "1" },
       url: `http://127.0.0.1:${demoPort}`,
       timeout: 30_000,
     },
@@ -36,13 +37,19 @@ export default defineConfig({
       command: `npx next start -H 127.0.0.1 -p ${hostedPort}`,
       env: {
         TARGEM_FAKE: "1",
-        TARGEM_LIVE: "0",
         TARGEM_LAUNCHER: "workflow",
         ADMIN_PASSWORD: "password for tests",
         TARGEM_ORIGIN: `http://127.0.0.1:${hostedPort}`,
         PORT: String(hostedPort),
       },
       url: `http://127.0.0.1:${hostedPort}`,
+      timeout: 30_000,
+    },
+    {
+      // A fresh copy without a key. The empty values win over a developer's own .env.local.
+      command: `npx next start -H 127.0.0.1 -p ${localPort}`,
+      env: { ANTHROPIC_API_KEY: "", ADMIN_PASSWORD: "", TARGEM_ORIGIN: "" },
+      url: `http://127.0.0.1:${localPort}`,
       timeout: 30_000,
     },
   ],

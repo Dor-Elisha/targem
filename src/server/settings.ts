@@ -9,26 +9,32 @@ type Env = Record<string, string | undefined>;
 const MIN_PASSWORD_LENGTH = 12;
 const DEMO: Settings = { mode: "demo", access: null };
 
-/** Real translation costs money and uploads, so it takes an explicit setting. */
-function readMode(env: Env): Mode {
-  if (env.TARGEM_FAKE === "1") return "fake";
-  return env.TARGEM_LIVE === "1" ? "live" : "demo";
-}
+const read = (env: Env, name: string) => env[name]?.trim() ?? "";
 
 function isOrigin(text: string): boolean {
   return URL.canParse(text) && new URL(text).origin === text;
 }
 
-/** Anything unclear about who may translate ends in the demo, never in an open app. */
+/**
+ * On a person's own computer the app is theirs, and they pay with their own key. On a public address the owner pays,
+ * so anything unclear about who may translate ends in the demo, never in an open app.
+ */
 export function readSettings(env: Env = process.env): Settings {
-  const mode = readMode(env);
-  if (mode === "demo") return DEMO;
-  const password = env.ADMIN_PASSWORD?.trim() ?? "";
-  const origin = env.TARGEM_ORIGIN?.trim() ?? "";
-  if (!password && !env.VERCEL) return { mode, access: null };
-  if (password.length >= MIN_PASSWORD_LENGTH && isOrigin(origin)) return { mode, access: { password, origin } };
+  if (env.TARGEM_DEMO === "1") return DEMO;
+  const mode = env.TARGEM_FAKE === "1" ? "fake" : "live";
+  const password = read(env, "ADMIN_PASSWORD");
+  const origin = read(env, "TARGEM_ORIGIN");
+  const isPublic = Boolean(env.VERCEL || password || origin);
+  if (!isPublic) return { mode, access: null };
+
+  const hasKey = mode === "fake" || read(env, "ANTHROPIC_API_KEY") !== "";
+  if (hasKey && password.length >= MIN_PASSWORD_LENGTH && isOrigin(origin)) return { mode, access: { password, origin } };
   console.error(
-    `Showing only the demo: set ADMIN_PASSWORD (${MIN_PASSWORD_LENGTH} characters or more) and TARGEM_ORIGIN (such as https://example.com).`,
+    `Showing only the demo: set ANTHROPIC_API_KEY, ADMIN_PASSWORD (${MIN_PASSWORD_LENGTH} characters or more) and TARGEM_ORIGIN (such as https://example.com).`,
   );
   return DEMO;
 }
+
+/** True on a computer where nobody has added a key yet. */
+export const isKeyMissing = ({ mode }: Settings, env: Env = process.env): boolean =>
+  mode === "live" && read(env, "ANTHROPIC_API_KEY") === "";

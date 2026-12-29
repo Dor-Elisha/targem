@@ -3,19 +3,21 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { cookies, headers } from "next/headers";
 import type { Episode } from "@/engine/episode";
-import type { Addon, AddonEntry, EngineDeps, RunStore, GlossaryStore } from "@/engine/ports";
+import type { EngineDeps, GlossaryStore, Library, LibraryEntry, RunStore } from "@/engine/ports";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
+import { RUN_CAP_USD } from "@/engine/budget";
 import { StremioAddon } from "@/providers/addon";
 import { AnthropicModel } from "@/providers/anthropic";
 import { StremioSource } from "@/providers/catalog";
 import { createDemoDeps } from "@/providers/demo";
+import { FileLibrary } from "@/providers/file-library";
 import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import { MemoryKv, type Kv } from "@/providers/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
 import { RedisKv } from "@/providers/redis-kv";
 import { recording } from "@/recordings";
 import { Access } from "./access";
-import { readAddonLink, readConfig, readDatabase, type AddonLink } from "./config";
+import { readAddon, readAddonLink, readApiKey, readDatabase, type AddonLink } from "./config";
 import { isWorkflowNeeded, launchHere, launchWorkflow } from "./launch";
 import { isReplay, ReplayRuns } from "./replay";
 import { RunManager, type Runs } from "./run-manager";
@@ -29,20 +31,20 @@ type DemoRun = Episode & { series: SeriesSuggestion };
 export type Services = {
   runs: Runs;
   catalog: SeriesCatalog;
-  listUploaded: () => Promise<AddonEntry[]>;
-  /** The addon with the finished files. Missing in the demo. */
-  addon?: Pick<Addon, "read">;
+  listFinished: () => Promise<LibraryEntry[]>;
+  /** The finished files. Missing in the demo. */
+  library?: Pick<Library, "read">;
   /** The episode the demo plays. Missing when translation is real. */
   demo?: DemoRun;
 };
 
-/** The parts that can translate, upload and invite. They do not exist in the demo. */
+/** The parts that can translate, save and invite. They do not exist in the demo. */
 type Real = {
   kv: Kv;
   access: Access;
   manager: RunManager;
   catalog: SeriesCatalog;
-  addon: () => Addon;
+  library: () => Library;
   addonLink: AddonLink | null;
 };
 type App = { settings: Settings; demo: Services; real: () => Real };
@@ -53,14 +55,16 @@ type App = { settings: Settings; demo: Services; real: () => Real };
  */
 const SLICE_MS = 220_000;
 
-/** Has no model, addon or keys, so nothing can be translated or uploaded. The search is real, since it is free. */
+const DATA = path.join(process.cwd(), "data");
+
+/** Has no model, library or keys, so nothing can be translated or saved. The search is real, since it is free. */
 function createDemo(): Services {
   const { title, target } = recording.run;
   const poster = `https://images.metahub.space/poster/small/${target.imdb}/img`;
   return {
     runs: new ReplayRuns(recording),
     catalog: new StremioSource(),
-    listUploaded: async () => [],
+    listFinished: async () => [],
     demo: { title, target, series: { imdb: target.imdb, name: title, year: "2017", poster } },
   };
 }
@@ -68,7 +72,7 @@ function createDemo(): Services {
 type Stores = { kv: Kv; runs: RunStore; glossaries: GlossaryStore };
 
 const inDatabase = (kv: Kv): Stores => ({ kv, runs: new KvRunStore(kv), glossaries: new KvGlossaryStore(kv) });
-/** On the owner's computer the runs and glossaries stay in readable files. */
+/** On a person's own computer everything stays in readable files. */
 const inFiles = (root: string): Stores => ({
   kv: new MemoryKv(),
   runs: new FileRunStore(root),
@@ -82,36 +86,37 @@ function createReal({ mode, access: control }: Settings): Real {
     ? inDatabase(new MemoryKv())
     : control
       ? inDatabase(RedisKv.connect(readDatabase()))
-      : inFiles(path.join(process.cwd(), "data"));
+      : inFiles(DATA);
   const { kv, runs, glossaries } = stores;
   const access = new Access(kv);
 
   let catalog: SeriesCatalog;
+  let library: () => Library;
   let createDeps: () => EngineDeps;
   if (isFake) {
     const deps = createDemoDeps({ runs, glossaries });
     catalog = deps.source;
+    library = () => deps.library;
     createDeps = () => deps;
   } else {
-    // The catalog needs no settings, so searching works before they are filled in.
+    // The catalog and the files need no key, so searching and downloading work before one is filled in.
     const source = new StremioSource();
     catalog = source;
-    createDeps = () => {
-      const { apiKey, addon } = readConfig();
-      return {
-        runs,
-        glossaries,
-        source,
-        model: new AnthropicModel(new Anthropic({ apiKey }), AbortSignal.timeout(SLICE_MS)),
-        addon: new StremioAddon(addon),
-        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      };
-    };
+    library = control ? () => new StremioAddon(readAddon()) : () => new FileLibrary(DATA);
+    createDeps = () => ({
+      runs,
+      glossaries,
+      source,
+      model: new AnthropicModel(new Anthropic({ apiKey: readApiKey() }), AbortSignal.timeout(SLICE_MS)),
+      library: library(),
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    });
   }
   const launch = isWorkflowNeeded() ? launchWorkflow : (id: string, attempt: string) => launchHere(manager, id, attempt);
-  const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch });
+  const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch, capUsd: control ? RUN_CAP_USD : null });
   const fakeLink = { install: "stremio://addon.example/guest/manifest.json", manifest: "https://addon.example/guest/manifest.json" };
-  return { kv, access, manager, catalog, addon: () => createDeps().addon, addonLink: isFake ? fakeLink : readAddonLink() };
+  const addonLink = control && (isFake ? fakeLink : readAddonLink());
+  return { kv, access, manager, catalog, library, addonLink };
 }
 
 function createApp(): App {
@@ -142,8 +147,8 @@ export async function currentViewer(): Promise<Viewer> {
 
 export function servicesFor(viewer: Viewer): Services {
   if (viewer.kind === "visitor") return app().demo;
-  const { manager, catalog, addon } = app().real();
-  return { runs: manager.as(viewer), catalog, listUploaded: async () => addon().list(), addon: { read: (ref) => addon().read(ref) } };
+  const { manager, catalog, library } = app().real();
+  return { runs: manager.as(viewer), catalog, listFinished: async () => library().list(), library: { read: (ref) => library().read(ref) } };
 }
 
 /** A replay can be watched by anyone, also by someone who may translate. */

@@ -14,7 +14,7 @@ async function mockCatalog(page: Page) {
     { season: 2, episodes: [11, 12, 13].map(block) },
   ];
   await page.route("**/api/series?*", (route) => route.fulfill({ json: [recorded] }));
-  await page.route("**/api/series/tt*", (route) => route.fulfill({ json: { seasons, isCloudChecked: true } }));
+  await page.route("**/api/series/tt*", (route) => route.fulfill({ json: { seasons, isLibraryChecked: true } }));
 }
 
 test("keeps real translation locked and says whom to contact", async ({ page }) => {
@@ -62,7 +62,7 @@ test("continues where the replay should be, and ends with the full report", asyn
 
   await page.goto(startedAgo(37_000));
   await expect(status(page)).toHaveText("Running");
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   await expect(page.getByRole("region", { name: "Corrections" }).getByRole("listitem")).toHaveCount(6);
   await expect(page.getByRole("region", { name: "New in the glossary" })).toContainText("Zora");
 });
@@ -71,7 +71,7 @@ test("shows the original run right away", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /Black Clover S02E12/ }).click();
   await page.waitForURL(/\/runs\//);
-  await expect(status(page)).toHaveText("Uploaded");
+  await expect(status(page)).toHaveText("Ready");
   for (const summary of await page.locator("summary").all()) await summary.click();
   await expect(page.getByText("17,796 out, 90.3 s")).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(/\$|\b(cost|paid|price|cap)\b/i);

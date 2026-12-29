@@ -1,36 +1,58 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readSettings } from "./settings";
+import { isKeyMissing, readSettings } from "./settings";
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => undefined));
 afterEach(() => vi.restoreAllMocks());
 
 const demo = { mode: "demo", access: null };
-const hosted = { TARGEM_LIVE: "1", VERCEL: "1", ADMIN_PASSWORD: "long enough password", TARGEM_ORIGIN: "https://targem.example" };
+const personal = { mode: "live", access: null };
+const hosted = {
+  VERCEL: "1",
+  ANTHROPIC_API_KEY: "secret-key",
+  ADMIN_PASSWORD: "long enough password",
+  TARGEM_ORIGIN: "https://targem.example",
+};
 
-it("stays a demo unless real translation is unlocked", () => {
-  expect(readSettings({})).toEqual(demo);
-  expect(readSettings({ ...hosted, TARGEM_LIVE: "0", ANTHROPIC_API_KEY: "key" })).toEqual(demo);
-  expect(readSettings({ TARGEM_LIVE: "1" })).toEqual({ mode: "live", access: null });
+it("translates for real on a person's own computer, as soon as there is a key", () => {
+  const env = { ANTHROPIC_API_KEY: "secret-key" };
+  expect(readSettings(env)).toEqual(personal);
+  expect(isKeyMissing(readSettings(env), env)).toBe(false);
 });
 
-it("never runs for real in tests", () => {
-  expect(readSettings({ TARGEM_FAKE: "1", TARGEM_LIVE: "1" }).mode).toBe("fake");
+it.each([undefined, "", "  "])("asks for a key instead of showing the demo (key: %j)", (key) => {
+  const env = { ANTHROPIC_API_KEY: key };
+  expect(readSettings(env)).toEqual(personal);
+  expect(isKeyMissing(readSettings(env), env)).toBe(true);
 });
 
-it("controls access when it has a password and an address", () => {
-  expect(readSettings(hosted)).toEqual({
-    mode: "live",
-    access: { password: "long enough password", origin: "https://targem.example" },
-  });
+it("never asks visitors of the demo or the tests for a key", () => {
+  for (const env of [{ TARGEM_DEMO: "1" }, { TARGEM_FAKE: "1" }, { VERCEL: "1" }]) {
+    expect(isKeyMissing(readSettings(env), env)).toBe(false);
+  }
+});
+
+it("never runs for real in tests, and shows the demo wherever it is asked for", () => {
+  expect(readSettings({ TARGEM_FAKE: "1", ANTHROPIC_API_KEY: "secret-key" }).mode).toBe("fake");
+  expect(readSettings({ TARGEM_DEMO: "1", ANTHROPIC_API_KEY: "secret-key" })).toEqual(demo);
+  expect(readSettings({ ...hosted, TARGEM_DEMO: "1" })).toEqual(demo);
+});
+
+it("controls access on a public address", () => {
+  const access = { password: "long enough password", origin: "https://targem.example" };
+  expect(readSettings(hosted)).toEqual({ mode: "live", access });
+  expect(readSettings({ ...hosted, VERCEL: undefined })).toEqual({ mode: "live", access });
 });
 
 it.each([
-  ["no password on a server", { ADMIN_PASSWORD: undefined }],
+  ["no key", { ANTHROPIC_API_KEY: undefined }],
+  ["no password on Vercel", { ADMIN_PASSWORD: undefined }],
+  ["no password on another server", { ADMIN_PASSWORD: undefined, VERCEL: undefined }],
   ["a short password", { ADMIN_PASSWORD: "short" }],
-  ["a short password on this computer", { ADMIN_PASSWORD: "short", VERCEL: undefined }],
+  ["a short password on another server", { ADMIN_PASSWORD: "short", VERCEL: undefined }],
   ["no address", { TARGEM_ORIGIN: undefined }],
   ["an address with a path", { TARGEM_ORIGIN: "https://targem.example/" }],
-])("falls back to the demo with %s, without printing the password", (_, changes) => {
+  ["only a key", { ADMIN_PASSWORD: undefined, TARGEM_ORIGIN: undefined }],
+])("shows only the demo on a public address with %s, without printing secrets", (_, changes) => {
   expect(readSettings({ ...hosted, ...changes })).toEqual(demo);
-  expect(vi.mocked(console.error).mock.calls.join()).not.toContain("short");
+  expect(vi.mocked(console.error).mock.calls.join()).not.toMatch(/short|secret/);
 });

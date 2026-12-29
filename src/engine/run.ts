@@ -25,7 +25,8 @@ export const runRecordSchema = z.object({
   startedBy: z.string().default(OWNER),
   title: z.string(),
   target: episodeRefSchema,
-  capUsd: z.number(),
+  /** Null when whoever runs the app pays for it. */
+  capUsd: z.number().nullable(),
   spentUsd: z.number(),
   status: z.enum(["running", "interrupted", "stopped", "uploaded"]),
   stop: z
@@ -43,7 +44,7 @@ export const runRecordSchema = z.object({
       message: z.string(),
     })
     .nullable(),
-  /** From here on the copy on the addon may be this run's own. */
+  /** From here on the saved copy may be this run's own. */
   uploadStarted: z.boolean(),
   createdAt: z.string(),
   promptVersions: z.record(z.string(), z.string()),

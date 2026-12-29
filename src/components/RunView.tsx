@@ -9,7 +9,7 @@ import { Corrections } from "./Corrections";
 import { readProgress } from "./progress";
 import { ResumeForm } from "./ResumeForm";
 import { RunReport } from "./RunReport";
-import { RunStatusText } from "./RunStatusText";
+import { RunStatusText, statusLabel } from "./RunStatusText";
 import { StepItem, stepNames } from "./StepItem";
 import { SubtitleActions } from "./SubtitleActions";
 
@@ -72,9 +72,9 @@ type RunViewProps = {
 export function RunView({ run, initialEvents, isDemo, canResume, addon }: RunViewProps) {
   const { steps, corrections } = readProgress(useRunEvents(run, initialEvents));
   const working = steps.find((step) => step.status === "working");
-  const isInCloud = run.stop?.reason === "already_uploaded";
-  const hasStopped = run.status === "interrupted" || (run.status === "stopped" && !isInCloud);
-  const hasFile = !isDemo && (run.status === "uploaded" || isInCloud);
+  const isFinished = run.stop?.reason === "already_uploaded";
+  const hasStopped = run.status === "interrupted" || (run.status === "stopped" && !isFinished);
+  const hasFile = !isDemo && (run.status === "uploaded" || isFinished);
 
   return (
     <>
@@ -88,10 +88,10 @@ export function RunView({ run, initialEvents, isDemo, canResume, addon }: RunVie
         </p>
       )}
       <p aria-live="polite" className="sr-only">
-        {run.status === "running" && working ? `${stepNames[working.name]} started` : `Run ${run.status}`}
+        {run.status === "running" && working ? `${stepNames[working.name]} started` : `Status: ${statusLabel(run)}`}
       </p>
 
-      {run.stop && <p className={`mt-6 border-s-4 ps-4 break-words ${isInCloud ? "border-good" : "border-bad"}`}>{run.stop.message}</p>}
+      {run.stop && <p className={`mt-6 border-s-4 ps-4 break-words ${isFinished ? "border-good" : "border-bad"}`}>{run.stop.message}</p>}
       {run.status === "interrupted" && (
         <p className="mt-6 border-s-4 border-bad ps-4">This run was cut off before it ended.</p>
       )}

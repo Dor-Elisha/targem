@@ -4,7 +4,7 @@ import type { Analysis } from "@/engine/agents/analyze";
 import type { TranslatedCue } from "@/engine/agents/translate";
 import type { EngineDeps, GlossaryStore, ModelClient, ModelParams, RunStore } from "@/engine/ports";
 import { episodeRefSchema, type AgentName, type EpisodeRef, type ReviewIssue } from "@/engine/types";
-import { FakeAddon, FakeSource, textReply, toolReply } from "./fakes";
+import { FakeLibrary, FakeSource, textReply, toolReply } from "./fakes";
 
 // A small invented series that lets the whole app run without a key, a network or a cost.
 
@@ -204,5 +204,5 @@ export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossarySto
         return { ref, text: subtitles, file: { id, lang: "eng", fileName: `${id}.srt`, url: `https://subs.strem.io/${id}` } };
       }),
   });
-  return { ...stores, wait, source, addon: new FakeAddon(), model: new DemoModel(() => wait(thinkingMs)) } satisfies EngineDeps;
+  return { ...stores, wait, source, library: new FakeLibrary(), model: new DemoModel(() => wait(thinkingMs)) } satisfies EngineDeps;
 }

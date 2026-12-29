@@ -49,7 +49,7 @@ test("gives a guest one episode, from the link to the file", async ({ page, brow
   await choose(guest, 2, 1);
   await translate(guest).click();
   await guest.waitForURL(/\/runs\//);
-  await expect(status(guest)).toHaveText("Uploaded");
+  await expect(status(guest)).toHaveText("Ready");
 
   const ready = guest.getByRole("region", { name: "Subtitles" });
   await expect(ready).toContainText("Your subtitles are ready.");

@@ -1,23 +1,37 @@
 # Targem
 
-Search for a series and choose an episode. Targem finds its English subtitles, translates them to Hebrew, reviews the result and uploads it to a private Stremio addon. It runs on your own computer, or online, where visitors see a demo and invited guests translate.
+Search for a series and choose an episode. Targem finds its English subtitles, translates them to Hebrew, reviews the result and gives you a file to download. It runs on your own computer with your own API key. There is also an [online demo](https://targem.dorelisha.dev).
 
 ![A finished run: the six steps and a line that the review corrected](docs/run.png)
 
 Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
 
-## Try it
+## Run it
 
-Requires Node 22. No keys are needed:
+Requires Node 22 and an [Anthropic API key](https://platform.claude.com/settings/keys).
 
 ```bash
 npm install
+cp .env.example .env.local
+```
+
+Put your key in `ANTHROPIC_API_KEY` in `.env.local`, and start the app:
+
+```bash
 npm run dev
 ```
 
-Open `http://127.0.0.1:3200`. The app starts as a demo: it replays a real translation of one episode, Black Clover S02E12, from its stored event log. The run took over four minutes and is played in about 40 seconds with the same proportions. The search uses the live Stremio catalog, and nothing is sent to a model or uploaded.
+Open `http://127.0.0.1:3200`, choose an episode and download the file when the run ends. Finished files are also kept in `data/subtitles`, and an episode that is there is not translated again. Delete its file to start over.
 
-Real translation is locked until `TARGEM_LIVE=1` is set. Copy `.env.example` to `.env.local` and fill it in. You need an Anthropic API key and an addon that offers these routes:
+You pay Anthropic for what you use, and the app sets no limit. The dialogue is sent to Anthropic for translation. The finished files are not uploaded anywhere. The app answers only on your own computer.
+
+## Put it online
+
+Online, the owner pays, so everyone sees a demo: it replays a real translation of one episode, Black Clover S02E12, from its stored event log. The run took over four minutes and is played in about 40 seconds with the same proportions. Nothing is sent to a model or uploaded. `TARGEM_DEMO=1` shows the same demo on your computer.
+
+Real translation takes an invite: the owner opens `/admin`, enters a name and a number of episodes, and sends the link that appears. The guest's browser remembers the invite, and the owner can revoke it at any time. When a run ends, the guest can download the file or add the addon to Stremio.
+
+Finished files go to a private Stremio addon, which has to offer these routes:
 
 | Route | Purpose |
 |---|---|
@@ -25,17 +39,13 @@ Real translation is locked until `TARGEM_LIVE=1` is set. Copy `.env.example` to 
 | `POST /api/upload` | Store a Hebrew file |
 | `GET /file/<version>/<imdb>/<season>/<episode>.srt` | Read a file back |
 
-## Put it online
-
-Online, everyone sees the demo. Real translation takes an invite: the owner opens `/admin`, enters a name and a number of episodes, and sends the link that appears. The guest's browser remembers the invite, and the owner can revoke it at any time. When a run ends, the guest can download the file or add the addon to Stremio.
-
 The app is built for Vercel, where a request may last five minutes at most:
 
 1. Import the repository as a project, and connect an Upstash Redis database to it.
-2. Add the settings from [`.env.example`](.env.example) to the production environment, with `TARGEM_LIVE=1`. Use a separate Anthropic key with a monthly limit.
+2. Add the settings from [`.env.example`](.env.example) to the production environment. Use a separate Anthropic key with a monthly limit.
 3. Deploy, open `/admin` and create a link.
 
-If the password or the address of the site is missing, the app shows only the demo.
+If the key, the password or the address of the site is missing, the app shows only the demo.
 
 ## How it works
 
@@ -43,7 +53,7 @@ If the password or the address of the site is missing, the app shows only the de
 flowchart LR
     Locate --> Analyze --> Translate --> Review
     Review -- "problems, up to 2 rounds" --> Translate
-    Review --> Check --> Publish
+    Review --> Check --> Save
 ```
 
 | Step | Who does it | What it does |
@@ -52,28 +62,28 @@ flowchart LR
 | Analyze | Model call | Reads the whole episode: scenes, speakers, gender, new names, wrong English |
 | Translate | Model calls | Translates scene by scene, with the analysis and all earlier Hebrew |
 | Review | Model calls | Reads the Hebrew as a viewer, then checks it against the analysis |
-| Check | Code | Verifies lines, characters and timing before anything is uploaded |
-| Publish | Code | Uploads, downloads the copy, compares it and updates the glossary |
+| Check | Code | Verifies lines, characters and timing before anything is saved |
+| Save | Code | Stores the file, reads the copy back, compares it and updates the glossary |
 
 **Only one agent chooses its own actions.** Finding the right file needs judgment: the catalog and the subtitle library can disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](src/engine/tool-agent.ts), directly over the Anthropic SDK.
 
 **Answers are checked, not trusted.** The agent can only choose a file it has listed and inspected. Each translation must cover every line exactly once. When an answer fails a check, the model is told what is wrong and gets one more try.
 
-**Nothing is translated twice.** Episodes that are already stored on the addon are marked in the list and can only be downloaded. A run checks again before its first model call, and once more just before the upload.
+**Nothing is translated twice.** Finished episodes are marked in the list and can only be downloaded. A run checks again before its first model call, and once more just before saving.
 
-**The demo stores nothing.** The id of a replay holds the moment it started, and the page follows from the clock ([`replay.ts`](src/server/replay.ts)). Visitors never share a run, and a reload continues at the right place. In this mode the server creates no model client and no addon client, so the lock is not only a disabled button.
+**The demo stores nothing.** The id of a replay holds the moment it started, and the page follows from the clock ([`replay.ts`](src/server/replay.ts)). Visitors never share a run, and a reload continues at the right place. In this mode the server creates no model client and no library, so the lock is not only a disabled button.
 
-**Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can upload.
+**Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can save a file.
 
-**Cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log. An answer that breaks off midway is counted at its highest possible price.
+**Online, cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log. An answer that breaks off midway is counted at its highest possible price.
 
-**Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own upload.
+**Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own file.
 
 **A run is a series of short slices.** Each slice does one piece of work, such as one scene, and saves it. On a computer the slices follow one another in the same process. Online each one is a step of a [workflow](src/workflows/translate.ts), which goes on in a new request when time runs short. The engine does not know the difference. Episodes with more than 200 lines are also analyzed in parts, so that no single answer takes too long.
 
 **Access is decided on the server.** An invite link holds a random token, and only its hash is stored. A guest sees only their own runs. An episode is counted once, when its subtitles were found, so a failed search is free. The number of runs a guest may start in a day is limited too. Places are taken atomically: a person has one active run, and a series is translated by one run at a time, because its glossary is shared.
 
-**A glossary grows with the series.** New names and terms are added after a verified upload and marked as not approved. An existing entry never changes by itself; disagreements appear in the run report.
+**A glossary grows with the series.** New names and terms are added after a verified save and marked as not approved. An existing entry never changes by itself; disagreements appear in the run report.
 
 ## Quality
 
@@ -90,14 +100,14 @@ npm run eval -- --label new-prompt --compare no-review
 
 ```text
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
-src/providers/   Model, subtitle sources, addon, storage in files or Redis, and fakes for tests
+src/providers/   Model, subtitle sources, finished files, storage in files or Redis, and fakes for tests
 src/server/      Settings, access, request checks, active runs and the demo replay
 src/workflows/   Runs that continue across requests
 src/recordings/  The event log of the run that the demo plays
 src/app/         Pages and routes
 src/components/  Interface
 evals/           Quality cases, scoring and reports
-data/            Your runs and glossaries. Not in git
+data/            Your runs, glossaries and finished subtitles. Not in git
 ```
 
 | Command | What it does |

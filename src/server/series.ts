@@ -1,4 +1,4 @@
-import type { AddonEntry } from "@/engine/ports";
+import type { LibraryEntry } from "@/engine/ports";
 import { groupSeasons, MIN_QUERY_LENGTH, type SeasonsAnswer, type SeriesCatalog } from "@/lib/series";
 import { isAllowedHost } from "./guard";
 import { IMDB_ID } from "./requests";
@@ -25,12 +25,12 @@ export function suggestionsResponse(request: Request, settings: Settings, catalo
   });
 }
 
-/** The marks are a convenience. A run checks the cloud again, so a failure here does not block choosing. */
-async function readCloud(listUploaded: () => Promise<AddonEntry[]>): Promise<AddonEntry[] | null> {
+/** The marks are a convenience. A run checks the library again, so a failure here does not block choosing. */
+async function readFinished(listFinished: () => Promise<LibraryEntry[]>): Promise<LibraryEntry[] | null> {
   try {
-    return await listUploaded();
+    return await listFinished();
   } catch (error) {
-    console.error("The cloud could not be checked:", error instanceof Error ? error.message : "unknown error");
+    console.error("The finished episodes could not be listed:", error instanceof Error ? error.message : "unknown error");
     return null;
   }
 }
@@ -39,14 +39,14 @@ export async function seasonsResponse(
   request: Request,
   settings: Settings,
   imdb: string,
-  { catalog, listUploaded, demo }: Pick<Services, "catalog" | "listUploaded" | "demo">,
+  { catalog, listFinished, demo }: Pick<Services, "catalog" | "listFinished" | "demo">,
 ): Promise<Response> {
   if (!IMDB_ID.test(imdb)) return new Response(null, { status: 404 });
   return read(request, settings, async (): Promise<SeasonsAnswer> => {
-    const [episodes, uploaded] = await Promise.all([catalog.listAllEpisodes(imdb), readCloud(listUploaded)]);
+    const [episodes, finished] = await Promise.all([catalog.listAllEpisodes(imdb), readFinished(listFinished)]);
     return {
-      seasons: groupSeasons(episodes, { imdb, uploaded: uploaded ?? [], now: new Date(), only: demo?.target }),
-      isCloudChecked: uploaded !== null,
+      seasons: groupSeasons(episodes, { imdb, finished: finished ?? [], now: new Date(), only: demo?.target }),
+      isLibraryChecked: finished !== null,
     };
   });
 }

@@ -1,8 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type {
-  Addon,
-  AddonEntry,
   EpisodeInfo,
+  Library,
+  LibraryEntry,
   ModelClient,
   ModelParams,
   SeriesHit,
@@ -112,17 +112,17 @@ export class FakeSource implements SubtitleSource, SeriesCatalog {
   }
 }
 
-/** An addon held in memory. It can fail, or serve old copies for a while, like the real one. */
-export class FakeAddon implements Addon {
+/** A library held in memory. It can fail, or serve old copies for a while, like the addon. */
+export class FakeLibrary implements Library {
   readonly files = new Map<string, string>();
   readonly titles = new Map<string, string>();
-  readonly uploads: Parameters<Addon["upload"]>[0][] = [];
+  readonly saves: Parameters<Library["save"]>[0][] = [];
   listError: Error | null = null;
   /** Thrown after the file was stored, as when the connection drops before the answer. */
-  uploadError: Error | null = null;
+  saveError: Error | null = null;
   staleReads = 0;
 
-  async list(): Promise<AddonEntry[]> {
+  async list(): Promise<LibraryEntry[]> {
     if (this.listError) throw this.listError;
     return [...this.files.keys()].map((key) => {
       const [imdb = "", season, episode] = key.split(":");
@@ -130,12 +130,12 @@ export class FakeAddon implements Addon {
     });
   }
 
-  async upload(entry: Parameters<Addon["upload"]>[0]): Promise<void> {
-    this.uploads.push(entry);
+  async save(entry: Parameters<Library["save"]>[0]): Promise<void> {
+    this.saves.push(entry);
     const key = `${entry.imdb}:${entry.season}:${entry.episode}`;
     this.files.set(key, entry.srt);
     this.titles.set(key, entry.title);
-    if (this.uploadError) throw this.uploadError;
+    if (this.saveError) throw this.saveError;
   }
 
   async read({ imdb, season, episode }: EpisodeRef): Promise<string | null> {

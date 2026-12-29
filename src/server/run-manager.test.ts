@@ -5,7 +5,7 @@ import { newRun } from "@/engine/new-run";
 import type { EngineDeps } from "@/engine/ports";
 import type { RunRecord } from "@/engine/run";
 import { createDemoDeps } from "@/providers/demo";
-import { FakeAddon } from "@/providers/fakes";
+import { FakeLibrary } from "@/providers/fakes";
 import { MemoryKv } from "@/providers/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
 import { Access, type Guest } from "./access";
@@ -20,7 +20,7 @@ const withoutEnglish = episode(12);
 let now: number;
 let runs: KvRunStore;
 let access: Access;
-let addon: FakeAddon;
+let library: FakeLibrary;
 let launched: string[];
 let attempts: Map<string, string>;
 let manager: RunManager;
@@ -31,16 +31,16 @@ beforeEach(() => {
   const kv = new MemoryKv(() => now);
   runs = new KvRunStore(kv);
   access = new Access(kv);
-  addon = new FakeAddon();
+  library = new FakeLibrary();
   launched = [];
   attempts = new Map();
-  const deps = { ...createDemoDeps({ runs, glossaries: new KvGlossaryStore(kv) }, 0), addon };
+  const deps = { ...createDemoDeps({ runs, glossaries: new KvGlossaryStore(kv) }, 0), library };
   createDeps = () => deps;
   const launch = async (id: string, attempt: string) => {
     launched.push(id);
     attempts.set(id, attempt);
   };
-  manager = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch });
+  manager = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch, capUsd: RUN_CAP_USD });
 });
 
 const invite = async (episodes = 3) => (await access.invite("Noa", episodes)).guest;
@@ -117,7 +117,7 @@ it("lets a guest resume a counted run without counting it again", async () => {
 
 it("raises the limit of a run only for the owner, and only when it was reached", async () => {
   const guest = await invite();
-  const run = newRun(episode(), guest.id);
+  const run = newRun(episode(), { startedBy: guest.id });
   await stopWith(run, "budget");
   await expect(manager.as(asGuest(guest)).resume(run.id)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("one run allows") });
   expect(launched).toEqual([]);
@@ -176,11 +176,12 @@ it("does not resume a run that is active, finished or unknown", async () => {
 });
 
 it("is free again when a run stops or could not be launched", async () => {
-  addon.listError = new RunStopped("provider_error", "Offline");
+  library.listError = new RunStopped("provider_error", "Offline");
   const mine = manager.as(owner);
   expect((await finish(idOf(await mine.start(episode())))).status).toBe("stopped");
 
-  const broken = new RunManager({ runs, access, kv: new MemoryKv(), createDeps, launch: async () => Promise.reject(new Error("queue")) });
+  const launch = async () => Promise.reject(new Error("queue"));
+  const broken = new RunManager({ runs, access, kv: new MemoryKv(), createDeps, launch, capUsd: RUN_CAP_USD });
   await expect(broken.as(owner).start(episode())).rejects.toThrow("queue");
   expect((await broken.as(owner).list()).map(({ status }) => status).sort()).toEqual(["interrupted", "stopped"]);
   await expect(broken.as(owner).start(episode())).rejects.toThrow("queue");
@@ -232,4 +233,17 @@ it("does not call a run interrupted when it ended between two reads", async () =
   let reads = 0;
   runs.get = async (asked) => (reads++ === 0 ? running : get(asked));
   await expect(manager.as(owner).get(id)).resolves.toMatchObject({ status: "uploaded" });
+});
+
+it("has no cap when the person who runs it pays, also for a run that once had one", async () => {
+  const kv = new MemoryKv();
+  const launch = async () => undefined;
+  const mine = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch, capUsd: null }).as(owner);
+  const run = { ...newRun(episode(1)), spentUsd: 2.9, status: "stopped" } as const;
+  await runs.save({ ...run, stop: { reason: "budget", message: "" } });
+  await expect(mine.resume(run.id)).resolves.toMatchObject({ ok: true });
+  await expect(runs.get(run.id)).resolves.toMatchObject({ capUsd: null });
+  await kv.release("lock:by:owner", (await kv.get("lock:by:owner")) ?? "");
+  const started = idOf(await mine.start(episode(2, "tt0000002")));
+  await expect(runs.get(started)).resolves.toMatchObject({ capUsd: null });
 });

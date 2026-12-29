@@ -23,3 +23,10 @@ it("refuses a call that might not fit", () => {
   expect(() => new Budget(3, 2.9).reserve(1000, 32_000)).toThrow(RunStopped);
   expect(() => new Budget(3, 0).reserve(100_000, 64_000)).not.toThrow();
 });
+
+it("never refuses without a cap, but still counts", () => {
+  const budget = new Budget(null, 500);
+  expect(() => budget.reserve(1_000_000, 64_000)).not.toThrow();
+  budget.charge(fakeUsage({ input_tokens: 0, output_tokens: 1e5 }));
+  expect(budget.spentUsd).toBeCloseTo(501);
+});

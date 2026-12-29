@@ -25,7 +25,7 @@ it("always asks for the same model, as a stream", async () => {
 });
 
 it.each([
-  [401, "authentication_error", "The Anthropic API key was rejected."],
+  [401, "authentication_error", "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY."],
   [429, "rate_limit_error", "The Anthropic API is rate limited. Try again in a few minutes."],
   [529, "overloaded_error", "The Anthropic API is not available right now. Try again later."],
 ])("explains a %i without leaking the response", async (status, type, message) => {

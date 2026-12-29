@@ -7,7 +7,7 @@ export const MODEL = "claude-sonnet-5-6";
 
 function explain(error: unknown): string {
   if (error instanceof Anthropic.APIUserAbortError) return "This step took too long. Resume to try again.";
-  if (error instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected.";
+  if (error instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.";
   if (error instanceof Anthropic.PermissionDeniedError) return "The Anthropic API key may not use this model.";
   if (error instanceof Anthropic.RateLimitError) {
     return "The Anthropic API is rate limited. Try again in a few minutes.";
