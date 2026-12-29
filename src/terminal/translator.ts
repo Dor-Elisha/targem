@@ -1,0 +1,128 @@
+import { isSameEpisode, type Episode } from "@/engine/episode";
+import type { EngineDeps } from "@/engine/ports";
+import type { RunEvent, StepName, StopReason } from "@/engine/types";
+import { readProgress } from "@/lib/progress";
+import type { Kv } from "@/providers/kv";
+import { Access } from "@/server/access";
+import { runToEnd } from "@/server/launch";
+import { pause } from "@/server/local";
+import { RunManager, type Runs } from "@/server/run-manager";
+import { clean } from "./clean";
+
+export type Outcome =
+  | { kind: "translated" | "already"; srt: string }
+  | { kind: "failed"; reason: StopReason; message: string };
+
+type TranslatorOptions = { deps: EngineDeps; kv: Kv; pollMs?: number };
+
+const STEP_TEXT: Record<StepName, string> = {
+  locate: "Finding subtitles",
+  analyze: "Reading the episode",
+  translate: "Translating",
+  review: "Reviewing",
+  check: "Checking the file",
+  publish: "Saving",
+};
+
+const UNEXPECTED = "Something went wrong. The details are in data/terminal.log.";
+const fail = (message: string, reason: StopReason = "provider_error"): Outcome => ({ kind: "failed", reason, message });
+
+/** What is being done now. The first step that is not done counts, also in a run that goes on after a stop. */
+function currentStep(events: RunEvent[]): string | null {
+  const step = readProgress(events).steps.find(({ status }) => status !== "done");
+  if (!step) return null;
+  const parts = step.name === "translate" ? step.activity.length : 0;
+  return parts > 0 ? `${STEP_TEXT.translate}, part ${parts + 1}` : STEP_TEXT[step.name];
+}
+
+/** Translates one episode after another in this process, with the same rules and files as the website. */
+export class Translator {
+  private readonly runs: Runs;
+  private work: Promise<void> = Promise.resolve();
+
+  constructor(private readonly options: TranslatorOptions) {
+    const { deps, kv } = options;
+    const manager: RunManager = new RunManager({
+      runs: deps.runs,
+      access: new Access(kv),
+      kv,
+      createDeps: () => deps,
+      capUsd: null,
+      launch: async (id, attempt) => {
+        this.work = runToEnd(manager, id, attempt);
+      },
+    });
+    this.runs = manager.as({ kind: "owner" });
+  }
+
+  /** Never throws. An episode that was already translated costs nothing, and one that was cut off goes on. */
+  async translate(episode: Episode, onStep: (text: string) => void): Promise<Outcome> {
+    try {
+      const { library } = this.options.deps;
+      const stored = await library.read(episode.target);
+      if (stored !== null) return { kind: "already", srt: stored };
+
+      const latest = (await this.runs.list()).find(({ target }) => isSameEpisode(target, episode.target));
+      const isUnfinished = latest && latest.status !== "uploaded";
+      const started = isUnfinished ? await this.runs.resume(latest.id) : await this.runs.start(episode);
+      if (!started.ok) return fail(started.error);
+      await this.follow(started.id, onStep);
+
+      const run = await this.runs.get(started.id);
+      if (run?.stop) return fail(clean(run.stop.message), run.stop.reason);
+      const srt = await library.read(episode.target);
+      return srt === null ? fail(UNEXPECTED) : { kind: "translated", srt };
+    } catch (error) {
+      console.error("An episode failed:", error);
+      return fail(UNEXPECTED);
+    }
+  }
+
+  private async follow(id: string, onStep: (text: string) => void): Promise<void> {
+    const events: RunEvent[] = [];
+    let last: string | null = null;
+    let isDone = false;
+    const work = this.work.then(() => {
+      isDone = true;
+    });
+    while (!isDone) {
+      events.push(...(await this.runs.events(id, events.length)));
+      const step = currentStep(events);
+      if (step && step !== last) onStep(step);
+      last = step;
+      await Promise.race([work, pause(this.options.pollMs ?? 300)]);
+    }
+  }
+}
+
+export type SeasonResult = {
+  saved: number;
+  failed: { episode: number; message: string }[];
+  /** Why the season ended early: the key cannot be used, or nothing gets through. */
+  stoppedBy: "account" | "failures" | null;
+};
+
+/** Going on would only repeat the same failure for every episode that is left. */
+const MAX_FAILURES_IN_A_ROW = 3;
+
+/** One episode after another, because each one teaches the glossary names that the next one needs. */
+export async function translateSeason(
+  episodes: Episode[],
+  translate: (episode: Episode, index: number) => Promise<Outcome>,
+): Promise<SeasonResult> {
+  const result: SeasonResult = { saved: 0, failed: [], stoppedBy: null };
+  let inARow = 0;
+  for (const [index, episode] of episodes.entries()) {
+    const outcome = await translate(episode, index);
+    if (outcome.kind !== "failed") {
+      result.saved++;
+      inARow = 0;
+      continue;
+    }
+    result.failed.push({ episode: episode.target.episode, message: outcome.message });
+    if (outcome.reason === "account") return { ...result, stoppedBy: "account" };
+    inARow = outcome.reason === "provider_error" ? inARow + 1 : 0;
+    if (inARow === MAX_FAILURES_IN_A_ROW) return { ...result, stoppedBy: "failures" };
+  }
+  return result;
+}
