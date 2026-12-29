@@ -10,7 +10,7 @@ import { LANGS, episodeRefSchema, type Cue, type EpisodeRef, type Lang } from ".
 
 const MAX_STEPS = 12;
 const MAX_TOKENS = 8000;
-const MIN_CUES = 20;
+export const MIN_CUES = 20;
 /** Cues of unrelated episodes start together about a quarter of the time. Below this, a file is not a reference. */
 const MIN_REFERENCE_MATCH = 0.4;
 const REFERENCE_TRIES = 3;
@@ -47,8 +47,8 @@ const keyOf = ({ imdb, season, episode }: EpisodeRef) => `${imdb}:${season}:${ep
 type ListedFile = { file: SubtitleFile; ref: EpisodeRef; siblings: SubtitleFile[] };
 type Reference = { lang: Lang; cues: Cue[]; match: number };
 
-/** Remembers what the agent has looked at, so its choice can be checked against facts. */
-class Library {
+/** Remembers which files were looked at, so a choice can be checked against facts. */
+export class SourceLibrary {
   private readonly kitsuIds = new Set<string>();
   private readonly files = new Map<string, ListedFile>();
   private readonly downloads = new Map<string, Promise<Cue[]>>();
@@ -126,6 +126,10 @@ class Library {
       if (match >= MIN_REFERENCE_MATCH) break;
     }
     return best;
+  }
+
+  get listedFiles(): SubtitleFile[] {
+    return [...this.files.values()].map(({ file }) => file);
   }
 
   languageOf(fileId: string): string {
@@ -214,7 +218,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
   const listed = await source.listEpisodes(target.imdb, target.season);
   const known = listed.find(({ episode }) => episode === target.episode);
   if (!known) throw new RunStopped("no_match", `The catalog does not list ${episodeName(chosen)}.`);
-  const library = new Library(source);
+  const library = new SourceLibrary(source);
 
   const result = await runToolAgent(ctx, {
     agent: "locate",

@@ -1,0 +1,141 @@
+import { mkdir, readdir, readFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import { alignCues } from "@/engine/align";
+import type { LocatedFiles } from "@/engine/agents/locate";
+import { locateCheckpoint } from "@/engine/checkpoints";
+import { buildSrt, type BuiltFile, type FileProblem, type HebrewLine } from "@/engine/file-rules";
+import { additionsSchema, type GlossaryAdditions } from "@/engine/glossary";
+import { clock, languageName, renderCues } from "@/engine/render";
+import type { EpisodeRef } from "@/engine/types";
+import { isMissing, replaceFile } from "@/providers/files";
+import { parseJson, safe } from "@/providers/stored-json";
+import { clean } from "@/terminal/clean";
+import { nameOf } from "./goal";
+import { parseHebrew, ranges } from "./hebrew-text";
+import { asData, count, Explained } from "./tools";
+
+export const MAX_LINES_AT_ONCE = 120;
+const MAX_REPORTED = 40;
+
+const RULES: Record<string, string> = {
+  duplicate: "is translated twice",
+  unknown: "is not in the source",
+  niqqud: "has vowel marks",
+  "source-text": "still has letters of the source language",
+  "no-hebrew": "has no Hebrew, which is right only for a name or a title",
+  "too-many-lines": "has more than two lines",
+  "long-line": "has a line over 42 characters",
+  fast: "is too long to read in time",
+};
+const describe = ({ cue, rule, detail }: FileProblem) => `#${cue} ${RULES[rule] ?? rule}: ${clean(detail)}`;
+
+function list(title: string, problems: FileProblem[]): string[] {
+  if (problems.length === 0) return [];
+  const rest = problems.length - MAX_REPORTED;
+  return [title, ...problems.slice(0, MAX_REPORTED).map(describe), ...(rest > 0 ? [`and ${rest} more`] : [])];
+}
+
+const readOr = async <T>(read: Promise<T>, fallback: T): Promise<T> => {
+  try {
+    return await read;
+  } catch (error) {
+    if (isMissing(error)) return fallback;
+    throw error;
+  }
+};
+
+/** One episode on its way to Hebrew. The agent writes text files here, and code reads them. */
+export class WorkFolder {
+  readonly path: string;
+
+  constructor(
+    root: string,
+    readonly ref: EpisodeRef,
+  ) {
+    this.path = path.join(root, "agent", `${safe(ref.imdb)}-${nameOf(ref)}`);
+  }
+
+  async source(): Promise<LocatedFiles | null> {
+    const text = await readOr(readFile(this.file("source.json"), "utf8"), null);
+    return text === null ? null : (locateCheckpoint.safeParse(parseJson(text)).data ?? null);
+  }
+
+  async create(files: LocatedFiles): Promise<void> {
+    await mkdir(this.file("hebrew"), { recursive: true });
+    await replaceFile(this.file("source.json"), JSON.stringify(files));
+  }
+
+  remove = (): Promise<void> => rm(this.path, { recursive: true, force: true });
+
+  /** Everything written so far, from all text files in order of their names. */
+  async hebrew(): Promise<HebrewLine[]> {
+    const names = (await readOr(readdir(this.file("hebrew")), [])).filter((name) => name.endsWith(".txt")).sort();
+    const texts = await Promise.all(names.map((name) => readFile(this.file("hebrew", name), "utf8")));
+    return texts.flatMap((text, i) => parseHebrew(text, `hebrew/${names[i]}`));
+  }
+
+  /** New names of the episode. Nothing when the agent wrote no file. */
+  async names(): Promise<GlossaryAdditions> {
+    const text = await readOr(readFile(this.file("names.json"), "utf8"), "{}");
+    const parsed = additionsSchema.partial().safeParse(parseJson(text));
+    if (!parsed.success) {
+      throw new Explained(
+        [
+          "names.json is not readable. It has to look like this:",
+          '{"characters": [{"source": "Mira", "hebrew": "מירה", "gender": "f", "notes": "keeps the lighthouse"}], "terms": [{"source": "tide bell", "hebrew": "פעמון הגאות"}]}',
+          "gender is one of m, f, mp, fp, unknown.",
+          z.prettifyError(parsed.error),
+        ].join("\n"),
+      );
+    }
+    return { characters: parsed.data.characters ?? [], terms: parsed.data.terms ?? [] };
+  }
+
+  /** What the agent was not sure of, with the time, so that a person can find it in the video. */
+  async unsure({ base }: LocatedFiles): Promise<string[]> {
+    const text = await readOr(readFile(this.file("unsure.txt"), "utf8"), "");
+    return text.split("\n").map(clean).filter(Boolean).map((line) => {
+      const [, number, note] = /^#(\d+)\s*(.*)$/.exec(line) ?? [];
+      const cue = base[Number(number) - 1];
+      return cue ? `#${number} at ${clock(cue.startMs).slice(0, 5)} ${note}` : line;
+    });
+  }
+
+  private file(...names: string[]): string {
+    return path.join(this.path, ...names);
+  }
+}
+
+export function describeSource({ located, base, refs }: LocatedFiles): string {
+  const others = Object.keys(refs).map(languageName);
+  return `${count(base.length, "line")} in ${languageName(located.lang)}. For comparison: ${others.join(", ") || "no other language"}.`;
+}
+
+export function readPart(files: LocatedFiles, from: number, to: number): string {
+  const { located, base, refs } = files;
+  if (to < from) throw new Explained("The second number has to be larger than the first.");
+  if (to - from >= MAX_LINES_AT_ONCE) throw new Explained(`Read at most ${MAX_LINES_AT_ONCE} lines at once.`);
+  if (from > base.length) throw new Explained(`This episode has ${base.length} lines.`);
+  return asData(renderCues(alignCues(base, refs).slice(from - 1, to), located.lang));
+}
+
+export const missingLines = ({ base }: LocatedFiles, hebrew: HebrewLine[]): string => {
+  const written = new Set(hebrew.map(({ cue }) => cue));
+  return ranges(base.map(({ index }) => index).filter((index) => !written.has(index)));
+};
+
+export type Checked = { built: BuiltFile; report: string };
+
+export function checkHebrew({ base }: LocatedFiles, hebrew: HebrewLine[]): Checked {
+  const built = buildSrt(base, hebrew);
+  const errors = built.ok ? [] : built.errors;
+  const missing = ranges(errors.flatMap(({ rule, cue }) => (rule === "missing" && cue !== null ? [cue] : [])));
+  const report = [
+    built.ok ? "The file is ready to save." : "The file cannot be saved yet.",
+    ...(missing ? [`Missing: ${missing}`] : []),
+    ...list("Has to be corrected:", errors.filter(({ rule }) => rule !== "missing")),
+    ...list("Better to improve, but not necessary:", built.warnings),
+  ].join("\n");
+  return { built, report };
+}

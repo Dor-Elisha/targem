@@ -1,0 +1,93 @@
+import { MIN_CUES, SourceLibrary, type LocatedFiles } from "@/engine/agents/locate";
+import type { Episode } from "@/engine/episode";
+import type { SubtitleFile, SubtitleSource } from "@/engine/ports";
+import { languageName } from "@/engine/render";
+import type { EpisodeRef } from "@/engine/types";
+import { clean } from "@/terminal/clean";
+import { AS_DATA, cleanLines, count, Explained } from "./tools";
+
+const SAMPLES = 5;
+const LISTED_PER_LANGUAGE = 8;
+const TRIES = 2;
+
+const isEnglish = ({ lang }: SubtitleFile) => lang === "eng";
+
+/** What is in a file, or null when it cannot be downloaded. A failure may be temporary, so it is tried twice. */
+async function look(library: SourceLibrary, id: string): Promise<string | null> {
+  for (let attempt = 1; attempt <= TRIES; attempt++) {
+    try {
+      return await library.inspect(id);
+    } catch {
+      // The next attempt, or the null below, is the answer.
+    }
+  }
+  return null;
+}
+
+/** The files at one position, with samples of those that are most likely to be used. */
+export async function describeFiles(source: SubtitleSource, at: EpisodeRef): Promise<string> {
+  const library = new SourceLibrary(source);
+  await library.listSubtitles(at);
+  const files = library.listedFiles;
+  if (files.length === 0) return `There are no subtitles at season ${at.season} episode ${at.episode}.`;
+
+  const byLanguage = Map.groupBy(files, ({ lang }) => lang);
+  const lists = [...byLanguage].map(([lang, group]) => {
+    const names = group.slice(0, LISTED_PER_LANGUAGE).map(({ id, fileName }) => `  ${id} · ${clean(fileName) || "no name"}`);
+    const rest = group.length > LISTED_PER_LANGUAGE ? [`  and ${group.length - LISTED_PER_LANGUAGE} more`] : [];
+    return [`${languageName(lang)} (${lang})`, ...names, ...rest].join("\n");
+  });
+
+  const sample = async (chosen: SubtitleFile[]) => {
+    const looks = await Promise.all(chosen.slice(0, SAMPLES).map(async ({ id }) => ({ id, text: await look(library, id) })));
+    return looks.map(({ id, text }) => `File ${id}: ${text === null ? "could not be downloaded." : cleanLines(text)}`);
+  };
+  const samples = await sample(files.filter(isEnglish));
+  const hasEnglish = files.some((file) => isEnglish(file) && library.chosen(file.id).length >= MIN_CUES);
+  if (!hasEnglish) samples.push(...(await sample(files.filter(({ lang }) => lang !== "eng" && lang !== "heb"))));
+  return [AS_DATA, ...lists, ...samples].join("\n\n");
+}
+
+type FileChoice = { fileId: string; at: EpisodeRef; isEnglishWrong: boolean };
+
+/** Applies the rules of the app to a file that an agent chose. */
+export async function chooseFile(source: SubtitleSource, episode: Episode, choice: FileChoice): Promise<LocatedFiles> {
+  const { fileId, at } = choice;
+  const library = new SourceLibrary(source);
+  await library.listSubtitles(at);
+  const chosen = library.listedFiles.find(({ id }) => id === fileId);
+  const english = library.listedFiles.filter(isEnglish).slice(0, SAMPLES);
+  if (chosen && chosen.lang !== "heb") {
+    if ((await look(library, fileId)) === null) throw new Explained(`File ${fileId} could not be downloaded. Choose another one.`);
+    if (!isEnglish(chosen)) await Promise.all(english.map(({ id }) => look(library, id)));
+  }
+  const problem = library.problemWith({
+    outcome: "found",
+    explanation: "",
+    source: at,
+    kitsuId: null,
+    fileId,
+    evidence: "unverified",
+  });
+  if (problem) throw new Explained(problem);
+
+  const usable = english.filter(({ id }) => library.chosen(id).length >= MIN_CUES);
+  if (chosen && !isEnglish(chosen) && usable.length > 0 && !choice.isEnglishWrong) {
+    const ids = usable.map(({ id }) => id).join(", ");
+    throw new Explained(
+      `There is English here: ${ids}. Use it, or add --english-is-wrong when ${count(usable.length, "file")} from this list belong to another episode.`,
+    );
+  }
+  return {
+    located: {
+      ...episode,
+      source: at,
+      kitsuId: null,
+      fileId,
+      lang: library.languageOf(fileId),
+      evidence: { status: "unverified", detail: "Chosen by an agent" },
+    },
+    base: library.chosen(fileId),
+    refs: await library.references(fileId),
+  };
+}
