@@ -44,11 +44,12 @@ const alreadyUploaded = (episode: Episode) =>
   new RunStopped("already_uploaded", `${episodeName(episode)} is already translated.`);
 
 /** Languages that would have helped: the original for meaning, Arabic and Portuguese for gender. */
-function missingReferences(refs: LocatedFiles["refs"], original: Lang | null): Lang[] {
+function missingReferences({ located, refs }: LocatedFiles, original: Lang | null): Lang[] {
+  const has = (lang: Lang) => located.lang === lang || refs[lang] !== undefined;
   const missing: Lang[] = [];
-  if (original && original !== "eng" && !refs[original]) missing.push(original);
-  if (!refs.ara && original !== "ara") missing.push("ara");
-  if (!refs.por && !refs.pob && original !== "por" && original !== "pob") missing.push("por");
+  if (original && original !== "eng" && !has(original)) missing.push(original);
+  if (!has("ara") && original !== "ara") missing.push("ara");
+  if (!has("por") && !has("pob") && original !== "por" && original !== "pob") missing.push("por");
   return missing;
 }
 
@@ -126,12 +127,13 @@ class EpisodeRun {
 
   private async analyze({ located, base, refs }: LocatedFiles) {
     const cues = alignCues(base, refs);
+    const { lang } = located;
     const known = await this.deps.glossaries.load(located.target.imdb, located.title);
     const analysis = await this.once("analyze", analysisSchema, () =>
-      analyze(this.ctx, cues, known, (name, work) => this.once(name, analysisSchema, work)),
+      analyze(this.ctx, { cues, lang, glossary: known }, (name, work) => this.once(name, analysisSchema, work)),
     );
     const { glossary, added } = mergeGlossary(known, analysis.additions);
-    const input: TranslationInput = { cues, analysis, glossary };
+    const input: TranslationInput = { cues, lang, analysis, glossary };
     const summary = `${count(cues.length, "cue")} in ${count(analysis.scenes.length, "scene")}, ${count(added.length, "new glossary suggestion")}`;
     return { value: input, summary };
   }
@@ -222,12 +224,13 @@ class EpisodeRun {
   }
 
   private async summarize(
-    { located, base, refs }: LocatedFiles,
+    files: LocatedFiles,
     { additions, originalLanguage }: Analysis,
     { unchecked }: Review,
     file: CheckedFile,
   ): Promise<RunSummary> {
-    const { target, title, evidence } = located;
+    const { located, base } = files;
+    const { target, title, evidence, lang } = located;
     const { added, conflicts } = mergeGlossary(await this.deps.glossaries.load(target.imdb, title), additions);
     const notRechecked = new Set([...unchecked, ...file.corrected]);
     const startOf = new Map(base.map((cue) => [cue.index, cue.startMs]));
@@ -243,10 +246,11 @@ class EpisodeRun {
       title,
       episode: target,
       cues: base.length,
+      sourceLang: lang,
       evidence,
       uncertain,
       warnings: file.warnings,
-      missingRefs: missingReferences(refs, originalLanguage),
+      missingRefs: missingReferences(files, originalLanguage),
       added,
       conflicts,
     };

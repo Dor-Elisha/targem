@@ -4,7 +4,7 @@ import type { AgentContext } from "@/engine/ports";
 import type { Prompt } from "@/engine/prompts/prompt";
 import { renderCues, renderHebrew } from "@/engine/render";
 import type { TranslatedCue } from "@/engine/agents/translate";
-import type { EvalCase } from "./cases";
+import { SOURCE_LANG, type EvalCase } from "./cases";
 
 export const judgePrompt: Prompt = {
   version: "1",
@@ -19,7 +19,7 @@ const verdictSchema = z.object({ score: z.number().int().min(1).max(5), reason: 
 
 /** A model's opinion of the wording. It is reported beside the score, never mixed into it. */
 export async function judgeNaturalness(ctx: AgentContext, testCase: EvalCase, output: TranslatedCue[]): Promise<number> {
-  const text = `<subtitle_data>\nSource:\n${renderCues(testCase.cues)}\n\nHebrew:\n${renderHebrew(output)}\n</subtitle_data>`;
+  const text = `<subtitle_data>\nSource:\n${renderCues(testCase.cues, SOURCE_LANG)}\n\nHebrew:\n${renderHebrew(output)}\n</subtitle_data>`;
   const { score } = await ask(ctx, {
     agent: "judge",
     system: judgePrompt.text,

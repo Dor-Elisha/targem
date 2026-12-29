@@ -1,11 +1,26 @@
 import { expect, it } from "vitest";
 import { cue } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf } from "@tests/fixtures/episode";
-import { renderAnalysis, renderCues, renderHebrew } from "./render";
+import { languageName, renderAnalysis, renderCues, renderHebrew } from "./render";
 
 it("writes each cue with its time and every language", () => {
   const cues = [{ ...cue(12, 41_250, 43_000, "Where were you?", "Tell me."), refs: { ara: ["أين كنتِ؟"] } }];
-  expect(renderCues(cues)).toBe("#12 00:41.2 ENG Where were you? | Tell me. / ARA أين كنتِ؟");
+  expect(renderCues(cues, "eng")).toBe("#12 00:41.2 ENG Where were you? | Tell me. / ARA أين كنتِ؟");
+});
+
+it("puts the source language first", () => {
+  const spanish = cue(1, 0, 1000, "¿Dónde estabas?");
+  const refs = { ara: ["أين كنتِ؟"], eng: ["Where were you?"] };
+  expect(renderCues([{ ...spanish, refs }], "spa")).toBe(
+    "#1 00:00.0 SPA ¿Dónde estabas? / ENG Where were you? / ARA أين كنتِ؟",
+  );
+  expect(renderCues([{ ...cue(1, 0, 1000, "어디 있었어?"), refs: {} }], "kor")).toBe("#1 00:00.0 KOR 어디 있었어?");
+});
+
+it("names languages the standard list does not have", () => {
+  expect(languageName("kor")).toBe("Korean");
+  expect(languageName("pob")).toBe("Brazilian Portuguese");
+  expect(languageName("zht")).toBe("Traditional Chinese");
 });
 
 it("writes the Hebrew with its display lines", () => {

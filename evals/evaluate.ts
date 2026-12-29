@@ -5,7 +5,7 @@ import { RunStopped } from "@/engine/errors";
 import { mergeGlossary } from "@/engine/glossary";
 import { REVIEW_ROUNDS } from "@/engine/pipeline";
 import type { AgentContext } from "@/engine/ports";
-import type { EvalCase, EvalCategory } from "./cases";
+import { SOURCE_LANG, type EvalCase, type EvalCategory } from "./cases";
 import { judgeNaturalness } from "./judge";
 import { maxScore, scoreCase, type Score } from "./score";
 
@@ -15,8 +15,8 @@ type Options = { withReview: boolean };
 
 async function translateCase(ctx: AgentContext, testCase: EvalCase, { withReview }: Options): Promise<TranslatedCue[]> {
   const { cues, glossary } = testCase;
-  const analysis = await analyze(ctx, cues, glossary);
-  const input = { cues, analysis, glossary: mergeGlossary(glossary, analysis.additions).glossary };
+  const analysis = await analyze(ctx, { cues, lang: SOURCE_LANG, glossary });
+  const input = { cues, lang: SOURCE_LANG, analysis, glossary: mergeGlossary(glossary, analysis.additions).glossary };
   const scenes: TranslatedCue[][] = [];
   for (const scene of analysis.scenes.keys()) scenes.push(await translateScene(ctx, input, scene, scenes));
 

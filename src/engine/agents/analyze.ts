@@ -33,6 +33,9 @@ export const analysisSchema = z.object({
 export type CueAnalysis = z.infer<typeof cueAnalysisSchema>;
 export type Analysis = z.infer<typeof analysisSchema>;
 
+/** The aligned subtitles, the language they are in and what is known about the series. */
+export type AnalysisInput = { cues: AlignedCue[]; lang: string; glossary: Glossary };
+
 type Part = { first: number; last: number };
 /** Lets the caller store each part, so an interrupted analysis does not start over. */
 type Save = (name: string, work: () => Promise<Analysis>) => Promise<Analysis>;
@@ -74,14 +77,13 @@ function join(before: Analysis | null, next: Analysis): Analysis {
 /** Works out scenes, speakers, genders and new terms before any line is translated. */
 export async function analyze(
   ctx: AgentContext,
-  cues: AlignedCue[],
-  glossary: Glossary,
+  { cues, lang, glossary }: AnalysisInput,
   save: Save = (_, work) => work(),
 ): Promise<Analysis> {
   if (cues.length > MAX_CUES) throw new RunStopped("provider_error", "This file is too long for one episode");
   const parts = analysisParts(cues.length);
   const known = `Glossary:\n${JSON.stringify(glossary)}`;
-  const subtitles = `<subtitle_data>\n${renderCues(cues)}\n</subtitle_data>`;
+  const subtitles = `<subtitle_data>\n${renderCues(cues, lang)}\n</subtitle_data>`;
 
   const analyzePart = (part: Part, before: Analysis | null) =>
     ask(ctx, {

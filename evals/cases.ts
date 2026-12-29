@@ -4,6 +4,9 @@ import { z } from "zod";
 import { additionsSchema, type Glossary } from "@/engine/glossary";
 import { LANGS, type AlignedCue } from "@/engine/types";
 
+/** Every case is written as an episode with English subtitles. */
+export const SOURCE_LANG = "eng";
+
 const categorySchema = z.enum([
   "speaker-gender",
   "addressee-gender",

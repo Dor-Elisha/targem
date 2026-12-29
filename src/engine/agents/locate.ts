@@ -33,6 +33,8 @@ export type Located = {
   source: EpisodeRef;
   kitsuId: string | null;
   fileId: string;
+  /** The language of that file, as the subtitle library names it. */
+  lang: string;
   evidence: { status: "confirmed" | "unverified"; detail: string };
 };
 export type References = Partial<Record<Lang, Cue[]>>;
@@ -112,6 +114,12 @@ class Library {
       if (match >= MIN_REFERENCE_MATCH) break;
     }
     return best;
+  }
+
+  languageOf(fileId: string): string {
+    const entry = this.files.get(fileId);
+    if (!entry) throw new Error("A file that was never listed was accepted");
+    return entry.file.lang;
   }
 
   chosen(fileId: string): Cue[] {
@@ -196,7 +204,15 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
   if (outcome !== "found") throw new RunStopped(outcome, explanation);
   if (!filedAt || !fileId || !evidence) throw new Error("An incomplete choice was accepted");
   return {
-    located: { title, target, source: filedAt, kitsuId, fileId, evidence: { status: evidence, detail: explanation } },
+    located: {
+      title,
+      target,
+      source: filedAt,
+      kitsuId,
+      fileId,
+      lang: library.languageOf(fileId),
+      evidence: { status: evidence, detail: explanation },
+    },
     base: library.chosen(fileId),
     refs: await library.references(fileId),
   };

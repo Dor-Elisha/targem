@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { LocatedFiles } from "./agents/locate";
 import { reviewIssueSchema } from "./agents/review";
 import { translatedCueSchema } from "./agents/translate";
-import { evidenceSchema, fileProblemSchema } from "./run";
+import { evidenceSchema, fileProblemSchema, sourceLangSchema } from "./run";
 import { episodeRefSchema, langSchema, type Cue } from "./types";
 
 // What each step saves, so that an interrupted run continues instead of paying again.
@@ -22,6 +22,7 @@ export const locateCheckpoint: z.ZodType<LocatedFiles> = z.object({
     source: episodeRefSchema,
     kitsuId: z.string().nullable(),
     fileId: z.string(),
+    lang: sourceLangSchema,
     evidence: evidenceSchema,
   }),
   base: z.array(cueSchema),

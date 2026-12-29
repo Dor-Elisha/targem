@@ -6,7 +6,7 @@ import { testContext } from "@tests/fixtures/context";
 import { alignedCues, analysisOf, glossary, hebrewFor } from "@tests/fixtures/episode";
 import { fixCues, translateScene } from "./translate";
 
-const input = { cues: alignedCues, analysis: analysisOf(alignedCues, [5, 12, 20]), glossary };
+const input = { cues: alignedCues, lang: "eng", analysis: analysisOf(alignedCues, [5, 12, 20]), glossary };
 const scenes = [hebrewFor(1, 5), hebrewFor(6, 12), hebrewFor(13, 20)] as const;
 const reply = (cues: ReturnType<typeof hebrewFor>) => textReply({ cues });
 const issue = (cue: number): ReviewIssue => ({ cue, kind: "gender", severity: "high", reason: "Mira is a woman", suggestion: null });

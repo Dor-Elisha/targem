@@ -6,7 +6,7 @@ import { testContext } from "@tests/fixtures/context";
 import { alignedCues, analysisOf, glossary, hebrewFor } from "@tests/fixtures/episode";
 import { review } from "./review";
 
-const input = { cues: alignedCues, analysis: analysisOf(alignedCues), glossary };
+const input = { cues: alignedCues, lang: "eng", analysis: analysisOf(alignedCues), glossary };
 const issue = (cue: number): ReviewIssue => ({ cue, kind: "wording", severity: "low", reason: "Stiff", suggestion: "אין מצב" });
 
 it("drops issues about cues that do not exist and reports the round once", async () => {

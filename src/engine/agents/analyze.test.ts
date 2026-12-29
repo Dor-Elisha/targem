@@ -15,7 +15,7 @@ const withScenes = (...ranges: [number, number][]): Analysis => ({
 
 it("sends the glossary before the cues", async () => {
   const { ctx, model } = testContext({ analyze: [textReply(good)] });
-  await expect(analyze(ctx, alignedCues, glossary)).resolves.toEqual(good);
+  await expect(analyze(ctx, { cues: alignedCues, lang: "eng", glossary })).resolves.toEqual(good);
   const content = partsOf(model.calls[0]?.request.messages[0]);
   expect(content).toMatchObject([
     { text: expect.stringContaining("מירה") },
@@ -34,14 +34,14 @@ it.each<[string, Analysis, string]>([
   ["scenes that stop early", withScenes([1, 19]), "The last scene must end at cue 20"],
 ])("asks again after %s", async (_, bad, problem) => {
   const { ctx, model } = testContext({ analyze: [textReply(bad), textReply(good)] });
-  await expect(analyze(ctx, alignedCues, glossary)).resolves.toEqual(good);
+  await expect(analyze(ctx, { cues: alignedCues, lang: "eng", glossary })).resolves.toEqual(good);
   expect(JSON.stringify(model.calls[1]?.request.messages.at(-1))).toContain(problem);
 });
 
 it("refuses a file longer than an episode before calling the model", async () => {
   const { ctx, model } = testContext({ analyze: [] });
   const many = Array.from({ length: 1201 }, (_, i) => ({ ...cue(i + 1, i * 1000, i * 1000 + 900, "x"), refs: {} }));
-  await expect(analyze(ctx, many, glossary)).rejects.toMatchObject({
+  await expect(analyze(ctx, { cues: many, lang: "eng", glossary })).rejects.toMatchObject({
     reason: "provider_error",
     message: "This file is too long for one episode",
   });
@@ -75,7 +75,7 @@ it("analyzes a long episode in parts that each read all of it", async () => {
   ];
   const { ctx, model } = testContext({ analyze: replies.map((reply) => textReply(reply)) });
   const saved: string[] = [];
-  const result = await analyze(ctx, longEpisode, glossary, (name, work) => {
+  const result = await analyze(ctx, { cues: longEpisode, lang: "eng", glossary }, (name, work) => {
     saved.push(name);
     return work();
   });
@@ -101,6 +101,6 @@ it("analyzes a long episode in parts that each read all of it", async () => {
 it("asks again when a part leaves its range", async () => {
   const good = [answerFor(1, 200), answerFor(201, 400), answerFor(401, 600), answerFor(601, 800)].map((reply) => textReply(reply));
   const { ctx, model } = testContext({ analyze: [textReply(answerFor(1, 201)), ...good] });
-  await analyze(ctx, longEpisode, glossary);
+  await analyze(ctx, { cues: longEpisode, lang: "eng", glossary });
   expect(JSON.stringify(model.calls[1]?.request.messages.at(-1))).toContain("The last scene must end at cue 200");
 });

@@ -4,10 +4,14 @@ import { episodeRefSchema, langSchema } from "./types";
 export const evidenceSchema = z.object({ status: z.enum(["confirmed", "unverified"]), detail: z.string() });
 export const fileProblemSchema = z.object({ cue: z.number().nullable(), rule: z.string(), detail: z.string() });
 
+/** Older runs could only use English, and did not say so. */
+export const sourceLangSchema = z.string().default("eng");
+
 const runSummarySchema = z.object({
   title: z.string(),
   episode: episodeRefSchema,
   cues: z.number(),
+  sourceLang: sourceLangSchema,
   evidence: evidenceSchema,
   uncertain: z.array(z.object({ cue: z.number(), time: z.string(), text: z.string(), reason: z.string() })),
   warnings: z.array(fileProblemSchema),

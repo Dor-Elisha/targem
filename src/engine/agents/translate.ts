@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { ask } from "../ask";
 import { coverageProblem } from "../coverage";
-import type { Glossary } from "../glossary";
 import type { TextPart } from "../model";
 import type { AgentContext } from "../ports";
 import { translatePrompt } from "../prompts/translate";
 import { renderAnalysis, renderCues, renderHebrew } from "../render";
-import type { AlignedCue, ReviewIssue } from "../types";
-import type { Analysis } from "./analyze";
+import type { ReviewIssue } from "../types";
+import type { Analysis, AnalysisInput } from "./analyze";
 
 const SCENE_MAX_TOKENS = 16_000;
 const FIX_MAX_TOKENS = 32_000;
@@ -21,7 +20,7 @@ export const translatedCueSchema = z.object({
 const answerSchema = z.object({ cues: z.array(translatedCueSchema) });
 
 export type TranslatedCue = z.infer<typeof translatedCueSchema>;
-export type TranslationInput = { cues: AlignedCue[]; analysis: Analysis; glossary: Glossary };
+export type TranslationInput = AnalysisInput & { analysis: Analysis };
 
 const text = (value: string): TextPart => ({ type: "text", text: value });
 
@@ -69,7 +68,7 @@ export async function translateScene(
       i === shared.length - 1 ? { ...block, endsSharedPrefix: true } : block,
     ),
     text(
-      `Translate scene ${scene + 1}, cues ${range.first} to ${range.last}.\n<subtitle_data>\n${renderCues(cues)}\n</subtitle_data>`,
+      `Translate scene ${scene + 1}, cues ${range.first} to ${range.last}.\n<subtitle_data>\n${renderCues(cues, input.lang)}\n</subtitle_data>`,
     ),
   ];
   return askForCues(ctx, content, cues.map((cue) => cue.index), SCENE_MAX_TOKENS);
@@ -92,7 +91,7 @@ export async function fixCues(
   const content = [
     ...contextBlocks(input),
     text(`The Hebrew so far:\n${renderHebrew(current)}`),
-    text(`The source of the cues to correct:\n<subtitle_data>\n${renderCues(cues)}\n</subtitle_data>`),
+    text(`The source of the cues to correct:\n<subtitle_data>\n${renderCues(cues, input.lang)}\n</subtitle_data>`),
     text(`Correct these cues and no others:\n${problems.join("\n")}`),
   ];
   return askForCues(ctx, content, cues.map((cue) => cue.index), FIX_MAX_TOKENS);

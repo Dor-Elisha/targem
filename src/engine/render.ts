@@ -1,14 +1,21 @@
 import type { Analysis, CueAnalysis } from "./agents/analyze";
 import type { HebrewLine } from "./file-rules";
 import type { Gender } from "./glossary";
-import { LANGS, type AlignedCue, type Lang } from "./types";
+import { LANGS, type AlignedCue } from "./types";
 
 // These texts are what the agents read. They are compact because every cue is sent several times.
 
 const LINE_SEPARATOR = " | ";
 
 const languages = new Intl.DisplayNames("en", { type: "language" });
-export const languageName = (lang: Lang): string => languages.of(lang) ?? lang;
+/** Codes that only the subtitle library uses. */
+const LIBRARY_LANGUAGES: Record<string, string> = {
+  pob: "Brazilian Portuguese",
+  zht: "Traditional Chinese",
+  zhe: "Chinese",
+  zhc: "Chinese",
+};
+export const languageName = (lang: string): string => LIBRARY_LANGUAGES[lang] ?? languages.of(lang) ?? lang;
 
 export function clock(ms: number): string {
   const tenths = Math.floor(ms / 100);
@@ -16,15 +23,17 @@ export function clock(ms: number): string {
   return `${pad(Math.floor(tenths / 600))}:${pad(Math.floor(tenths / 10) % 60)}.${tenths % 10}`;
 }
 
-/** One line for each cue: number, start time and the text in every language. */
-export function renderCues(cues: AlignedCue[]): string {
+/** One line for each cue: number, start time and the text in every language, the source `lang` first. */
+export function renderCues(cues: AlignedCue[], lang: string): string {
+  const references = LANGS.filter((reference) => reference !== lang);
+  const label = (code: string, lines: string[]) => `${code.toUpperCase()} ${lines.join(LINE_SEPARATOR)}`;
   return cues
     .map((cue) => {
-      const texts = LANGS.flatMap((lang) => {
-        const lines = lang === "eng" ? cue.lines : cue.refs[lang];
-        return lines ? [`${lang.toUpperCase()} ${lines.join(LINE_SEPARATOR)}`] : [];
+      const others = references.flatMap((reference) => {
+        const lines = cue.refs[reference];
+        return lines ? [label(reference, lines)] : [];
       });
-      return `#${cue.index} ${clock(cue.startMs)} ${texts.join(" / ")}`;
+      return `#${cue.index} ${clock(cue.startMs)} ${[label(lang, cue.lines), ...others].join(" / ")}`;
     })
     .join("\n");
 }
