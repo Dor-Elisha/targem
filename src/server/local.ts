@@ -1,11 +1,11 @@
 import path from "node:path";
-import type { ModelClient } from "@/engine/model";
 import type { EngineDeps, GlossaryStore, RunStore } from "@/engine/ports";
 import { StremioSource } from "@/providers/catalog";
 import { FileLibrary } from "@/providers/file-library";
 import { FileLockKv } from "@/providers/file-locks";
 import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
 import type { Kv } from "@/providers/kv";
+import { createModel, type ModelChoice } from "./model-choice";
 
 export type Stores = { kv: Kv; runs: RunStore; glossaries: GlossaryStore };
 
@@ -16,9 +16,13 @@ export const inFiles = (root: string): Stores => ({
   glossaries: new FileGlossaryStore(root),
 });
 
+/** Nothing cuts a call off on a computer, so this only ends one that hangs. */
+export const LOCAL_SLICE_MS = 20 * 60_000;
+
 export const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** What the engine needs to translate with a person's own key into a file. */
-export function localDeps(root: string, { runs, glossaries }: Stores, model: ModelClient): EngineDeps {
+/** What one slice needs to translate with a person's own key into a file. */
+export function localDeps(root: string, { runs, glossaries }: Stores, choice: ModelChoice): EngineDeps {
+  const model = createModel(choice, AbortSignal.timeout(LOCAL_SLICE_MS));
   return { runs, glossaries, model, source: new StremioSource(), library: new FileLibrary(root), wait: pause };
 }

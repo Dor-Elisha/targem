@@ -31,6 +31,26 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // The terminal shares the engine and the local files with the website, and nothing else.
+    files: ["src/terminal/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "next", "next/*", "react", "react/*", "react-dom", "react-dom/*", "workflow", "workflow/*", "server-only",
+                "@/app/*", "@/components/*", "@/workflows/*", "@/server/services",
+              ],
+              message: "src/terminal must run without the website.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

@@ -16,7 +16,7 @@ import { recording } from "@/recordings";
 import { Access } from "./access";
 import { readAddon, readAddonLink, readDatabase, type AddonLink } from "./config";
 import { isWorkflowNeeded, launchHere, launchWorkflow } from "./launch";
-import { inFiles, pause, type Stores } from "./local";
+import { inFiles, LOCAL_SLICE_MS, pause, type Stores } from "./local";
 import { createModel, NO_KEY } from "./model-choice";
 import { isReplay, ReplayRuns } from "./replay";
 import { RunManager, type Runs } from "./run-manager";
@@ -54,8 +54,6 @@ type App = { settings: Settings; demo: Services; real: () => Real };
  * was spent.
  */
 const HOSTED_SLICE_MS = 220_000;
-/** On a computer nothing cuts a request off, so this only ends one that hangs. */
-const LOCAL_SLICE_MS = 20 * 60_000;
 
 const DATA = path.join(process.cwd(), "data");
 

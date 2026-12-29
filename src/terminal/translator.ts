@@ -1,5 +1,5 @@
 import { isSameEpisode, type Episode } from "@/engine/episode";
-import type { EngineDeps } from "@/engine/ports";
+import type { EngineDeps, Library, RunStore } from "@/engine/ports";
 import type { RunEvent, StepName, StopReason } from "@/engine/types";
 import { readProgress } from "@/lib/progress";
 import type { Kv } from "@/providers/kv";
@@ -13,7 +13,14 @@ export type Outcome =
   | { kind: "translated" | "already"; srt: string }
   | { kind: "failed"; reason: StopReason; message: string };
 
-type TranslatorOptions = { deps: EngineDeps; kv: Kv; pollMs?: number };
+type TranslatorOptions = {
+  /** Called for every slice, because each one has a deadline of its own. */
+  createDeps: () => EngineDeps;
+  runs: RunStore;
+  library: Pick<Library, "read">;
+  kv: Kv;
+  pollMs?: number;
+};
 
 const STEP_TEXT: Record<StepName, string> = {
   locate: "Finding subtitles",
@@ -41,12 +48,12 @@ export class Translator {
   private work: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: TranslatorOptions) {
-    const { deps, kv } = options;
+    const { createDeps, runs, kv } = options;
     const manager: RunManager = new RunManager({
-      runs: deps.runs,
+      runs,
       access: new Access(kv),
       kv,
-      createDeps: () => deps,
+      createDeps,
       capUsd: null,
       launch: async (id, attempt) => {
         this.work = runToEnd(manager, id, attempt);
@@ -58,7 +65,7 @@ export class Translator {
   /** Never throws. An episode that was already translated costs nothing, and one that was cut off goes on. */
   async translate(episode: Episode, onStep: (text: string) => void): Promise<Outcome> {
     try {
-      const { library } = this.options.deps;
+      const { library } = this.options;
       const stored = await library.read(episode.target);
       if (stored !== null) return { kind: "already", srt: stored };
 

@@ -31,7 +31,8 @@ function setUp() {
       return inner.send(agent, request);
     },
   };
-  return { kv, deps: { ...deps, model }, translator: new Translator({ deps: { ...deps, model }, kv, pollMs: 1 }) };
+  const all = { ...deps, model };
+  return { kv, deps: all, translator: new Translator({ createDeps: () => all, runs: all.runs, library: all.library, kv, pollMs: 1 }) };
 }
 
 beforeEach(() => {
