@@ -23,7 +23,8 @@ function TextList({ items }: { items: string[] }) {
 }
 
 export function RunReport({ summary }: { summary: RunSummary }) {
-  const { evidence, uncertain, warnings, missingRefs, added, conflicts } = summary;
+  const { evidence, uncertain, warnings, missingRefs, added, conflicts, sourceLang } = summary;
+  const source = languageName(sourceLang);
   return (
     <>
       {uncertain.length > 0 && (
@@ -65,7 +66,8 @@ export function RunReport({ summary }: { summary: RunSummary }) {
             {evidence.detail}
           </li>
           {missingRefs.length > 0 && <li>{describeMissing(missingRefs)}</li>}
-          <li>Timing comes from the English file and was not checked against your video.</li>
+          {sourceLang !== "eng" && <li>There were no usable English subtitles, so this was translated from {source}.</li>}
+          <li>Timing comes from the {source} file and was not checked against your video.</li>
         </ul>
       </ReportSection>
     </>

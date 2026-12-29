@@ -1,6 +1,6 @@
 # Targem
 
-Search for a series and choose an episode. Targem finds its English subtitles, translates them to Hebrew, reviews the result and gives you a file to download. It runs on your own computer with your own API key. There is also an [online demo](https://targem.dorelisha.dev).
+Search for a series and choose an episode. Targem finds its subtitles, translates them to Hebrew, reviews the result and gives you a file to download. It runs on your own computer with your own API key. There is also an [online demo](https://targem.dorelisha.dev).
 
 ![A finished run: the six steps and a line that the review corrected](docs/run.png)
 
@@ -66,7 +66,7 @@ flowchart LR
 
 | Step | Who does it | What it does |
 |---|---|---|
-| Locate | Agent with tools | Finds an English file that belongs to the chosen episode |
+| Locate | Agent with tools | Finds a file that belongs to the chosen episode: English, or else the original language or the most complete file |
 | Analyze | Model call | Reads the whole episode: scenes, speakers, gender, new names, wrong English |
 | Translate | Model calls | Translates scene by scene, with the analysis and all earlier Hebrew |
 | Review | Model calls | Reads the Hebrew as a viewer, then checks it against the analysis |
@@ -131,9 +131,9 @@ None of these calls a paid service.
 
 ## Limits
 
-- Timing is copied from the English file and is not checked against your video.
+- Timing is copied from the source file and is not checked against your video.
 - Without Arabic or Portuguese subtitles for the episode, or those in its original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
-- An episode without English subtitles is not translated.
+- An episode without English subtitles is translated from another language. The evals cover only English sources, so the quality of the others was not measured.
 - One person translates one episode at a time. The demo has no such limit.
 - A guest's run stops at the cost cap, which is enough for about 750 lines. The owner can resume it.
 

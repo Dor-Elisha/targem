@@ -95,10 +95,18 @@ test("only offers a file on a private computer, not an addon", async ({ page }) 
   await expect(page.getByRole("main")).not.toContainText(/stremio|addon|upload/i);
 });
 
+test("says which language an episode without English was translated from", async ({ page }) => {
+  await start(page, 11);
+  await expect(status(page)).toHaveText("Ready");
+  const report = page.getByRole("main");
+  await expect(report).toContainText("There were no usable English subtitles, so this was translated from Spanish.");
+  await expect(report).toContainText("Timing comes from the Spanish file and was not checked against your video.");
+});
+
 test("stops with the agent's explanation, and can be resumed", async ({ page }) => {
   await start(page, 12);
   await expect(status(page)).toHaveText("Stopped");
-  await expect(page.getByText("Episode 12 has no English subtitles yet.").first()).toBeVisible();
+  await expect(page.getByText("Episode 12 has no subtitles yet.").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(money);
 });
