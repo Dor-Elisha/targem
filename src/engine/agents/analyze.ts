@@ -5,6 +5,7 @@ import { RunStopped } from "../errors";
 import { additionsSchema, genderSchema, mergeAdditions, type Glossary } from "../glossary";
 import type { AgentContext } from "../ports";
 import { analyzePrompt } from "../prompts/analyze";
+import { systemFor } from "../prompts/source-language";
 import { renderCues } from "../render";
 import { langSchema, type AlignedCue } from "../types";
 
@@ -88,7 +89,7 @@ export async function analyze(
   const analyzePart = (part: Part, before: Analysis | null) =>
     ask(ctx, {
       agent: "analyze",
-      system: analyzePrompt.text,
+      system: systemFor(analyzePrompt, lang),
       content:
         parts.length === 1
           ? [

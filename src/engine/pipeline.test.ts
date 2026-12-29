@@ -27,12 +27,12 @@ const issue = (cue: number): ReviewIssue => ({ cue, kind: "wording", severity: "
 const fixed = (cue: number, line: string) => textReply({ cues: [{ cue, lines: [line], confidence: "high", note: null }] });
 const crash = new Error("killed");
 
-const locateReplies: FakeReply[] = [
+const locateReplies = (fileId = "good"): FakeReply[] => [
   toolReply([
     { name: "list_episodes", input: { imdb, season: 2 } },
     { name: "list_subtitles", input: source },
   ]),
-  toolReply([{ name: "inspect_subtitle", input: { fileId: "good" } }]),
+  toolReply([{ name: "inspect_subtitle", input: { fileId } }]),
   toolReply([
     {
       name: "submit_choice",
@@ -41,7 +41,7 @@ const locateReplies: FakeReply[] = [
         explanation: "The title matches.",
         source,
         kitsuId: null,
-        fileId: "good",
+        fileId,
         evidence: "confirmed",
       },
     },
@@ -75,11 +75,11 @@ async function create() {
   return created;
 }
 
-async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) {
+async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>, from = subtitles) {
   const model = new FakeModel(script);
   const { length } = await runs.events(id);
   const wait = async (ms: number) => void waits.push(ms);
-  const deps = { model, source: subtitles, library, runs, glossaries, wait };
+  const deps = { model, source: from, library, runs, glossaries, wait };
   const record = await runPipeline(deps, id);
   const events: RunEvent[] = await runs.events(id, length);
   const agents = model.calls.map((call) => call.agent);
@@ -87,7 +87,7 @@ async function run(id: string, script: Partial<Record<AgentName, FakeReply[]>>) 
 }
 
 const everything = (changes: Partial<Record<AgentName, FakeReply[]>> = {}) => ({
-  locate: [...locateReplies],
+  locate: locateReplies(),
   analyze: [textReply(analysis)],
   translate: [scene1, scene2],
   review: [noIssues],
@@ -107,7 +107,7 @@ it("translates, uploads once, verifies and learns the new terms", async () => {
     missingRefs: ["jpn", "ara", "por"],
     added: ["tide bell: פעמון הגאות"],
   });
-  expect(Object.keys(record.promptVersions)).toEqual(["locate", "analyze", "translate", "review"]);
+  expect(Object.keys(record.promptVersions)).toEqual(["locate", "analyze", "translate", "review", "sourceLanguage"]);
   expect(library.saves).toHaveLength(1);
   expect(library.saves[0]).toMatchObject({ ...target, title: "Quiet Harbor" });
   expect(library.saves[0]?.srt).toContain("שורה 20");
@@ -157,6 +157,21 @@ it("does not count Japanese as missing for a series made in English", async () =
   const analyzed = textReply({ ...analysis, originalLanguage: "eng" });
   const { record } = await run((await create()).id, everything({ analyze: [analyzed] }));
   expect(record.summary?.missingRefs).toEqual(["ara", "por"]);
+});
+
+it("translates from the original language when that is all there is, and does not call it missing", async () => {
+  const japanese = new FakeSource({
+    series: [],
+    episodes: [{ imdb, season: 2, episode: 1, name: "The Lamp", released: null }],
+    subtitles: [
+      { file: { id: "original", lang: "jpn", fileName: "b.srt", url: "https://subs5.strem.io/b" }, ref: source, text: toSrt(alignedCues) },
+    ],
+  });
+  const { record, model } = await run((await create()).id, everything({ locate: locateReplies("original") }), japanese);
+  expect(record).toMatchObject({ status: "uploaded", summary: { sourceLang: "jpn", missingRefs: ["ara", "por"] } });
+  for (const { agent, request } of model.calls.filter(({ agent }) => agent !== "locate")) {
+    expect(JSON.stringify(request.messages), agent).toContain("JPN Line 1");
+  }
 });
 
 it("does not overwrite an episode that was uploaded while it was working", async () => {

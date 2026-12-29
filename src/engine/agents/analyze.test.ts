@@ -4,6 +4,7 @@ import { partsOf } from "@/engine/model";
 import { testContext } from "@tests/fixtures/context";
 import { cue } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, glossary } from "@tests/fixtures/episode";
+import { analyzePrompt } from "../prompts/analyze";
 import { analysisParts, analyze, type Analysis } from "./analyze";
 
 const good = analysisOf(alignedCues, [8, 20]);
@@ -36,6 +37,15 @@ it.each<[string, Analysis, string]>([
   const { ctx, model } = testContext({ analyze: [textReply(bad), textReply(good)] });
   await expect(analyze(ctx, { cues: alignedCues, lang: "eng", glossary })).resolves.toEqual(good);
   expect(JSON.stringify(model.calls[1]?.request.messages.at(-1))).toContain(problem);
+});
+
+it("explains a source that is not English, and adds nothing when it is", async () => {
+  const { ctx, model } = testContext({ analyze: [textReply(good), textReply(good)] });
+  for (const lang of ["eng", "jpn"]) await analyze(ctx, { cues: alignedCues, lang, glossary });
+  const [english, japanese] = model.calls.map(({ request }) => request.system);
+  expect(english).toBe(analyzePrompt.text);
+  expect(japanese?.startsWith(analyzePrompt.text)).toBe(true);
+  expect(japanese).toContain("The source is Japanese, marked JPN");
 });
 
 it("refuses a file longer than an episode before calling the model", async () => {

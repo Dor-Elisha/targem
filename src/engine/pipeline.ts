@@ -14,6 +14,7 @@ import type { AgentContext, EngineDeps } from "./ports";
 import { analyzePrompt } from "./prompts/analyze";
 import { locatePrompt } from "./prompts/locate";
 import { reviewPrompt } from "./prompts/review";
+import { SOURCE_LANGUAGE_VERSION } from "./prompts/source-language";
 import { translatePrompt } from "./prompts/translate";
 import { clock } from "./render";
 import type { RunRecord, RunSummary } from "./run";
@@ -29,6 +30,7 @@ const promptVersions = {
   analyze: analyzePrompt.version,
   translate: translatePrompt.version,
   review: reviewPrompt.version,
+  sourceLanguage: SOURCE_LANGUAGE_VERSION,
 };
 
 /** Ends a slice after a new piece of work was saved. It is not a failure, so it never leaves this file. */

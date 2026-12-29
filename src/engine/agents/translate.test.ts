@@ -4,6 +4,7 @@ import { partsOf, type ModelRequest } from "@/engine/model";
 import type { ReviewIssue } from "@/engine/types";
 import { testContext } from "@tests/fixtures/context";
 import { alignedCues, analysisOf, glossary, hebrewFor } from "@tests/fixtures/episode";
+import { translatePrompt } from "../prompts/translate";
 import { fixCues, translateScene } from "./translate";
 
 const input = { cues: alignedCues, lang: "eng", analysis: analysisOf(alignedCues, [5, 12, 20]), glossary };
@@ -66,4 +67,16 @@ it.each([
   const { ctx, model } = testContext({});
   await expect(fixCues(ctx, input, scenes.flat(), issues)).resolves.toEqual([]);
   expect(model.calls).toHaveLength(0);
+});
+
+it("explains a source that is not English, and adds nothing when it is", async () => {
+  for (const [lang, extra] of [["eng", ""], ["pob", "The source is Brazilian Portuguese, marked POB"]] as const) {
+    const { ctx, model } = testContext({ translate: [reply(scenes[1]), reply(hebrewFor(3, 3))] });
+    await translateScene(ctx, { ...input, lang }, 1, [scenes[0]]);
+    await fixCues(ctx, { ...input, lang }, scenes.flat(), [issue(3)]);
+    for (const { request } of model.calls) {
+      expect(request.system.startsWith(translatePrompt.text)).toBe(true);
+      expect(request.system.slice(translatePrompt.text.length)).toEqual(extra ? expect.stringContaining(extra) : "");
+    }
+  }
 });
