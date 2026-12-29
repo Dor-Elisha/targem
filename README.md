@@ -136,6 +136,7 @@ npm run eval -- --label openai --provider openai --yes  # with another company, 
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
 src/providers/   Models, subtitle sources, finished files, storage in files or Redis, and fakes for tests
 src/server/      Settings, access, request checks, active runs and the demo replay
+src/terminal/    The conversation of npm run terminal. Does not load the website
 src/workflows/   Runs that continue across requests
 src/recordings/  The event log of the run that the demo plays
 src/app/         Pages and routes
@@ -148,7 +149,7 @@ data/            Your runs, glossaries and finished subtitles. Not in git
 |---|---|
 | `npm test` | Unit and full-pipeline tests, with a scripted model |
 | `npm run e2e` | Browser tests against a production build. Needs Google Chrome |
-| `npm run lint`, `npm run typecheck` | Static checks, including the boundary around `src/engine` |
+| `npm run lint`, `npm run typecheck` | Static checks, including the boundaries around `src/engine` and `src/terminal` |
 
 None of these calls a paid service.
 
