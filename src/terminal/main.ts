@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { format } from "node:util";
-import { createDemoDeps } from "@/providers/fake/invented-series";
+import { createInventedDeps } from "@/providers/fake/invented-series";
 import { FileLibrary } from "@/providers/storage/file-library";
 import { StremioSource } from "@/providers/stremio/catalog";
 import { inFiles, localDeps } from "@/server/local";
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
 
   const stores = inFiles(root);
   const library = new FileLibrary(root);
-  const fake = isFake ? { ...createDemoDeps(stores), library } : null;
+  const fake = isFake ? { ...createInventedDeps(stores), library } : null;
   const envFile = path.join(isFake ? root : project, ".env.local");
   await runFlow({
     screen: new ClackScreen(STOPPED),

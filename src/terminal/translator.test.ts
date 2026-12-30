@@ -3,7 +3,7 @@ import type { Episode } from "@/engine/episode";
 import { RunStopped } from "@/engine/errors";
 import type { ModelClient, ModelRequest } from "@/engine/model";
 import type { AgentName, StopReason } from "@/engine/types";
-import { createDemoDeps } from "@/providers/fake/invented-series";
+import { createInventedDeps } from "@/providers/fake/invented-series";
 import { MemoryKv } from "@/providers/storage/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/storage/kv-store";
 import { translateSeason, Translator, type Outcome } from "./translator";
@@ -20,7 +20,7 @@ let breakAt: ((agent: AgentName) => Error | null) | null;
 /** The invented series, with a model that notes its calls and can be broken. */
 function setUp() {
   const kv = new MemoryKv();
-  const deps = createDemoDeps({ runs: new KvRunStore(kv), glossaries: new KvGlossaryStore(kv) }, 0);
+  const deps = createInventedDeps({ runs: new KvRunStore(kv), glossaries: new KvGlossaryStore(kv) }, 0);
   const inner = deps.model;
   const model: ModelClient = {
     prices: null,

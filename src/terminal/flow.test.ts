@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RunStopped } from "@/engine/errors";
 import type { ModelClient } from "@/engine/model";
-import { createDemoDeps } from "@/providers/fake/invented-series";
+import { createInventedDeps } from "@/providers/fake/invented-series";
 import { FileLibrary } from "@/providers/storage/file-library";
 import { inFiles } from "@/server/local";
 import type { ModelChoice } from "@/server/model-choice";
@@ -92,9 +92,9 @@ afterEach(async () => {
   await rm(root, { recursive: true });
 });
 
-async function run(answers: Answer[], env: Record<string, string> = {}, change?: (deps: ReturnType<typeof createDemoDeps>) => void) {
+async function run(answers: Answer[], env: Record<string, string> = {}, change?: (deps: ReturnType<typeof createInventedDeps>) => void) {
   const stores = inFiles(root);
-  const deps = createDemoDeps(stores, 0);
+  const deps = createInventedDeps(stores, 0);
   change?.(deps);
   const library = new FileLibrary(root);
   const screen = new ScriptedScreen(answers);

@@ -5,7 +5,7 @@ import { newRun } from "@/engine/new-run";
 import type { EngineDeps } from "@/engine/ports";
 import type { RunRecord } from "@/engine/run";
 import { FakeLibrary } from "@/providers/fake/fakes";
-import { createDemoDeps } from "@/providers/fake/invented-series";
+import { createInventedDeps } from "@/providers/fake/invented-series";
 import { MemoryKv } from "@/providers/storage/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/storage/kv-store";
 import { Access, type Guest } from "./access";
@@ -34,7 +34,7 @@ beforeEach(() => {
   library = new FakeLibrary();
   launched = [];
   attempts = new Map();
-  const deps = { ...createDemoDeps({ runs, glossaries: new KvGlossaryStore(kv) }, 0), library };
+  const deps = { ...createInventedDeps({ runs, glossaries: new KvGlossaryStore(kv) }, 0), library };
   createDeps = () => deps;
   const launch = async (id: string, attempt: string) => {
     launched.push(id);

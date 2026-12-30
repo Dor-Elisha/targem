@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createDemoDeps } from "@/providers/fake/invented-series";
+import { createInventedDeps } from "@/providers/fake/invented-series";
 import { FileLibrary } from "@/providers/storage/file-library";
 import { StremioSource } from "@/providers/stremio/catalog";
 import { commandFor } from "@/server/command-line";
@@ -26,7 +26,7 @@ function run(args: string[]): Promise<string> {
   // Only whether there is a key. The key itself is never printed.
   const hasKey = () => isFake || Boolean(chooseModel(readEnv(envFile)));
   return runCommand(args, {
-    source: isFake ? createDemoDeps(stores).source : new StremioSource(),
+    source: isFake ? createInventedDeps(stores).source : new StremioSource(),
     library: new FileLibrary(root),
     glossaries: stores.glossaries,
     downloads: new Downloads(),

@@ -6,7 +6,7 @@ import type { Episode } from "@/engine/episode";
 import type { EngineDeps, Library, LibraryEntry } from "@/engine/ports";
 import { posterOf } from "@/lib/poster";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
-import { createDemoDeps } from "@/providers/fake/invented-series";
+import { createInventedDeps } from "@/providers/fake/invented-series";
 import { FileLibrary } from "@/providers/storage/file-library";
 import { MemoryKv, type Kv } from "@/providers/storage/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/storage/kv-store";
@@ -88,7 +88,7 @@ function createReal(settings: Settings): Real {
   let library: () => Library;
   let createDeps: () => EngineDeps;
   if (isFake) {
-    const deps = createDemoDeps({ runs, glossaries });
+    const deps = createInventedDeps({ runs, glossaries });
     catalog = deps.source;
     library = () => deps.library;
     createDeps = () => deps;

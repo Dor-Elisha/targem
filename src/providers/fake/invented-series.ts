@@ -158,7 +158,7 @@ function translateReply(request: string): ModelReply {
   return textReply({ cues });
 }
 
-class DemoModel implements ModelClient {
+class InventedModel implements ModelClient {
   readonly prices = FAKE_PRICES;
 
   constructor(private readonly think: () => Promise<void>) {}
@@ -184,7 +184,7 @@ class DemoModel implements ModelClient {
 }
 
 /** Everything the app needs, with nothing real behind it. */
-export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossaryStore }, thinkingMs = THINKING_MS) {
+export function createInventedDeps(stores: { runs: RunStore; glossaries: GlossaryStore }, thinkingMs = THINKING_MS) {
   const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const episodes = SERIES.flatMap(({ id, seasons }) =>
     seasons.flatMap((length, i) =>
@@ -210,5 +210,5 @@ export function createDemoDeps(stores: { runs: RunStore; glossaries: GlossarySto
         return { ref, text, file: { id, lang: isSpanish ? "spa" : "eng", fileName: `${id}.srt`, url: `https://subs.strem.io/${id}` } };
       }),
   });
-  return { ...stores, wait, source, library: new FakeLibrary(), model: new DemoModel(() => wait(thinkingMs)) } satisfies EngineDeps;
+  return { ...stores, wait, source, library: new FakeLibrary(), model: new InventedModel(() => wait(thinkingMs)) } satisfies EngineDeps;
 }
