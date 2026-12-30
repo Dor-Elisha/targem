@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import type { Episode } from "@/engine/episode";
-import { isSameEpisode } from "@/engine/episode";
 import { mergeGlossary } from "@/engine/glossary";
 import type { EpisodeRef } from "@/engine/types";
+import { isSameVideo, type Episode } from "@/engine/video";
 import { groupSeasons, MIN_QUERY_LENGTH } from "@/lib/series";
 import { clean } from "@/terminal/clean";
 import { fileNameOf } from "@/terminal/downloads";
@@ -119,7 +118,7 @@ async function save(args: string[], tools: Tools): Promise<string> {
   const entry = { season: ref.season, episode: ref.episode, isComplete: false, file: null, kept, unsure };
   await goals.save({ ...goal, saved: [...others, entry] });
 
-  const known = (await library.list()).find((stored) => isSameEpisode(stored, ref));
+  const known = (await library.list()).find((stored) => isSameVideo(stored, ref));
   const wasMade = known !== undefined && !goal.again && (await library.read(ref)) !== srt;
   if (!wasMade) {
     // The name of a file comes from the title, so an episode that is replaced keeps the title it has.
@@ -327,7 +326,7 @@ export const commands: Record<string, Command> = {
       const goal = await requireGoal(tools);
       const target = await targetIn(goal, tools, positionals);
       const { ready } = await readState(goal, tools);
-      if (ready.some((ref) => isSameEpisode(ref, target))) {
+      if (ready.some((ref) => isSameVideo(ref, target))) {
         throw new Explained(`${nameOf(target)} is ready. To translate it again, set the goal with --again.`);
       }
       const work = new WorkFolder(tools.root, target);

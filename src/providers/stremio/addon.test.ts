@@ -56,3 +56,11 @@ it.each([
   expect(error).toMatchObject({ reason: "provider_error", message });
   expect(JSON.stringify([String(error), error, (error as Error).cause])).not.toContain("secret");
 });
+
+it("holds episodes only", async () => {
+  const { addon, requests } = addonWith({});
+  const movie = { imdb: "tt1000009", kind: "movie" as const, year: 2016 };
+  await expect(addon.save({ ...movie, title: "Harbor Lantern", srt: "text", kitsuId: null })).rejects.toThrow("The addon holds episodes only.");
+  await expect(addon.read(movie)).resolves.toBeNull();
+  expect(requests).toEqual([]);
+});

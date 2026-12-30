@@ -30,6 +30,14 @@ it.each([
   expect(fileNameOf(episodeOf(title))).toBe(name);
 });
 
+it.each([
+  ["Your Name.", 2016, "Your Name 2016.he.srt"],
+  ["Pokémon: Lamp", 1999, "Pokémon Lamp 1999.he.srt"],
+  ["...", null, "Movie.he.srt"],
+])("names the file of the movie %j from %j", (title, year, name) => {
+  expect(fileNameOf({ title, target: { imdb: "tt1234567", kind: "movie", year } })).toBe(name);
+});
+
 it("creates the folder and returns the path", async () => {
   const file = await downloads.save(episode, "text", { inSeriesFolder: false });
   expect(file).toBe(path.join(folder, "Black Clover S02E12.he.srt"));

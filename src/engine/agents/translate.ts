@@ -31,14 +31,14 @@ export function contextBlocks({ analysis, glossary }: TranslationInput): TextPar
 
 async function askForCues(
   ctx: AgentContext,
-  lang: string,
+  input: Pick<TranslationInput, "lang" | "isMovie">,
   content: TextPart[],
   expected: number[],
   maxTokens: number,
 ): Promise<TranslatedCue[]> {
   const { cues } = await ask(ctx, {
     agent: "translate",
-    system: systemFor(translatePrompt, lang),
+    system: systemFor(translatePrompt, input),
     content,
     schema: answerSchema,
     maxTokens,
@@ -73,7 +73,7 @@ export async function translateScene(
       `Translate scene ${scene + 1}, cues ${range.first} to ${range.last}.\n<subtitle_data>\n${renderCues(cues, input.lang)}\n</subtitle_data>`,
     ),
   ];
-  return askForCues(ctx, input.lang, content, cues.map((cue) => cue.index), SCENE_MAX_TOKENS);
+  return askForCues(ctx, input, content, cues.map((cue) => cue.index), SCENE_MAX_TOKENS);
 }
 
 /** Writes new versions of the cues that have issues, and of no other cue. */
@@ -96,7 +96,7 @@ export async function fixCues(
     text(`The source of the cues to correct:\n<subtitle_data>\n${renderCues(cues, input.lang)}\n</subtitle_data>`),
     text(`Correct these cues and no others:\n${problems.join("\n")}`),
   ];
-  return askForCues(ctx, input.lang, content, cues.map((cue) => cue.index), FIX_MAX_TOKENS);
+  return askForCues(ctx, input, content, cues.map((cue) => cue.index), FIX_MAX_TOKENS);
 }
 
 export function replaceCues(lines: TranslatedCue[], fixes: TranslatedCue[]): TranslatedCue[] {

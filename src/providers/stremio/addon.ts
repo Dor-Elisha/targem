@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { RunStopped } from "@/engine/errors";
 import type { Library, LibraryEntry } from "@/engine/ports";
-import type { EpisodeRef } from "@/engine/types";
+import type { VideoRef } from "@/engine/types";
+import { isMovie } from "@/engine/video";
 import { subtitleFileName } from "@/lib/subtitles";
 
 /** Short, because publishing makes several requests and has to end within one hosted request. */
@@ -34,11 +35,14 @@ export class StremioAddon implements Library {
   }
 
   async save(entry: LibraryEntry & { srt: string; kitsuId: string | null }): Promise<void> {
+    if (isMovie(entry)) throw failure("The addon holds episodes only.");
     const { imdb, season, episode, title, srt, kitsuId } = entry;
     await this.post("upload", { imdb, season, episode, title, name: subtitleFileName(entry), kitsu: kitsuId, text: srt });
   }
 
-  async read({ imdb, season, episode }: EpisodeRef): Promise<string | null> {
+  async read(ref: VideoRef): Promise<string | null> {
+    if (isMovie(ref)) return null;
+    const { imdb, season, episode } = ref;
     // The number stands for a version, so a fresh one skips any cached copy.
     const response = await this.request(`/file/${Date.now()}/${imdb}/${season}/${episode}.srt`);
     if (response.status === 404) return null;

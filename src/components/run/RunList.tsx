@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Section } from "@/components/ui/Section";
-import { episodeInWords } from "@/engine/episode";
 import type { RunRecord, RunStatus } from "@/engine/run";
+import { videoInWords } from "@/engine/video";
 
 const labels: Record<RunStatus, string> = {
   running: "Translating",
@@ -21,7 +21,7 @@ export function RunList({ runs }: { runs: RunRecord[] }) {
         {runs.map((run) => (
           <li key={run.id}>
             <Link href={`/runs/${run.id}`} className="flex min-h-14 items-center justify-between gap-4 py-2 hover:bg-tint sm:text-lg">
-              <span className="min-w-0 font-medium break-words">{episodeInWords(run)}</span>
+              <span className="min-w-0 font-medium break-words">{videoInWords(run)}</span>
               <span className={`shrink-0 ${labelOf(run) === "Stopped" ? "text-bad" : "text-muted"}`}>{labelOf(run)}</span>
             </Link>
           </li>

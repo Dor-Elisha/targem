@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Episode } from "@/engine/episode";
+import type { Episode } from "@/engine/video";
 import { MAX_EPISODES } from "@/lib/invites";
 
 export const IMDB_ID = /^tt\d{5,12}$/;

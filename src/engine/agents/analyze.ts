@@ -3,6 +3,7 @@ import { ask } from "../ask";
 import { coverageProblem } from "../coverage";
 import { RunStopped } from "../errors";
 import { additionsSchema, genderSchema, mergeAdditions, type Glossary } from "../glossary";
+import { divide, type Part } from "../parts";
 import type { AgentContext } from "../ports";
 import { analyzePrompt } from "../prompts/analyze";
 import { systemFor } from "../prompts/source-language";
@@ -10,6 +11,7 @@ import { renderCues } from "../render";
 import { langSchema, type AlignedCue } from "../types";
 
 const MAX_CUES = 1200;
+const MAX_MOVIE_CUES = 4000;
 /** One answer takes about half a second for each cue, and a hosted request may last five minutes. */
 const PART_CUES = 200;
 const MAX_TOKENS = 96_000;
@@ -38,19 +40,14 @@ export const analysisSchema = answerSchema.extend({ sourceIsOriginal: sourceIsOr
 export type CueAnalysis = z.infer<typeof cueAnalysisSchema>;
 export type Analysis = z.infer<typeof analysisSchema>;
 
-/** The aligned subtitles, the language they are in and what is known about the series. */
-export type AnalysisInput = { cues: AlignedCue[]; lang: string; glossary: Glossary };
+/** The aligned subtitles, the language they are in and what is known about the series. An episode unless it says otherwise. */
+export type AnalysisInput = { cues: AlignedCue[]; lang: string; glossary: Glossary; isMovie?: boolean };
 
-type Part = { first: number; last: number };
 /** Lets the caller store each part, so an interrupted analysis does not start over. */
 type Save = (name: string, work: () => Promise<Analysis>) => Promise<Analysis>;
 
-/** Divides an episode into the fewest parts of similar size. */
-export function analysisParts(cueCount: number): Part[] {
-  const count = Math.ceil(cueCount / PART_CUES);
-  const size = Math.ceil(cueCount / count);
-  return Array.from({ length: count }, (_, i) => ({ first: i * size + 1, last: Math.min((i + 1) * size, cueCount) }));
-}
+/** Divides a file into the fewest parts of similar size. */
+export const analysisParts = (cueCount: number): Part[] => divide(cueCount, PART_CUES);
 
 function sceneProblem(scenes: Analysis["scenes"], part: Part): string | null {
   let next = part.first;
@@ -62,8 +59,8 @@ function sceneProblem(scenes: Analysis["scenes"], part: Part): string | null {
   return next === part.last + 1 ? null : `The last scene must end at cue ${part.last}.`;
 }
 
-function partRequest({ first, last }: Part, before: Analysis | null): string {
-  const request = `This episode is long, so it is analyzed in parts. Read all of it, then answer only for cues ${first} to ${last}. The scenes cover exactly these cues.`;
+function partRequest({ first, last }: Part, before: Analysis | null, isMovie: boolean): string {
+  const request = `This ${isMovie ? "movie" : "episode"} is long, so it is analyzed in parts. Read all of it, then answer only for cues ${first} to ${last}. The scenes cover exactly these cues.`;
   if (!before) return request;
   const { originalLanguage, sourceIsOriginal, scenes, additions } = before;
   return `${request}\nFound in the earlier parts. Keep the same names and spelling, and do not list these additions again:\n${JSON.stringify({ originalLanguage, sourceIsOriginal, scenes, additions })}`;
@@ -83,10 +80,12 @@ function join(before: Analysis | null, next: Analysis): Analysis {
 /** Works out scenes, speakers, genders and new terms before any line is translated. */
 export async function analyze(
   ctx: AgentContext,
-  { cues, lang, glossary }: AnalysisInput,
+  { cues, lang, glossary, isMovie = false }: AnalysisInput,
   save: Save = (_, work) => work(),
 ): Promise<Analysis> {
-  if (cues.length > MAX_CUES) throw new RunStopped("file_errors", "This file is too long for one episode");
+  if (cues.length > (isMovie ? MAX_MOVIE_CUES : MAX_CUES)) {
+    throw new RunStopped("file_errors", `This file is too long for one ${isMovie ? "movie" : "episode"}`);
+  }
   const parts = analysisParts(cues.length);
   const known = `Glossary:\n${JSON.stringify(glossary)}`;
   const subtitles = `<subtitle_data>\n${renderCues(cues, lang)}\n</subtitle_data>`;
@@ -94,7 +93,7 @@ export async function analyze(
   const analyzePart = (part: Part, before: Analysis | null) =>
     ask(ctx, {
       agent: "analyze",
-      system: systemFor(analyzePrompt, lang),
+      system: systemFor(analyzePrompt, { lang, isMovie }),
       content:
         parts.length === 1
           ? [
@@ -104,7 +103,7 @@ export async function analyze(
           : [
               { type: "text", text: known },
               { type: "text", text: subtitles, endsSharedPrefix: true },
-              { type: "text", text: partRequest(part, before) },
+              { type: "text", text: partRequest(part, before, isMovie) },
             ],
       schema: lang === "eng" ? answerSchema : otherAnswerSchema,
       maxTokens: MAX_TOKENS,

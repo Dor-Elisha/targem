@@ -1,5 +1,5 @@
-import { episodeName, type Episode } from "@/engine/episode";
 import type { Library } from "@/engine/ports";
+import { videoName, type Episode } from "@/engine/video";
 import { groupSeasons, MIN_QUERY_LENGTH, type Season, type SeriesCatalog, type SeriesSuggestion } from "@/lib/series";
 import { chooseModel, COMPANIES, PROVIDER_IDS, type ModelChoice, type ProviderId } from "@/server/model-choice";
 import { clean } from "./clean";
@@ -127,7 +127,7 @@ class Flow {
     const job = await jobs.load();
     if (!job) return null;
     const { imdb, title, season, episode } = job;
-    const name = clean(episode === null ? `${title}, season ${season}` : episodeName({ title, target: { imdb, season, episode } }));
+    const name = clean(episode === null ? `${title}, season ${season}` : videoName({ title, target: { imdb, season, episode } }));
     if (!(await screen.confirm(`Continue ${name}?`))) {
       await jobs.clear();
       return null;
@@ -233,7 +233,7 @@ class Flow {
     await jobs.save(jobOf(order));
     let outcome: Outcome;
     for (;;) {
-      outcome = await screen.work(clean(episodeName(episode)), async (update) => resultOf(episode, await this.translate(episode, update)));
+      outcome = await screen.work(clean(videoName(episode)), async (update) => resultOf(episode, await this.translate(episode, update)));
       if (outcome.kind !== "failed" || outcome.reason !== "account" || !(await this.replaceKey())) break;
     }
     if (outcome.kind === "failed") {
@@ -319,4 +319,4 @@ const episodeOf = ({ imdb, title, season }: Order, episode: number): Episode => 
 const resultOf = (episode: Episode, outcome: Outcome): WorkResult<Outcome> =>
   outcome.kind === "failed"
     ? { text: outcome.message, isOk: false, value: outcome }
-    : { text: clean(`${episodeName(episode)} is ready`), isOk: true, value: outcome };
+    : { text: clean(`${videoName(episode)} is ready`), isOk: true, value: outcome };

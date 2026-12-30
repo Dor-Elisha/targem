@@ -2,7 +2,7 @@
 
 import { useId, useRef } from "react";
 import { TextButton } from "@/components/ui/TextButton";
-import { episodeName } from "@/engine/episode";
+import { videoName } from "@/engine/video";
 import type { Progress } from "@/lib/progress";
 import type { RunDetails } from "@/lib/run-view";
 import { Corrections } from "./Corrections";
@@ -39,7 +39,7 @@ export function TechnicalDetails({ run, progress, isDemo }: TechnicalDetailsProp
               </TextButton>
             </div>
           </div>
-          <p className="mt-5 font-semibold break-words">{episodeName(run)}</p>
+          <p className="mt-5 font-semibold break-words">{videoName(run)}</p>
           {isDemo && (
             <p className="mt-1 text-muted">
               A recording of a real run, played in about 40 seconds instead of 4 minutes. The times inside the steps are the real ones.

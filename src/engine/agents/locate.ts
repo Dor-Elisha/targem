@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { findOffset } from "../align";
-import { episodeName, type Episode } from "../episode";
 import { RunStopped } from "../errors";
 import type { AgentContext, SubtitleFile, SubtitleSource } from "../ports";
 import { locatePrompt } from "../prompts/locate";
 import { parseSrt } from "../srt";
 import { defineTool, runToolAgent } from "../tool-agent";
-import { LANGS, episodeRefSchema, type Cue, type EpisodeRef, type Lang } from "../types";
+import { LANGS, episodeRefSchema, type Cue, type Lang, type VideoRef } from "../types";
+import { isMovie, videoName, type Episode } from "../video";
 
 const MAX_STEPS = 12;
 const MAX_TOKENS = 8000;
@@ -15,6 +15,7 @@ export const MIN_CUES = 20;
 const MIN_REFERENCE_MATCH = 0.4;
 const REFERENCE_TRIES = 3;
 const DOWNLOAD_TRIES = 2;
+export const LIBRARY_IS_DOWN = "The subtitle library is not responding. Try again later.";
 const SAMPLE_START = 15;
 const SAMPLE_END = 5;
 
@@ -26,14 +27,16 @@ const choice = z.object({
   fileId: z.string().nullable(),
   evidence: z.enum(["confirmed", "unverified"]).nullable(),
 });
-type Choice = z.infer<typeof choice>;
+type Choice = Omit<z.infer<typeof choice>, "source"> & { source: VideoRef | null };
 
 export type Located = {
   title: string;
-  target: EpisodeRef;
-  source: EpisodeRef;
+  target: VideoRef;
+  source: VideoRef;
   kitsuId: string | null;
   fileId: string;
+  /** Null in older runs, which did not keep it. */
+  fileName: string | null;
   /** The language of that file, as the subtitle library names it. */
   lang: string;
   evidence: { status: "confirmed" | "unverified"; detail: string };
@@ -41,10 +44,10 @@ export type Located = {
 export type References = Partial<Record<Lang, Cue[]>>;
 export type LocatedFiles = { located: Located; base: Cue[]; refs: References };
 
-const keyOf = ({ imdb, season, episode }: EpisodeRef) => `${imdb}:${season}:${episode}`;
+const keyOf = (ref: VideoRef) => (isMovie(ref) ? ref.imdb : `${ref.imdb}:${ref.season}:${ref.episode}`);
 
 /** A file with the position it is listed at and everything else listed there. */
-type ListedFile = { file: SubtitleFile; ref: EpisodeRef; siblings: SubtitleFile[] };
+type ListedFile = { file: SubtitleFile; ref: VideoRef; siblings: SubtitleFile[] };
 type Reference = { lang: Lang; cues: Cue[]; match: number };
 
 /** Remembers which files were looked at, so a choice can be checked against facts. */
@@ -70,7 +73,7 @@ export class SourceLibrary {
     return episodes.length > 0 ? JSON.stringify(episodes) : "The catalog lists no episodes for that season.";
   }
 
-  async listSubtitles(ref: EpisodeRef): Promise<string> {
+  async listSubtitles(ref: VideoRef): Promise<string> {
     const files = await this.source.listSubtitles(ref).catch((error: unknown) => {
       this.lists.failed++;
       throw error;
@@ -136,6 +139,10 @@ export class SourceLibrary {
     return this.listed(fileId).file.lang;
   }
 
+  nameOf(fileId: string): string {
+    return this.listed(fileId).file.fileName;
+  }
+
   private listed(fileId: string): ListedFile {
     const entry = this.files.get(fileId);
     if (!entry) throw new Error("A file that was never listed was accepted");
@@ -157,7 +164,7 @@ export class SourceLibrary {
     this.inspected.has(file.id) || (this.failures.get(file.id) ?? 0) >= DOWNLOAD_TRIES;
 
   /** Positions that list English files, none of which the agent has looked at. */
-  private skippedEnglish(): EpisodeRef[] {
+  private skippedEnglish(): VideoRef[] {
     const positions = new Map<string, ListedFile[]>();
     for (const entry of this.files.values()) {
       if (entry.file.lang !== "eng") continue;
@@ -169,9 +176,12 @@ export class SourceLibrary {
 
   /** English comes first, so any other answer has to wait until it was looked at. */
   private problemWithoutEnglish(): string | null {
-    const skipped = this.skippedEnglish().map(({ season, episode }) => `season ${season} episode ${episode}`);
+    const skipped = this.skippedEnglish();
     if (skipped.length === 0) return null;
-    return `Inspect an English file listed at ${skipped.join(" and at ")} before giving up on English. If a download fails, try it once more.`;
+    // A movie has a single position, so there is none to name.
+    const positions = skipped.flatMap((ref) => (isMovie(ref) ? [] : [`season ${ref.season} episode ${ref.episode}`]));
+    const place = positions.length > 0 ? ` listed at ${positions.join(" and at ")}` : "";
+    return `Inspect an English file${place} before giving up on English. If a download fails, try it once more.`;
   }
 
   private problemWithNone(): string | null {
@@ -199,7 +209,7 @@ export class SourceLibrary {
     }
     const cues = this.inspected.get(fileId);
     if (!cues) return "Inspect the file before choosing it.";
-    if (cues.length < MIN_CUES) return `File ${fileId} has only ${cues.length} cues, too few for an episode.`;
+    if (cues.length < MIN_CUES) return `File ${fileId} has only ${cues.length} cues, too few for ${isMovie(entry.ref) ? "a movie" : "an episode"}.`;
     return null;
   }
 
@@ -217,7 +227,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
   const { title, target } = chosen;
   const listed = await source.listEpisodes(target.imdb, target.season);
   const known = listed.find(({ episode }) => episode === target.episode);
-  if (!known) throw new RunStopped("no_match", `The catalog does not list ${episodeName(chosen)}.`);
+  if (!known) throw new RunStopped("no_match", `The catalog does not list ${videoName(chosen)}.`);
   const library = new SourceLibrary(source);
 
   const result = await runToolAgent(ctx, {
@@ -263,7 +273,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
   const { outcome, explanation, source: filedAt, fileId, evidence, kitsuId } = result;
   if (outcome !== "found") {
     throw library.isUnreachable
-      ? new RunStopped("provider_error", "The subtitle library is not responding. Try again later.")
+      ? new RunStopped("provider_error", LIBRARY_IS_DOWN)
       : new RunStopped(outcome, explanation);
   }
   if (!filedAt || !fileId || !evidence) throw new Error("An incomplete choice was accepted");
@@ -274,6 +284,7 @@ export async function locate(ctx: AgentContext, source: SubtitleSource, chosen: 
       source: filedAt,
       kitsuId,
       fileId,
+      fileName: library.nameOf(fileId),
       lang: library.languageOf(fileId),
       evidence: { status: evidence, detail: explanation },
     },

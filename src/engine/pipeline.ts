@@ -2,36 +2,46 @@ import type { z } from "zod";
 import { alignCues } from "./align";
 import { analysisSchema, analyze, type Analysis } from "./agents/analyze";
 import { locate, type LocatedFiles } from "./agents/locate";
+import { locateMovie } from "./agents/locate-movie";
 import { review } from "./agents/review";
 import { fixCues, replaceCues, translateScene, type TranslatedCue, type TranslationInput } from "./agents/translate";
 import { Budget } from "./budget";
 import { fileCheckpoint, locateCheckpoint, reviewCheckpoint, reviewIssuesCheckpoint, sceneCheckpoint } from "./checkpoints";
-import { episodeName, isSameEpisode, type Episode } from "./episode";
 import { RunStopped } from "./errors";
 import { buildSrt, type FileProblem } from "./file-rules";
 import { mergeGlossary, type GlossaryAdditions } from "./glossary";
+import { divide } from "./parts";
 import type { AgentContext, EngineDeps } from "./ports";
 import { analyzePrompt } from "./prompts/analyze";
 import { locatePrompt } from "./prompts/locate";
+import { locateMoviePrompt } from "./prompts/locate-movie";
+import { MOVIE_VERSION } from "./prompts/movie";
 import { reviewPrompt } from "./prompts/review";
 import { SOURCE_LANGUAGE_VERSION } from "./prompts/source-language";
 import { translatePrompt } from "./prompts/translate";
 import { clock } from "./render";
 import type { RunRecord, RunSummary } from "./run";
-import type { EpisodeRef, Lang, ReviewIssue, RunEvent, RunEventBody, StepName } from "./types";
+import type { Lang, ReviewIssue, RunEvent, RunEventBody, StepName, VideoRef } from "./types";
+import { isMovie, isSameVideo, videoName, type Video } from "./video";
 
 export const REVIEW_ROUNDS = 2;
 const VERIFY_ATTEMPTS = 6;
 const VERIFY_DELAY_MS = 10_000;
 const REPORTED_ERRORS = 5;
 
-const promptVersions = {
-  locate: locatePrompt.version,
+/** A movie can need hundreds of corrections. More than this in one answer could be cut off. */
+const FIXES_IN_ONE_REQUEST = 100;
+
+const sharedVersions = {
   analyze: analyzePrompt.version,
   translate: translatePrompt.version,
   review: reviewPrompt.version,
   sourceLanguage: SOURCE_LANGUAGE_VERSION,
 };
+const promptVersionsFor = (target: VideoRef) =>
+  isMovie(target)
+    ? { locateMovie: locateMoviePrompt.version, ...sharedVersions, movie: MOVIE_VERSION }
+    : { locate: locatePrompt.version, ...sharedVersions };
 
 /** Ends a slice after a new piece of work was saved. It is not a failure, so it never leaves this file. */
 class SliceDone extends Error {}
@@ -42,8 +52,8 @@ type CheckedFile = z.infer<typeof fileCheckpoint>;
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
 
-const alreadyUploaded = (episode: Episode) =>
-  new RunStopped("already_uploaded", `${episodeName(episode)} is already translated.`);
+const alreadyUploaded = (video: Video) =>
+  new RunStopped("already_uploaded", `${videoName(video)} is already translated.`);
 
 /** Languages that would have helped: the original for meaning, Arabic and Portuguese for gender. */
 function missingReferences({ located, refs }: LocatedFiles, original: Lang | null): Lang[] {
@@ -56,10 +66,10 @@ function missingReferences({ located, refs }: LocatedFiles, original: Lang | nul
 }
 
 /**
- * Goes through the steps of one episode in order. Each step first looks for what was already saved, and the first new
+ * Goes through the steps of one episode or movie in order. Each step first looks for what was already saved, and the first new
  * piece of work ends the slice, so a run can be spread over many short requests.
  */
-class EpisodeRun {
+class VideoRun {
   private readonly ctx: AgentContext;
   private writes: Promise<void> = Promise.resolve();
   /** Step events that earlier slices of this attempt already reported. */
@@ -85,7 +95,7 @@ class EpisodeRun {
 
   async advance(isFirst: boolean): Promise<Slice> {
     this.reported = reportedSteps(await this.deps.runs.events(this.run.id));
-    Object.assign(this.run, { status: "running", stop: null, promptVersions });
+    Object.assign(this.run, { status: "running", stop: null, promptVersions: promptVersionsFor(this.run.target) });
     this.saveRun();
     try {
       // A wrong password should surface now, not after a translation was paid for.
@@ -118,11 +128,14 @@ class EpisodeRun {
   }
 
   private async locate() {
-    const files = await this.once("locate", locateCheckpoint, () =>
-      locate(this.ctx, this.deps.source, this.run),
-    );
+    const files = await this.once("locate", locateCheckpoint, () => {
+      const { title, target } = this.run;
+      const { source } = this.deps;
+      return isMovie(target) ? locateMovie(this.ctx, source, { title, target }) : locate(this.ctx, source, { title, target });
+    });
     const { target, source, evidence } = files.located;
-    const filedAt = isSameEpisode(target, source) ? "" : `, filed under season ${source.season} episode ${source.episode}`;
+    if (isMovie(target) || isMovie(source)) return { value: files, summary: evidence.detail };
+    const filedAt = isSameVideo(target, source) ? "" : `, filed under season ${source.season} episode ${source.episode}`;
     const summary = `Season ${target.season} episode ${target.episode}${filedAt}. ${evidence.detail}`;
     return { value: files, summary };
   }
@@ -130,12 +143,13 @@ class EpisodeRun {
   private async analyze({ located, base, refs }: LocatedFiles) {
     const cues = alignCues(base, refs);
     const { lang } = located;
+    const about = { cues, lang, isMovie: isMovie(located.target) };
     const known = await this.deps.glossaries.load(located.target.imdb, located.title);
     const analysis = await this.once("analyze", analysisSchema, () =>
-      analyze(this.ctx, { cues, lang, glossary: known }, (name, work) => this.once(name, analysisSchema, work)),
+      analyze(this.ctx, { ...about, glossary: known }, (name, work) => this.once(name, analysisSchema, work)),
     );
     const { glossary, added } = mergeGlossary(known, analysis.additions);
-    const input: TranslationInput = { cues, lang, analysis, glossary };
+    const input: TranslationInput = { ...about, analysis, glossary };
     const summary = `${count(cues.length, "cue")} in ${count(analysis.scenes.length, "scene")}, ${count(added.length, "new glossary suggestion")}`;
     return { value: input, summary };
   }
@@ -162,9 +176,9 @@ class EpisodeRun {
       const { lines: current } = result;
       const { issues, lines } = await this.once(`review-${round}`, reviewCheckpoint, async () => {
         const issues = await this.once(`issues-${round}`, reviewIssuesCheckpoint, () =>
-          review(this.ctx, input, current, round),
+          review(this.ctx, input, current, round, (part, work) => this.once(`issues-${round}-${part}`, reviewIssuesCheckpoint, work)),
         );
-        return { issues, lines: await this.fix(input, current, issues) };
+        return { issues, lines: await this.fix(input, current, issues, `${round}`) };
       });
       result = { lines, unchecked: issues.map((issue) => issue.cue) };
       found += issues.length;
@@ -182,7 +196,7 @@ class EpisodeRun {
         const reason = `The file cannot be used (${rule}): ${detail}`;
         return cue === null ? [] : [{ cue, kind: "readability", severity: "high", reason, suggestion: null }];
       });
-      const lines = await this.fix(input, reviewed, issues);
+      const lines = await this.fix(input, reviewed, issues, "file");
       const second = buildSrt(input.cues, lines);
       if (!second.ok) throw new RunStopped("file_errors", describeErrors(second.errors));
       return { srt: second.srt, warnings: second.warnings, lines, corrected: issues.map((issue) => issue.cue) };
@@ -206,7 +220,7 @@ class EpisodeRun {
     return { value: undefined, summary: "The saved copy is identical" };
   }
 
-  private async verifyUpload(target: EpisodeRef, srt: string): Promise<void> {
+  private async verifyUpload(target: VideoRef, srt: string): Promise<void> {
     for (let attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt++) {
       if ((await this.deps.library.read(target)) === srt) return;
       if (attempt < VERIFY_ATTEMPTS) await this.deps.wait(VERIFY_DELAY_MS);
@@ -216,17 +230,31 @@ class EpisodeRun {
 
   private async assertNotUploaded(): Promise<void> {
     const uploaded = await this.deps.library.list();
-    const isUploaded = uploaded.some((entry) => isSameEpisode(entry, this.run.target));
+    const isUploaded = uploaded.some((entry) => isSameVideo(entry, this.run.target));
     if (isUploaded && !this.run.uploadStarted) throw alreadyUploaded(this.run);
   }
 
-  private async fix(input: TranslationInput, lines: TranslatedCue[], issues: ReviewIssue[]): Promise<TranslatedCue[]> {
-    const fixes = await fixCues(this.ctx, input, lines, issues);
+  private async fix(input: TranslationInput, lines: TranslatedCue[], issues: ReviewIssue[], name: string): Promise<TranslatedCue[]> {
+    const fixes = await this.fixesFor(input, lines, issues, name);
     const before = new Map(lines.map((line) => [line.cue, line.lines]));
     for (const { cue, lines: after } of fixes) {
       this.emit({ type: "fix", cue, before: before.get(cue) ?? [], after });
     }
     return replaceCues(lines, fixes);
+  }
+
+  /** The corrections of an episode come in one answer, and those of a movie in as many as they need. */
+  private async fixesFor(input: TranslationInput, lines: TranslatedCue[], issues: ReviewIssue[], name: string): Promise<TranslatedCue[]> {
+    const affected = [...new Set(issues.map(({ cue }) => cue))].sort((a, b) => a - b);
+    if (!input.isMovie || affected.length <= FIXES_IN_ONE_REQUEST) return fixCues(this.ctx, input, lines, issues);
+    const fixes: TranslatedCue[] = [];
+    for (const [i, { first, last }] of divide(affected.length, FIXES_IN_ONE_REQUEST).entries()) {
+      const batch = new Set(affected.slice(first - 1, last));
+      const some = issues.filter(({ cue }) => batch.has(cue));
+      const work = () => fixCues(this.ctx, input, replaceCues(lines, fixes), some);
+      fixes.push(...(await this.once(`fixes-${name}-${i + 1}`, sceneCheckpoint, work)));
+    }
+    return fixes;
   }
 
   private async summarize(
@@ -236,7 +264,7 @@ class EpisodeRun {
     file: CheckedFile,
   ): Promise<RunSummary> {
     const { located, base } = files;
-    const { target, title, evidence, lang } = located;
+    const { target, title, evidence, lang, fileName } = located;
     const { added, conflicts } = mergeGlossary(await this.deps.glossaries.load(target.imdb, title), additions);
     const notRechecked = new Set([...unchecked, ...file.corrected]);
     const startOf = new Map(base.map((cue) => [cue.index, cue.startMs]));
@@ -253,6 +281,7 @@ class EpisodeRun {
       episode: target,
       cues: base.length,
       sourceLang: lang,
+      sourceFile: fileName,
       evidence,
       uncertain,
       warnings: file.warnings,
@@ -338,10 +367,10 @@ export async function advanceRun(deps: EngineDeps, runId: string, { isFirst }: {
   const run = await deps.runs.get(runId);
   if (!run) throw new Error(`There is no run ${runId}`);
   if (run.status === "uploaded" || (run.status === "stopped" && !isFirst)) return { run, isDone: true };
-  return new EpisodeRun(deps, run).advance(isFirst);
+  return new VideoRun(deps, run).advance(isFirst);
 }
 
-/** Runs a stored episode from wherever it stopped, until it is uploaded or has to stop again. */
+/** Runs a stored episode or movie from wherever it stopped, until it is uploaded or has to stop again. */
 export async function runPipeline(deps: EngineDeps, runId: string): Promise<RunRecord> {
   for (let isFirst = true; ; isFirst = false) {
     const { run, isDone } = await advanceRun(deps, runId, { isFirst });

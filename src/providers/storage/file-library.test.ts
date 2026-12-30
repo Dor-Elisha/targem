@@ -48,3 +48,25 @@ it("never leaves its folder", async () => {
   await expect(library.save({ ...entry, imdb: "../x" })).rejects.toThrow("not a valid name");
   await expect(library.read({ ...entry, imdb: "../x" })).resolves.toBeNull();
 });
+
+const movie = { imdb: entry.imdb, kind: "movie" as const, year: 2016, title: "Harbor Lantern", kitsuId: null, srt: "movie" };
+
+it("keeps a movie under its name and year, beside episodes with the same id", async () => {
+  await library.save(entry);
+  await library.save(movie);
+  expect((await readdir(folder())).sort()).toEqual(["Harbor Lantern 2016.he.srt", "Quiet.Harbor.S02E01.he.srt"]);
+  await expect(library.read(movie)).resolves.toBe("movie");
+  await expect(library.read({ ...movie, year: 2017 })).resolves.toBe("movie");
+  await expect(library.read(entry)).resolves.toBe(entry.srt);
+  await expect(library.list()).resolves.toContainEqual({ imdb: entry.imdb, kind: "movie", year: 2016, title: "Harbor Lantern" });
+});
+
+it.each([
+  ["1917", 2019],
+  ["1917", null],
+  ["君の名は", 2016],
+])("finds the movie %j from %j again", async (title, year) => {
+  await library.save({ ...movie, title, year });
+  await expect(library.read(movie)).resolves.toBe("movie");
+  await expect(library.list()).resolves.toMatchObject([{ kind: "movie", year }]);
+});

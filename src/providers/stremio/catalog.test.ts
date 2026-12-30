@@ -88,3 +88,35 @@ it("lists every episode of a series", async () => {
   const { fetchFn } = stubFetch({ "https://v3-cinemeta.strem.io/meta/": jsonResponse({ meta: { videos } }) });
   await expect(new StremioSource(fetchFn).listAllEpisodes("tt1000001")).resolves.toHaveLength(2);
 });
+
+const movie = { imdb: "tt1000009", kind: "movie" as const, year: 2016 };
+
+it("suggests movies from their own catalog", async () => {
+  const metas = [{ id: "tt1000009", name: "Harbor Lantern", releaseInfo: "2016" }];
+  const { fetchFn, requests } = stubFetch({ "https://v3-cinemeta.strem.io/catalog/movie/": jsonResponse({ metas }) });
+  await expect(new StremioSource(fetchFn).suggestMovies("harbor lantern")).resolves.toEqual([
+    { imdb: "tt1000009", name: "Harbor Lantern", year: "2016", poster: null },
+  ]);
+  expect(requests[0]?.url).toBe("https://v3-cinemeta.strem.io/catalog/movie/top/search=harbor%20lantern.json");
+});
+
+it("lists the subtitles of a movie", async () => {
+  const { fetchFn, requests } = stubFetch({ "https://opensubtitles-v3.strem.io/": jsonResponse({ subtitles: [] }) });
+  await expect(new StremioSource(fetchFn).listSubtitles(movie)).resolves.toEqual([]);
+  expect(requests[0]?.url).toBe("https://opensubtitles-v3.strem.io/subtitles/movie/tt1000009.json");
+});
+
+it("tells what a movie is about", async () => {
+  const meta = { name: "Harbor Lantern", year: "2016", releaseInfo: "2017", description: "A lamp goes out." };
+  const { fetchFn } = stubFetch({ "https://v3-cinemeta.strem.io/meta/movie/tt1000009.json": jsonResponse({ meta }) });
+  await expect(new StremioSource(fetchFn).movieInfo("tt1000009")).resolves.toEqual({
+    name: "Harbor Lantern",
+    year: "2016",
+    description: "A lamp goes out.",
+  });
+});
+
+it("does not know a movie without a name", async () => {
+  const { fetchFn } = stubFetch({ "https://v3-cinemeta.strem.io/meta/movie/": jsonResponse({ meta: {} }) });
+  await expect(new StremioSource(fetchFn).movieInfo("tt1000009")).resolves.toBeNull();
+});

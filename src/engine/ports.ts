@@ -3,7 +3,7 @@ import type { Budget } from "./budget";
 import type { Glossary } from "./glossary";
 import type { ModelClient } from "./model";
 import type { RunRecord } from "./run";
-import type { EpisodeRef, RunEvent, RunEventBody } from "./types";
+import type { RunEvent, RunEventBody, VideoRef } from "./types";
 
 /** What every agent needs to work: a model, a spending limit and somewhere to report. */
 export type AgentContext = {
@@ -20,23 +20,27 @@ export type SeriesHit = {
   episodes: number | null;
 };
 export type EpisodeInfo = { season: number; episode: number; name: string; released: string | null };
+/** What a catalog knows about a movie. The description helps to recognise its subtitles. */
+export type MovieInfo = { name: string; year: string | null; description: string | null };
 export type SubtitleFile = { id: string; lang: string; fileName: string; url: string };
 
 export interface SubtitleSource {
   searchSeries(title: string): Promise<SeriesHit[]>;
   listEpisodes(imdb: string, season: number): Promise<EpisodeInfo[]>;
+  /** Null when the catalog does not know the movie. */
+  movieInfo(imdb: string): Promise<MovieInfo | null>;
   /** Blu-ray files come first. */
-  listSubtitles(ref: EpisodeRef): Promise<SubtitleFile[]>;
+  listSubtitles(ref: VideoRef): Promise<SubtitleFile[]>;
   download(file: SubtitleFile): Promise<string>;
 }
 
-export type LibraryEntry = EpisodeRef & { title: string };
+export type LibraryEntry = VideoRef & { title: string };
 
 /** Where finished files are kept: a folder on this computer, or a Stremio addon. */
 export interface Library {
   list(): Promise<LibraryEntry[]>;
   save(entry: LibraryEntry & { srt: string; kitsuId: string | null }): Promise<void>;
-  read(ref: EpisodeRef): Promise<string | null>;
+  read(ref: VideoRef): Promise<string | null>;
 }
 
 export interface RunStore {

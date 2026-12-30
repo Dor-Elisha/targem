@@ -7,6 +7,13 @@ export const episodeRefSchema = z.object({
 });
 export type EpisodeRef = z.infer<typeof episodeRefSchema>;
 
+export const movieRefSchema = z.object({ imdb: z.string(), kind: z.literal("movie"), year: z.number().int().nullable() });
+export type MovieRef = z.infer<typeof movieRefSchema>;
+
+/** Whatever Targem translates in one run. */
+export const videoRefSchema = z.union([episodeRefSchema, movieRefSchema]);
+export type VideoRef = z.infer<typeof videoRefSchema>;
+
 export type Cue = {
   /** 1-based position in the file; the file's own numbering is ignored. */
   index: number;

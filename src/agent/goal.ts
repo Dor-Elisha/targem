@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { isSameEpisode } from "@/engine/episode";
 import { episodeRefSchema, type EpisodeRef } from "@/engine/types";
+import { isSameVideo } from "@/engine/video";
 import { groupSeasons } from "@/lib/series";
 import { isMissing, replaceFile } from "@/providers/storage/files";
 import { parseJson } from "@/providers/storage/stored-json";
@@ -111,7 +111,7 @@ export async function readState(goal: Goal, { source, library, now }: Tools): Pr
     .flatMap(({ season, episodes }) => episodes.map(({ episode }) => ({ imdb, season, episode })))
     .filter(({ season, episode }) => (goal.season ?? season) === season && (goal.episode ?? episode) === episode);
   const isReady = (ref: EpisodeRef) =>
-    goal.again ? goal.saved.some((entry) => entry.isComplete && isAt(ref)(entry)) : entries.some((entry) => isSameEpisode(entry, ref));
+    goal.again ? goal.saved.some((entry) => entry.isComplete && isAt(ref)(entry)) : entries.some((entry) => isSameVideo(entry, ref));
   const ready = all.filter(isReady);
   return { all, ready, left: all.filter((ref) => !ready.includes(ref) && !goal.skipped.some(isAt(ref))) };
 }

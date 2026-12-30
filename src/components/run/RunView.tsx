@@ -2,7 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { Screen } from "@/components/ui/Screen";
-import { episodeInWords } from "@/engine/episode";
+import { videoInWords } from "@/engine/video";
 import { readProgress, type Progress } from "@/lib/progress";
 import type { RunDetails, VisibleEvent } from "@/lib/run-view";
 import { currentStage, DEMO_PACE, ringOf, type Stage } from "@/lib/stage";
@@ -63,7 +63,7 @@ export function RunView({ run, initialEvents, renderedAt, isDemo, isVisitor, can
   }
 
   function ended(): View {
-    const note = episodeInWords(run);
+    const note = videoInWords(run);
     if (run.status !== "uploaded" && !isFinished) {
       const stage = currentStage(progress);
       const agent = stage === "saving" ? "review" : stage;

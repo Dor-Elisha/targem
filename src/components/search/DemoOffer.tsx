@@ -1,7 +1,7 @@
 import { PlayDemo } from "@/components/run/PlayDemo";
 import { Section } from "@/components/ui/Section";
 import { Poster } from "@/components/ui/Poster";
-import type { Episode } from "@/engine/episode";
+import type { Episode } from "@/engine/video";
 import type { SeriesSuggestion } from "@/lib/series";
 
 /** The one episode that anyone can watch being translated. */

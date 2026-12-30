@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
-import type { Episode } from "@/engine/episode";
 import { newRun } from "@/engine/new-run";
 import { advanceRun } from "@/engine/pipeline";
 import type { EngineDeps, RunStore } from "@/engine/ports";
 import { OWNER, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
+import type { Episode } from "@/engine/video";
 import type { Kv } from "@/providers/storage/kv";
 import type { Access, Guest } from "./access";
 

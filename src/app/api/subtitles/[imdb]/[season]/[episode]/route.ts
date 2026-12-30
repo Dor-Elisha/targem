@@ -1,4 +1,4 @@
-import { isSameEpisode } from "@/engine/episode";
+import { isSameVideo } from "@/engine/video";
 import { subtitleFileName } from "@/lib/subtitles";
 import { isAllowedHost } from "@/server/guard";
 import { episodeParams } from "@/server/requests";
@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/subti
   const { library, listFinished } = servicesFor(await currentViewer());
   if (!library || !target.success) return new Response("Not found", { status: 404 });
   try {
-    const entry = (await listFinished()).find((finished) => isSameEpisode(finished, target.data));
+    const entry = (await listFinished()).find((finished) => isSameVideo(finished, target.data));
     const text = entry && (await library.read(entry));
     if (!text) return new Response("Not found", { status: 404 });
     return new Response(text, {

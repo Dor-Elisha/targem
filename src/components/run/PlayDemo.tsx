@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/Button";
 import { RequestError } from "@/components/ui/RequestError";
 import type { ButtonLook } from "@/components/ui/button-look";
 import { useSend } from "@/components/ui/use-send";
-import type { Episode } from "@/engine/episode";
+import type { Video } from "@/engine/video";
 
 type PlayDemoProps = ButtonLook & {
   /** The one episode the demo can play. */
-  episode: Episode;
+  episode: Video;
   children: string;
 };
 

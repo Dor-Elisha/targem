@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CopyField } from "@/components/ui/CopyField";
-import type { EpisodeRef } from "@/engine/types";
+import type { VideoRef } from "@/engine/types";
 import { OWNER_FIRST_NAME } from "@/lib/contact";
 import { subtitlePath } from "@/lib/subtitles";
 
 type SubtitleActionsProps = {
-  episode: EpisodeRef;
+  target: VideoRef;
   /** The address that guests may install. Missing when none is set up. */
   addon: { install: string; manifest: string } | null;
   /** What else to offer, under the actions. */
@@ -14,10 +14,10 @@ type SubtitleActionsProps = {
 };
 
 /** What can be done with a finished file: download it, or watch with it in Stremio. */
-export function SubtitleActions({ episode, addon, children }: SubtitleActionsProps) {
+export function SubtitleActions({ target, addon, children }: SubtitleActionsProps) {
   return (
     <section aria-label="Subtitles" className="mt-6 grid gap-3.5">
-      <ButtonLink href={subtitlePath(episode)} download size="big">
+      <ButtonLink href={subtitlePath(target)} download size="big">
         Download subtitles
       </ButtonLink>
       {addon && (

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Episode } from "@/engine/episode";
 import { RunStopped } from "@/engine/errors";
 import type { ModelClient, ModelRequest } from "@/engine/model";
 import type { AgentName, StopReason } from "@/engine/types";
+import type { Episode } from "@/engine/video";
 import { createInventedDeps } from "@/providers/fake/invented-series";
 import { MemoryKv } from "@/providers/storage/kv";
 import { KvGlossaryStore, KvRunStore } from "@/providers/storage/kv-store";

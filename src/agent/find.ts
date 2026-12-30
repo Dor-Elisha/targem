@@ -1,8 +1,8 @@
 import { MIN_CUES, SourceLibrary, type LocatedFiles } from "@/engine/agents/locate";
-import type { Episode } from "@/engine/episode";
 import type { SubtitleFile, SubtitleSource } from "@/engine/ports";
 import { clock, languageName } from "@/engine/render";
 import type { Cue, EpisodeRef } from "@/engine/types";
+import type { Episode } from "@/engine/video";
 import { clean } from "@/terminal/clean";
 import { asData, count, Explained } from "./tools";
 
@@ -94,6 +94,7 @@ export async function chooseFile(source: SubtitleSource, episode: Episode, choic
       source: at,
       kitsuId: null,
       fileId,
+      fileName: library.nameOf(fileId),
       lang: library.languageOf(fileId),
       evidence: { status: "unverified", detail: "Chosen by an agent" },
     },

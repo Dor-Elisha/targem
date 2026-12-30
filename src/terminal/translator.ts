@@ -1,6 +1,6 @@
-import { isSameEpisode, type Episode } from "@/engine/episode";
 import type { EngineDeps, Library, RunStore } from "@/engine/ports";
 import type { RunEvent, StepName, StopReason } from "@/engine/types";
+import { isSameVideo, type Episode } from "@/engine/video";
 import { readProgress } from "@/lib/progress";
 import type { Kv } from "@/providers/storage/kv";
 import { Access } from "@/server/access";
@@ -76,7 +76,7 @@ export class Translator {
       const stored = await library.read(episode.target);
       if (stored !== null) return { kind: "already", srt: stored };
 
-      const latest = (await this.runs.list()).find(({ target }) => isSameEpisode(target, episode.target));
+      const latest = (await this.runs.list()).find(({ target }) => isSameVideo(target, episode.target));
       const canGoOn = latest && latest.status !== "uploaded" && !NEEDS_ANOTHER_FILE.has(latest.stop?.reason);
       const started = canGoOn ? await this.runs.resume(latest.id) : await this.runs.start(episode);
       if (!started.ok) return fail(started.error);

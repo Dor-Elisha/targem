@@ -1,6 +1,6 @@
-import { isSameEpisode } from "@/engine/episode";
 import type { EpisodeInfo } from "@/engine/ports";
-import type { EpisodeRef } from "@/engine/types";
+import type { EpisodeRef, VideoRef } from "@/engine/types";
+import { isSameVideo } from "@/engine/video";
 
 // What the page and the server share about choosing an episode.
 
@@ -21,7 +21,7 @@ export type SeasonsAnswer = { seasons: Season[]; isLibraryChecked: boolean };
 
 type Context = {
   imdb: string;
-  finished: EpisodeRef[];
+  finished: VideoRef[];
   now: Date;
   /** When given, every other episode is blocked. */
   only?: EpisodeRef;
@@ -31,8 +31,8 @@ type Context = {
 export function groupSeasons(all: EpisodeInfo[], { imdb, finished, now, only }: Context): Season[] {
   const today = now.toISOString().slice(0, 10);
   const blockOn = (target: EpisodeRef): EpisodeBlock | null => {
-    if (only && !isSameEpisode(only, target)) return "demo";
-    return finished.some((entry) => isSameEpisode(entry, target)) ? "finished" : null;
+    if (only && !isSameVideo(only, target)) return "demo";
+    return finished.some((entry) => isSameVideo(entry, target)) ? "finished" : null;
   };
   const seasons = new Map<number, EpisodeOption[]>();
   const aired = all.filter(({ season, episode, released }) => season > 0 && episode > 0 && released && released <= today);

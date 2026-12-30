@@ -69,6 +69,18 @@ it("refuses a file longer than an episode before calling the model", async () =>
   expect(model.calls).toHaveLength(0);
 });
 
+it("accepts a longer file for a movie, up to its own limit", async () => {
+  const lines = (length: number) => Array.from({ length }, (_, i) => ({ ...cue(i + 1, i * 1000, i * 1000 + 900, "x"), refs: {} }));
+  const { ctx, model } = testContext({ analyze: [new Error("asked")] });
+  await expect(analyze(ctx, { cues: lines(4001), lang: "eng", glossary, isMovie: true })).rejects.toMatchObject({
+    reason: "file_errors",
+    message: "This file is too long for one movie",
+  });
+  expect(model.calls).toHaveLength(0);
+  await expect(analyze(ctx, { cues: lines(4000), lang: "eng", glossary, isMovie: true })).rejects.toThrow();
+  expect(model.calls.length).toBeGreaterThan(0);
+});
+
 const longEpisode = Array.from({ length: 800 }, (_, i) => ({ ...cue(i + 1, i * 1000, i * 1000 + 900, `Line ${i + 1}`), refs: {} }));
 
 /** An answer for one part, with a single scene. */

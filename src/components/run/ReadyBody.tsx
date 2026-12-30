@@ -15,7 +15,7 @@ export function ReadyBody({ run, addon }: ReadyBodyProps) {
           Check the first lines, because nothing confirmed that they belong to this episode.
         </p>
       )}
-      <SubtitleActions episode={target} addon={addon}>
+      <SubtitleActions target={target} addon={addon}>
         <ButtonLink href="/" look="quiet" size="big">
           Translate another episode
         </ButtonLink>

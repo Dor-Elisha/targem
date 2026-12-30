@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { episodeRefSchema, langSchema } from "./types";
+import { langSchema, videoRefSchema } from "./types";
 
 export const evidenceSchema = z.object({ status: z.enum(["confirmed", "unverified"]), detail: z.string() });
 export const fileProblemSchema = z.object({ cue: z.number().nullable(), rule: z.string(), detail: z.string() });
@@ -9,9 +9,12 @@ export const sourceLangSchema = z.string().default("eng");
 
 const runSummarySchema = z.object({
   title: z.string(),
-  episode: episodeRefSchema,
+  /** What was translated. A movie as well, since stored runs use this name. */
+  episode: videoRefSchema,
   cues: z.number(),
   sourceLang: sourceLangSchema,
+  /** The file it was translated from, which tells the version of the video it fits. Null in older runs. */
+  sourceFile: z.string().nullable().default(null),
   evidence: evidenceSchema,
   uncertain: z.array(z.object({ cue: z.number(), time: z.string(), text: z.string(), reason: z.string() })),
   warnings: z.array(fileProblemSchema),
@@ -28,7 +31,7 @@ export const runRecordSchema = z.object({
   id: z.string(),
   startedBy: z.string().default(OWNER),
   title: z.string(),
-  target: episodeRefSchema,
+  target: videoRefSchema,
   /** Null when whoever runs the app pays for it. */
   capUsd: z.number().nullable(),
   spentUsd: z.number(),

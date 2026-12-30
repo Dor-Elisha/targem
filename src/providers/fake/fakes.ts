@@ -3,11 +3,14 @@ import type {
   EpisodeInfo,
   Library,
   LibraryEntry,
+  MovieInfo,
   SeriesHit,
   SubtitleFile,
   SubtitleSource,
 } from "@/engine/ports";
-import type { AgentName, EpisodeRef } from "@/engine/types";
+import type { AgentName, VideoRef } from "@/engine/types";
+import { isMovie, isSameVideo } from "@/engine/video";
+import type { MovieCatalog } from "@/lib/movies";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 
 export type FakeReply = ModelReply | Error | ((request: ModelRequest) => ModelReply);
@@ -52,15 +55,21 @@ export class FakeModel implements ModelClient {
   }
 }
 
-export type FakeSubtitle = { file: SubtitleFile; ref: EpisodeRef; text: string | Error };
+export type FakeMovie = SeriesSuggestion & {
+  description?: string;
+  /** The subtitle library does not answer when it is asked about this one. */
+  isUnreachable?: boolean;
+};
+export type FakeSubtitle = { file: SubtitleFile; ref: VideoRef; text: string | Error };
 
 /** A catalog and subtitle library held in memory. */
-export class FakeSource implements SubtitleSource, SeriesCatalog {
+export class FakeSource implements SubtitleSource, SeriesCatalog, MovieCatalog {
   constructor(
     private readonly data: {
       series: SeriesHit[];
       episodes: (EpisodeInfo & { imdb: string })[];
       subtitles: FakeSubtitle[];
+      movies?: FakeMovie[];
     },
   ) {}
 
@@ -72,6 +81,17 @@ export class FakeSource implements SubtitleSource, SeriesCatalog {
     return this.data.series
       .filter(({ source, name }) => source === "imdb" && name.toLowerCase().includes(query.toLowerCase()))
       .map(({ id, name, year }) => ({ imdb: id, name, year, poster: null }));
+  }
+
+  async suggestMovies(query: string): Promise<SeriesSuggestion[]> {
+    return (this.data.movies ?? [])
+      .filter(({ name }) => name.toLowerCase().includes(query.toLowerCase()))
+      .map(({ imdb, name, year, poster }) => ({ imdb, name, year, poster }));
+  }
+
+  async movieInfo(imdb: string): Promise<MovieInfo | null> {
+    const movie = this.data.movies?.find((known) => known.imdb === imdb);
+    return movie ? { name: movie.name, year: movie.year, description: movie.description ?? null } : null;
   }
 
   async seriesName(imdb: string): Promise<string | null> {
@@ -88,10 +108,10 @@ export class FakeSource implements SubtitleSource, SeriesCatalog {
       .map(({ season, episode, name, released }) => ({ season, episode, name, released }));
   }
 
-  async listSubtitles({ imdb, season, episode }: EpisodeRef): Promise<SubtitleFile[]> {
-    return this.data.subtitles
-      .filter(({ ref }) => ref.imdb === imdb && ref.season === season && ref.episode === episode)
-      .map(({ file }) => file);
+  async listSubtitles(ref: VideoRef): Promise<SubtitleFile[]> {
+    const isUnreachable = isMovie(ref) && this.data.movies?.find(({ imdb }) => imdb === ref.imdb)?.isUnreachable;
+    if (isUnreachable) throw new Error("The subtitle library is not responding");
+    return this.data.subtitles.filter((subtitle) => isSameVideo(subtitle.ref, ref)).map(({ file }) => file);
   }
 
   async download({ id }: SubtitleFile): Promise<string> {
@@ -101,10 +121,12 @@ export class FakeSource implements SubtitleSource, SeriesCatalog {
   }
 }
 
+const keyOf = (ref: VideoRef) => (isMovie(ref) ? `${ref.imdb}:movie` : `${ref.imdb}:${ref.season}:${ref.episode}`);
+
 /** A library held in memory. It can fail, or serve old copies for a while, like the addon. */
 export class FakeLibrary implements Library {
   readonly files = new Map<string, string>();
-  readonly titles = new Map<string, string>();
+  private readonly refs = new Map<string, LibraryEntry>();
   readonly saves: Parameters<Library["save"]>[0][] = [];
   listError: Error | null = null;
   /** Thrown after the file was stored, as when the connection drops before the answer. */
@@ -115,23 +137,24 @@ export class FakeLibrary implements Library {
     if (this.listError) throw this.listError;
     return [...this.files.keys()].map((key) => {
       const [imdb = "", season, episode] = key.split(":");
-      return { imdb, season: Number(season), episode: Number(episode), title: this.titles.get(key) ?? "" };
+      return this.refs.get(key) ?? { imdb, season: Number(season), episode: Number(episode), title: "" };
     });
   }
 
   async save(entry: Parameters<Library["save"]>[0]): Promise<void> {
     this.saves.push(entry);
-    const key = `${entry.imdb}:${entry.season}:${entry.episode}`;
+    const { title } = entry;
+    const key = keyOf(entry);
     this.files.set(key, entry.srt);
-    this.titles.set(key, entry.title);
+    this.refs.set(key, isMovie(entry) ? { imdb: entry.imdb, kind: "movie", year: entry.year, title } : { imdb: entry.imdb, season: entry.season, episode: entry.episode, title });
     if (this.saveError) throw this.saveError;
   }
 
-  async read({ imdb, season, episode }: EpisodeRef): Promise<string | null> {
+  async read(ref: VideoRef): Promise<string | null> {
     if (this.staleReads > 0) {
       this.staleReads--;
       return null;
     }
-    return this.files.get(`${imdb}:${season}:${episode}`) ?? null;
+    return this.files.get(keyOf(ref)) ?? null;
   }
 }
