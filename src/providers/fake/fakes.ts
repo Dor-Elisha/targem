@@ -7,8 +7,8 @@ import type {
   SubtitleFile,
   SubtitleSource,
 } from "@/engine/ports";
-import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import type { AgentName, EpisodeRef } from "@/engine/types";
+import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 
 export type FakeReply = ModelReply | Error | ((request: ModelRequest) => ModelReply);
 

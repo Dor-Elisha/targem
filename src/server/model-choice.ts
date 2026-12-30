@@ -2,9 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 import type { ModelClient } from "@/engine/model";
-import { ANTHROPIC, AnthropicModel } from "@/providers/anthropic";
-import { GEMINI, GeminiModel } from "@/providers/gemini";
-import { OPENAI, OpenAIModel } from "@/providers/openai";
+import { ANTHROPIC, AnthropicModel } from "@/providers/models/anthropic";
+import { GEMINI, GeminiModel } from "@/providers/models/gemini";
+import { OPENAI, OpenAIModel } from "@/providers/models/openai";
 
 type Env = Record<string, string | undefined>;
 

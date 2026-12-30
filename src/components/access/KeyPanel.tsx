@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { CopyField } from "./CopyField";
-import { Panel } from "./Panel";
+import { CopyField } from "@/components/ui/CopyField";
+import { Panel } from "@/components/ui/Panel";
 
 type KeyPanelProps = {
   companies: { name: string; keyPage: string }[];

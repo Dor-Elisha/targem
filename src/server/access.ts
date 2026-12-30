@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import type { Kv } from "@/providers/kv";
-import { parseJson } from "@/providers/stored-json";
+import type { Kv } from "@/providers/storage/kv";
+import { parseJson } from "@/providers/storage/stored-json";
 
 const guestSchema = z.object({
   id: z.string(),

@@ -1,6 +1,6 @@
+import { Panel } from "@/components/ui/Panel";
 import { OWNER_NAME } from "@/lib/contact";
 import { ContactLink } from "./ContactLink";
-import { Panel } from "./Panel";
 
 /** Says why real translation is closed and whom to ask. The server refuses it too. */
 export function AccessPanel({ title, reason }: { title: string; reason: string }) {

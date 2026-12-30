@@ -1,5 +1,5 @@
-import { ButtonLink } from "@/components/ButtonLink";
-import { Screen } from "@/components/Screen";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Screen } from "@/components/ui/Screen";
 
 export default function NotFound() {
   return (

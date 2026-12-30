@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { RequestError } from "@/components/ui/RequestError";
+import { useSend } from "@/components/ui/use-send";
 import { countEpisodes } from "@/lib/invites";
-import { RequestError } from "./RequestError";
-import { useSend } from "./use-send";
 
 type GuestRow = { id: string; name: string; episodes: number; used: number };
 

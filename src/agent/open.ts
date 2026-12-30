@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { parseJson } from "@/providers/stored-json";
+import { parseJson } from "@/providers/storage/stored-json";
 import { quote } from "@/server/command-line";
 import { COMPANIES } from "@/server/model-choice";
 import type { Page, System } from "./system";

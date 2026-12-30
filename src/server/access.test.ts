@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { MemoryKv } from "@/providers/kv";
+import { MemoryKv } from "@/providers/storage/kv";
 import { Access } from "./access";
 
 it("invites a guest by a long random token and stores only its hash", async () => {

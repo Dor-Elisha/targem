@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
-import { ButtonLink } from "@/components/ButtonLink";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import type { RunDetails } from "@/lib/run-view";
-import { SubtitleActions } from "../SubtitleActions";
+import { SubtitleActions } from "./SubtitleActions";
 
 type ReadyBodyProps = { run: RunDetails; addon: ComponentProps<typeof SubtitleActions>["addon"] };
 

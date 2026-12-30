@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { z } from "zod";
-import { textReply } from "@/providers/fakes";
 import { partsOf } from "@/engine/model";
+import { textReply } from "@/providers/fake/fakes";
 import { testContext } from "@tests/fixtures/context";
 import { cue } from "@tests/fixtures/cues";
 import { alignedCues, analysisOf, glossary } from "@tests/fixtures/episode";

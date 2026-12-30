@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { RunView } from "@/components/RunView";
+import { RunView } from "@/components/run/RunView";
 import { episodeName } from "@/engine/episode";
 import { toRunDetails, toVisibleEvent } from "@/lib/run-view";
 import { addonLinkFor, currentViewer, servicesForRun } from "@/server/services";

@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { CopyField } from "@/components/ui/CopyField";
+import { RequestError } from "@/components/ui/RequestError";
+import { TextField } from "@/components/ui/TextField";
+import { useSend } from "@/components/ui/use-send";
 import { DEFAULT_EPISODES, MAX_EPISODES } from "@/lib/invites";
-import { Button } from "./Button";
-import { CopyField } from "./CopyField";
-import { RequestError } from "./RequestError";
-import { TextField } from "./TextField";
-import { useSend } from "./use-send";
 
 /** Creates an invite. The link is shown once, because only its hash is stored. */
 export function InviteForm() {

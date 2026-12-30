@@ -1,8 +1,8 @@
+import { PlayDemo } from "@/components/run/PlayDemo";
+import { Panel } from "@/components/ui/Panel";
+import { Poster } from "@/components/ui/Poster";
 import type { Episode } from "@/engine/episode";
 import type { SeriesSuggestion } from "@/lib/series";
-import { Panel } from "./Panel";
-import { PlayDemo } from "./PlayDemo";
-import { Poster } from "./Poster";
 
 /** The one episode that anyone can watch being translated. */
 export function DemoOffer({ title, target, series }: Episode & { series: SeriesSuggestion }) {

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { textReply } from "@/providers/fakes";
+import { textReply } from "@/providers/fake/fakes";
 import { testContext } from "@tests/fixtures/context";
 import { ask } from "./ask";
 

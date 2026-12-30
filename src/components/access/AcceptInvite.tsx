@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button } from "./Button";
-import { RequestError } from "./RequestError";
-import { useSend } from "./use-send";
+import { Button } from "@/components/ui/Button";
+import { RequestError } from "@/components/ui/RequestError";
+import { useSend } from "@/components/ui/use-send";
 
 /** Access starts with a click, so a chat app that previews the link does not use it. */
 export function AcceptInvite({ token }: { token: string }) {

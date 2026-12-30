@@ -1,5 +1,5 @@
-import { HebrewLines } from "./HebrewLines";
 import type { Correction } from "@/lib/progress";
+import { HebrewLines } from "./HebrewLines";
 import { ReportSection } from "./ReportSection";
 
 export function Corrections({ corrections }: { corrections: Correction[] }) {

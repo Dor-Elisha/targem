@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button } from "./Button";
-import { RequestError } from "./RequestError";
-import { useSend } from "./use-send";
+import { Button } from "@/components/ui/Button";
+import { RequestError } from "@/components/ui/RequestError";
+import { useSend } from "@/components/ui/use-send";
 
 export function ResumeForm({ runId }: { runId: string }) {
   const router = useRouter();

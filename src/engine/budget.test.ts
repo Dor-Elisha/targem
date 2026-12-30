@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { FAKE_PRICES as prices, fakeUsage } from "@/providers/fakes";
+import { FAKE_PRICES as prices, fakeUsage } from "@/providers/fake/fakes";
 import { Budget, costUsd } from "./budget";
 import { RunStopped } from "./errors";
 

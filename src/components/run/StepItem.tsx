@@ -1,4 +1,4 @@
-import { Chevron } from "./Chevron";
+import { Chevron } from "@/components/ui/Chevron";
 import type { Activity, StepProgress, StepStatus } from "@/lib/progress";
 
 const looks: Record<StepStatus, { label: string; color: string }> = {

@@ -2,7 +2,7 @@ import { isSameEpisode, type Episode } from "@/engine/episode";
 import type { EngineDeps, Library, RunStore } from "@/engine/ports";
 import type { RunEvent, StepName, StopReason } from "@/engine/types";
 import { readProgress } from "@/lib/progress";
-import type { Kv } from "@/providers/kv";
+import type { Kv } from "@/providers/storage/kv";
 import { Access } from "@/server/access";
 import { runToEnd } from "@/server/launch";
 import { pause } from "@/server/local";

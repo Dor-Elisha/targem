@@ -4,9 +4,9 @@ import { useId, useRef } from "react";
 import { episodeName } from "@/engine/episode";
 import type { Progress } from "@/lib/progress";
 import type { RunDetails } from "@/lib/run-view";
-import { Corrections } from "../Corrections";
-import { RunReport } from "../RunReport";
-import { StepItem } from "../StepItem";
+import { Corrections } from "./Corrections";
+import { RunReport } from "./RunReport";
+import { StepItem } from "./StepItem";
 
 type TechnicalDetailsProps = { run: RunDetails; progress: Progress; isDemo: boolean };
 

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { GuestList } from "@/components/GuestList";
-import { InviteForm } from "@/components/InviteForm";
-import { LoginForm } from "@/components/LoginForm";
-import { Screen } from "@/components/Screen";
+import { GuestList } from "@/components/access/GuestList";
+import { InviteForm } from "@/components/access/InviteForm";
+import { LoginForm } from "@/components/access/LoginForm";
+import { Screen } from "@/components/ui/Screen";
 import { currentViewer, guests, settings } from "@/server/services";
 
 export const metadata: Metadata = { title: "Access", robots: { index: false } };

@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { RequestError } from "@/components/ui/RequestError";
+import { SelectField } from "@/components/ui/SelectField";
+import { useSend } from "@/components/ui/use-send";
 import type { EpisodeBlock, EpisodeOption, Season, SeasonsAnswer, SeriesSuggestion } from "@/lib/series";
 import { subtitlePath } from "@/lib/subtitles";
-import { Button } from "./Button";
-import { ButtonLink } from "./ButtonLink";
-import { RequestError } from "./RequestError";
-import { SelectField } from "./SelectField";
-import { useSend } from "./use-send";
 
 const firstFree = (season: Season | undefined) => season?.episodes.find((episode) => !episode.blockedBy);
 

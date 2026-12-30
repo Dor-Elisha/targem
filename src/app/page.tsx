@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AccessPanel } from "@/components/AccessPanel";
-import { ContactLink } from "@/components/ContactLink";
-import { DemoOffer } from "@/components/DemoOffer";
-import { KeyPanel } from "@/components/KeyPanel";
-import { RunList } from "@/components/RunList";
-import { StartScreen } from "@/components/StartScreen";
+import { AccessPanel } from "@/components/access/AccessPanel";
+import { ContactLink } from "@/components/access/ContactLink";
+import { KeyPanel } from "@/components/access/KeyPanel";
+import { RunList } from "@/components/run/RunList";
+import { DemoOffer } from "@/components/search/DemoOffer";
+import { StartScreen } from "@/components/search/StartScreen";
 import { countEpisodes } from "@/lib/invites";
 import { commandFor } from "@/server/command-line";
 import { COMPANIES } from "@/server/model-choice";

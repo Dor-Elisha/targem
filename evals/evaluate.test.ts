@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { analysisOf, hebrewFor } from "@tests/fixtures/episode";
+import { textReply, type FakeReply } from "@/providers/fake/fakes";
 import { testContext } from "@tests/fixtures/context";
-import { textReply, type FakeReply } from "@/providers/fakes";
+import { analysisOf, hebrewFor } from "@tests/fixtures/episode";
 import { buildCase } from "./cases";
 import { evaluate } from "./evaluate";
 import { compareReports, summarize } from "./report";

@@ -1,10 +1,10 @@
 import path from "node:path";
 import type { EngineDeps, GlossaryStore, RunStore } from "@/engine/ports";
-import { StremioSource } from "@/providers/catalog";
-import { FileLibrary } from "@/providers/file-library";
-import { FileLockKv } from "@/providers/file-locks";
-import { FileGlossaryStore, FileRunStore } from "@/providers/file-store";
-import type { Kv } from "@/providers/kv";
+import { FileLibrary } from "@/providers/storage/file-library";
+import { FileLockKv } from "@/providers/storage/file-locks";
+import { FileGlossaryStore, FileRunStore } from "@/providers/storage/file-store";
+import type { Kv } from "@/providers/storage/kv";
+import { StremioSource } from "@/providers/stremio/catalog";
 import { createModel, type ModelChoice } from "./model-choice";
 
 export type Stores = { kv: Kv; runs: RunStore; glossaries: GlossaryStore };

@@ -1,6 +1,6 @@
-import { Ring } from "@/components/Ring";
-import { Robot } from "@/components/Robot";
 import { AGENTS, type Agent } from "@/lib/stage";
+import { Ring } from "./Ring";
+import { Robot } from "./Robot";
 
 type AgentPictureProps = {
   agent: Agent;

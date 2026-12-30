@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { FakeSource, toolReply, type FakeReply, type FakeSubtitle } from "@/providers/fakes";
+import { FakeSource, toolReply, type FakeReply, type FakeSubtitle } from "@/providers/fake/fakes";
 import { testContext } from "@tests/fixtures/context";
 import { cue, shifted, toSrt, twentyCues } from "@tests/fixtures/cues";
 import { locate } from "./locate";

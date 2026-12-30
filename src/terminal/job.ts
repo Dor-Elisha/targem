@@ -1,8 +1,8 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { isMissing, replaceFile } from "@/providers/files";
-import { parseJson } from "@/providers/stored-json";
+import { isMissing, replaceFile } from "@/providers/storage/files";
+import { parseJson } from "@/providers/storage/stored-json";
 
 const jobSchema = z.object({
   imdb: z.string(),

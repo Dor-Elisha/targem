@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Screen } from "@/components/ui/Screen";
 import type { SeriesSuggestion } from "@/lib/series";
 import { ChosenSeries } from "./ChosenSeries";
-import { Screen } from "./Screen";
 import { SeriesSearch } from "./SeriesSearch";
 
 type StartScreenProps = {

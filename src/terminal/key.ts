@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
-import { isMissing, replaceFile } from "@/providers/files";
+import { isMissing, replaceFile } from "@/providers/storage/files";
 import { COMPANIES, type ProviderId } from "@/server/model-choice";
 
 type Env = Record<string, string | undefined>;

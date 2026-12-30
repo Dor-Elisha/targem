@@ -1,10 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Poster } from "@/components/ui/Poster";
+import { Screen } from "@/components/ui/Screen";
 import type { SeriesSuggestion } from "@/lib/series";
 import { EpisodeForm } from "./EpisodeForm";
-import { Poster } from "./Poster";
-import { Screen } from "./Screen";
 import { useSeasons } from "./use-seasons";
 
 type ChosenSeriesProps = {

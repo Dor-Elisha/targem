@@ -1,8 +1,8 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { StremioSource } from "@/providers/catalog";
-import { createDemoDeps } from "@/providers/demo";
-import { FileLibrary } from "@/providers/file-library";
+import { createDemoDeps } from "@/providers/fake/invented-series";
+import { FileLibrary } from "@/providers/storage/file-library";
+import { StremioSource } from "@/providers/stremio/catalog";
 import { commandFor } from "@/server/command-line";
 import { inFiles } from "@/server/local";
 import { chooseModel } from "@/server/model-choice";

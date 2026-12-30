@@ -1,7 +1,7 @@
-import { ButtonLink } from "@/components/ButtonLink";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import type { RunDetails } from "@/lib/run-view";
 import type { Stage } from "@/lib/stage";
-import { ResumeForm } from "../ResumeForm";
+import { ResumeForm } from "./ResumeForm";
 import { agentWords } from "./agents";
 
 type StoppedBodyProps = { run: RunDetails; stage: Stage; canResume: boolean };

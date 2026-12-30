@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { episodeRefSchema, type EpisodeRef } from "@/engine/types";
 import { isSameEpisode } from "@/engine/episode";
+import { episodeRefSchema, type EpisodeRef } from "@/engine/types";
 import { groupSeasons } from "@/lib/series";
-import { isMissing, replaceFile } from "@/providers/files";
-import { parseJson } from "@/providers/stored-json";
+import { isMissing, replaceFile } from "@/providers/storage/files";
+import { parseJson } from "@/providers/storage/stored-json";
 import type { Tools } from "./tools";
 
 const position = episodeRefSchema.pick({ season: true, episode: true });

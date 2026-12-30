@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
+import { Poster } from "@/components/ui/Poster";
 import type { SeriesSuggestion } from "@/lib/series";
-import { Poster } from "./Poster";
 import { useSuggestions } from "./use-suggestions";
 
 /** A text field that suggests series while typing. Follows the ARIA combobox pattern. */

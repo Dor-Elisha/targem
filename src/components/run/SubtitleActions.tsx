@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { CopyField } from "@/components/ui/CopyField";
 import type { EpisodeRef } from "@/engine/types";
 import { OWNER_FIRST_NAME } from "@/lib/contact";
 import { subtitlePath } from "@/lib/subtitles";
-import { ButtonLink } from "./ButtonLink";
-import { CopyField } from "./CopyField";
 
 type SubtitleActionsProps = {
   episode: EpisodeRef;

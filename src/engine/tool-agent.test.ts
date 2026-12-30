@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { textReply, toolReply, type FakeReply } from "@/providers/fakes";
-import type { ModelMessage, ToolResult } from "./model";
+import { textReply, toolReply, type FakeReply } from "@/providers/fake/fakes";
 import { testContext } from "@tests/fixtures/context";
+import type { ModelMessage, ToolResult } from "./model";
 import { defineTool, runToolAgent } from "./tool-agent";
 
 const search = (title: string) => ({ name: "search", input: { title } });

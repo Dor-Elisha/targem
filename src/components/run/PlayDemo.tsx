@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
+import { RequestError } from "@/components/ui/RequestError";
+import type { ButtonLook } from "@/components/ui/button-look";
+import { useSend } from "@/components/ui/use-send";
 import type { Episode } from "@/engine/episode";
-import { Button } from "./Button";
-import type { ButtonLook } from "./button-look";
-import { RequestError } from "./RequestError";
-import { useSend } from "./use-send";
 
 type PlayDemoProps = ButtonLook & {
   /** The one episode the demo can play. */

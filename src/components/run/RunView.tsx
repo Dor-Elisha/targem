@@ -1,21 +1,21 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import { Screen } from "@/components/ui/Screen";
 import { episodeInWords } from "@/engine/episode";
 import { readProgress, type Progress } from "@/lib/progress";
 import type { RunDetails, VisibleEvent } from "@/lib/run-view";
 import { currentStage, DEMO_PACE, ringOf, type Stage } from "@/lib/stage";
-import { AgentPicture, TeamPicture } from "./run/AgentPicture";
-import { agentWords } from "./run/agents";
-import { DemoEndBody } from "./run/DemoEndBody";
-import { ReadyBody } from "./run/ReadyBody";
-import { StoppedBody } from "./run/StoppedBody";
-import { TeamList } from "./run/TeamList";
-import { TechnicalDetails } from "./run/TechnicalDetails";
-import { useRunEvents } from "./run/use-run-events";
-import { useServerTime } from "./run/use-server-time";
-import { useStage } from "./run/use-stage";
-import { Screen } from "./Screen";
+import { AgentPicture, TeamPicture } from "./AgentPicture";
+import { DemoEndBody } from "./DemoEndBody";
+import { ReadyBody } from "./ReadyBody";
+import { StoppedBody } from "./StoppedBody";
+import { TeamList } from "./TeamList";
+import { TechnicalDetails } from "./TechnicalDetails";
+import { agentWords } from "./agents";
+import { useRunEvents } from "./use-run-events";
+import { useServerTime } from "./use-server-time";
+import { useStage } from "./use-stage";
 
 type RunViewProps = {
   run: RunDetails;

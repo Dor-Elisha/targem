@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fakeUsage } from "@/providers/fakes";
+import { fakeUsage } from "@/providers/fake/fakes";
 import { testContext } from "@tests/fixtures/context";
 import { callModel } from "./call-model";
 import { ModelInterrupted, RunStopped } from "./errors";

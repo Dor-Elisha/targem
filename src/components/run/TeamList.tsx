@@ -1,6 +1,6 @@
-import { Ring } from "@/components/Ring";
-import { Robot } from "@/components/Robot";
 import { AGENTS, type Stage } from "@/lib/stage";
+import { Ring } from "./Ring";
+import { Robot } from "./Robot";
 import { agentWords } from "./agents";
 
 type TeamListProps = {

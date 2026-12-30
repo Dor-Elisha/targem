@@ -1,6 +1,6 @@
 import { readFile, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
-import { isMissing, replaceFile } from "@/providers/files";
+import { isMissing, replaceFile } from "@/providers/storage/files";
 import { commandFor } from "@/server/command-line";
 import type { System } from "./system";
 import { Explained, type Command } from "./tools";

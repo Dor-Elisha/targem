@@ -3,9 +3,9 @@ import type { Episode } from "@/engine/episode";
 import { RunStopped } from "@/engine/errors";
 import type { ModelClient, ModelRequest } from "@/engine/model";
 import type { AgentName, StopReason } from "@/engine/types";
-import { createDemoDeps } from "@/providers/demo";
-import { MemoryKv } from "@/providers/kv";
-import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
+import { createDemoDeps } from "@/providers/fake/invented-series";
+import { MemoryKv } from "@/providers/storage/kv";
+import { KvGlossaryStore, KvRunStore } from "@/providers/storage/kv-store";
 import { translateSeason, Translator, type Outcome } from "./translator";
 
 const episode = (number: number): Episode => ({

@@ -1,10 +1,10 @@
-import { ButtonLink } from "@/components/ButtonLink";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CONTACT_EMAIL, CONTACT_LINK } from "@/lib/contact";
 import { posterOf } from "@/lib/poster";
 import type { Correction } from "@/lib/progress";
 import type { RunDetails } from "@/lib/run-view";
 import { subtitleLines } from "@/lib/subtitle-lines";
-import { PlayDemo } from "../PlayDemo";
+import { PlayDemo } from "./PlayDemo";
 import { SubtitlePlayer } from "./SubtitlePlayer";
 
 const LINES = 4;

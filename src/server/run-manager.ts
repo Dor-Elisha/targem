@@ -5,7 +5,7 @@ import { advanceRun } from "@/engine/pipeline";
 import type { EngineDeps, RunStore } from "@/engine/ports";
 import { OWNER, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
-import type { Kv } from "@/providers/kv";
+import type { Kv } from "@/providers/storage/kv";
 import type { Access, Guest } from "./access";
 
 export type Person = { kind: "owner" } | { kind: "guest"; guest: Guest };

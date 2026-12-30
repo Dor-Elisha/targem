@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import type { Kv } from "@/providers/kv";
+import type { Kv } from "@/providers/storage/kv";
 
 export const GUEST_COOKIE = "targem_guest";
 export const OWNER_COOKIE = "targem_owner";

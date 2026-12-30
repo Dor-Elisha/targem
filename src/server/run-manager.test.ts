@@ -4,10 +4,10 @@ import { RunStopped } from "@/engine/errors";
 import { newRun } from "@/engine/new-run";
 import type { EngineDeps } from "@/engine/ports";
 import type { RunRecord } from "@/engine/run";
-import { createDemoDeps } from "@/providers/demo";
-import { FakeLibrary } from "@/providers/fakes";
-import { MemoryKv } from "@/providers/kv";
-import { KvGlossaryStore, KvRunStore } from "@/providers/kv-store";
+import { FakeLibrary } from "@/providers/fake/fakes";
+import { createDemoDeps } from "@/providers/fake/invented-series";
+import { MemoryKv } from "@/providers/storage/kv";
+import { KvGlossaryStore, KvRunStore } from "@/providers/storage/kv-store";
 import { Access, type Guest } from "./access";
 import { RunManager, type Person, type StartResult } from "./run-manager";
 

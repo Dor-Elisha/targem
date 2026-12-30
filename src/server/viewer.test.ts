@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { MemoryKv } from "@/providers/kv";
+import { MemoryKv } from "@/providers/storage/kv";
 import { Access } from "./access";
 import { createOwnerSession, isOwnerSession, isPassword, mayTryLogin, ownerCookie } from "./session";
 import type { Settings } from "./settings";

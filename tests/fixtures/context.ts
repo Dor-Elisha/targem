@@ -1,7 +1,7 @@
 import { Budget } from "@/engine/budget";
 import type { AgentContext } from "@/engine/ports";
 import type { RunEventBody } from "@/engine/types";
-import { FakeModel } from "@/providers/fakes";
+import { FakeModel } from "@/providers/fake/fakes";
 
 export function testContext(script: ConstructorParameters<typeof FakeModel>[0], capUsd = 3) {
   const model = new FakeModel(script);

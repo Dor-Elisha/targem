@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "./Button";
-import { RequestError } from "./RequestError";
-import { TextField } from "./TextField";
-import { useSend } from "./use-send";
+import { Button } from "@/components/ui/Button";
+import { RequestError } from "@/components/ui/RequestError";
+import { TextField } from "@/components/ui/TextField";
+import { useSend } from "@/components/ui/use-send";
 
 export function LoginForm() {
   const router = useRouter();
