@@ -1,8 +1,8 @@
 import { MIN_CUES, SourceLibrary, type LocatedFiles } from "@/engine/agents/locate";
 import type { SubtitleFile, SubtitleSource } from "@/engine/ports";
 import { clock, languageName } from "@/engine/render";
-import type { Cue, EpisodeRef } from "@/engine/types";
-import type { Episode } from "@/engine/video";
+import type { Cue, VideoRef } from "@/engine/types";
+import { isMovie, type Video } from "@/engine/video";
 import { clean } from "@/terminal/clean";
 import { asData, count, Explained } from "./tools";
 
@@ -28,18 +28,20 @@ async function look(library: SourceLibrary, id: string): Promise<string | null> 
   return null;
 }
 
-/** Shows whether a file covers a whole episode. */
+/** Shows whether a file covers the whole video. */
 function endOf(cues: Cue[]): string {
   const last = cues.at(-1);
   return last ? `The last line ends at ${clock(last.endMs).slice(0, 5)}. ` : "";
 }
 
 /** The files at one position, with samples of those that are most likely to be used. */
-export async function describeFiles(source: SubtitleSource, at: EpisodeRef): Promise<string> {
+export async function describeFiles(source: SubtitleSource, at: VideoRef): Promise<string> {
   const library = new SourceLibrary(source);
   await library.listSubtitles(at);
   const files = filesOf(library);
-  if (files.length === 0) return `There are no subtitles at season ${at.season} episode ${at.episode}.`;
+  if (files.length === 0) {
+    return isMovie(at) ? "There are no subtitles for this movie." : `There are no subtitles at season ${at.season} episode ${at.episode}.`;
+  }
 
   const byLanguage = Map.groupBy(files, ({ lang }) => lang);
   const lists = [...byLanguage].map(([lang, group]) => {
@@ -58,10 +60,10 @@ export async function describeFiles(source: SubtitleSource, at: EpisodeRef): Pro
   return asData([...lists, ...samples].join("\n\n"));
 }
 
-type FileChoice = { fileId: string; at: EpisodeRef; isEnglishWrong: boolean };
+type FileChoice = { fileId: string; at: VideoRef; isEnglishWrong: boolean };
 
 /** Applies the rules of the app to a file that an agent chose. */
-export async function chooseFile(source: SubtitleSource, episode: Episode, choice: FileChoice): Promise<LocatedFiles> {
+export async function chooseFile(source: SubtitleSource, video: Video, choice: FileChoice): Promise<LocatedFiles> {
   const { fileId, at } = choice;
   const library = new SourceLibrary(source);
   await library.listSubtitles(at);
@@ -85,12 +87,12 @@ export async function chooseFile(source: SubtitleSource, episode: Episode, choic
   if (chosen && !isEnglish(chosen) && usable.length > 0 && !choice.isEnglishWrong) {
     const ids = usable.map(({ id }) => id).join(", ");
     throw new Explained(
-      `There is English here: ${ids}. Use it, or add --english-is-wrong when ${count(usable.length, "file")} from this list belong to another episode.`,
+      `There is English here: ${ids}. Use it, or add --english-is-wrong when ${count(usable.length, "file")} from this list belong to another ${isMovie(at) ? "movie" : "episode"}.`,
     );
   }
   return {
     located: {
-      ...episode,
+      ...video,
       source: at,
       kitsuId: null,
       fileId,

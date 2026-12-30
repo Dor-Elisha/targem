@@ -1,10 +1,20 @@
 import type { Library } from "@/engine/ports";
-import { videoName, type Episode } from "@/engine/video";
-import { groupSeasons, MIN_QUERY_LENGTH, type Season, type SeriesCatalog, type SeriesSuggestion } from "@/lib/series";
+import { isMovie, videoName, type Episode, type Movie, type Video } from "@/engine/video";
+import {
+  checkMovie,
+  isBlocked,
+  MOVIE_NOTES,
+  MOVIE_PATIENCE,
+  suggestTitles,
+  yearOf,
+  type MovieCatalog,
+  type Suggestion,
+} from "@/lib/movies";
+import { groupSeasons, MIN_QUERY_LENGTH, type Season, type SeriesCatalog } from "@/lib/series";
 import { chooseModel, COMPANIES, PROVIDER_IDS, type ModelChoice, type ProviderId } from "@/server/model-choice";
 import { clean } from "./clean";
 import type { Downloads } from "./downloads";
-import type { Job, JobStore } from "./job";
+import type { Job, JobStore, SeriesJob } from "./job";
 import { detectCompany, problemWithKey, saveKey } from "./key";
 import { Cancelled, type Choice, type Screen, type WorkResult } from "./screen";
 import { canContinue, translateSeason, type Outcome, type SeasonResult, type Translator } from "./translator";
@@ -14,7 +24,7 @@ export type FlowOptions = {
   /** The settings as the next start would find them. */
   readEnv: () => Record<string, string | undefined>;
   envFile: string;
-  catalog: SeriesCatalog;
+  catalog: SeriesCatalog & MovieCatalog;
   library: Pick<Library, "list">;
   downloads: Downloads;
   jobs: JobStore;
@@ -23,11 +33,20 @@ export type FlowOptions = {
 
 type Series = { imdb: string; title: string };
 /** What to translate. `isApproved` when the person has already agreed to pay for it. */
-type Order = Job & { episodes: Season["episodes"]; isApproved: boolean };
+type SeriesOrder = SeriesJob & { episodes: Season["episodes"]; isApproved: boolean };
+type Order = SeriesOrder | Movie;
 
 const COMPANY_NAMES: Record<ProviderId, string> = { anthropic: "Anthropic", openai: "OpenAI", gemini: "Google" };
 export const STOPPED = "Stopped. Your progress is saved. Run npm run terminal to continue.";
 const NOT_SAVED = "Could not save to Downloads. The file is kept in data/subtitles.";
+
+const kindNames = { series: "series", movie: "movie" };
+
+/** For example "Quiet Harbor (series, 2024)". */
+function labelOf({ name, year, kind }: Suggestion): string {
+  const details = [kind && kindNames[kind], year].filter(Boolean).join(", ");
+  return clean(details ? `${name} (${details})` : name);
+}
 
 const count = (number: number) => `${number} ${number === 1 ? "episode" : "episodes"}`;
 
@@ -55,7 +74,9 @@ class Flow {
     let order = await this.unfinished();
     for (;;) {
       order ??= await this.chooseOrder();
-      await (order.episode === null ? this.translateSeason(order) : this.translateEpisode(order, order.episode));
+      if ("target" in order) await this.translateOne(order, { title: order.title, ...order.target });
+      else if (order.episode === null) await this.translateSeason(order);
+      else await this.translateOne(episodeOf(order, order.episode), jobOf(order));
       order = null;
       const isMore = await screen.choose("What next?", [
         { value: true, label: "Translate something else" },
@@ -126,6 +147,12 @@ class Flow {
     const { screen, jobs } = this.options;
     const job = await jobs.load();
     if (!job) return null;
+    if ("kind" in job) {
+      const { title, ...target } = job;
+      if (await screen.confirm(`Continue ${clean(videoName({ title, target }))}?`)) return { title, target };
+      await jobs.clear();
+      return null;
+    }
     const { imdb, title, season, episode } = job;
     const name = clean(episode === null ? `${title}, season ${season}` : videoName({ title, target: { imdb, season, episode } }));
     if (!(await screen.confirm(`Continue ${name}?`))) {
@@ -138,37 +165,59 @@ class Flow {
 
   private async chooseOrder(): Promise<Order> {
     for (;;) {
-      const series = await this.chooseSeries();
+      const { imdb, name, year, kind } = await this.chooseTitle();
+      if (kind === "movie") {
+        const movie: Movie = { title: name, target: { imdb, kind, year: yearOf(year) } };
+        if (await this.mayTranslate(movie)) return movie;
+        continue;
+      }
+      const series = { imdb, title: name };
       const seasons = await this.seasonsOf(series);
       const order = seasons && (await this.chooseFrom(series, seasons));
       if (order) return order;
     }
   }
 
-  private async chooseSeries(): Promise<Series> {
+  /** Tells what is known about the subtitles of a movie. False when it cannot be translated, or the person does not want to. */
+  private async mayTranslate({ target }: Movie): Promise<boolean> {
+    const { screen, catalog, library } = this.options;
+    const status = await checkMovie(target, { movies: catalog, listFinished: () => library.list() });
+    if (status === "finished") return true;
+    if (isBlocked(status)) {
+      screen.warn(MOVIE_NOTES[status].join(" "));
+      return false;
+    }
+    if (status !== "ready") {
+      const offer = status === "hebrew" ? "Translate it anyway?" : "Try to translate it anyway?";
+      if (!(await screen.confirm(`${MOVIE_NOTES[status][0]} ${offer}`))) return false;
+    }
+    screen.say(MOVIE_PATIENCE.join(" "));
+    return true;
+  }
+
+  private async chooseTitle(): Promise<Suggestion> {
     const { screen, catalog } = this.options;
     for (;;) {
-      const query = await screen.ask("Which series?", {
+      const query = await screen.ask("Which series or movie?", {
         placeholder: "Type a name",
         problem: (text) => (text.trim().length < MIN_QUERY_LENGTH ? "Type at least two letters." : undefined),
       });
-      const found = await this.fromCatalog(() => catalog.suggestSeries(query.trim()));
+      const found = await this.fromCatalog(() => suggestTitles(query.trim(), catalog, catalog));
       if (!found) continue;
       if (found.length === 0) {
-        screen.warn("No series found. Try another name.");
+        screen.warn("No series or movies found. Try another name.");
         continue;
       }
-      const nameOf = ({ name, year }: SeriesSuggestion) => clean(year ? `${name} (${year})` : name);
-      const chosen = await screen.choose<SeriesSuggestion | null>("Which series?", [
-        ...found.map((value) => ({ value, label: nameOf(value) })),
+      const chosen = await screen.choose<Suggestion | null>("Which series or movie?", [
+        ...found.map((value) => ({ value, label: labelOf(value) })),
         { value: null, label: "Search again" },
       ]);
-      if (chosen) return { imdb: chosen.imdb, title: chosen.name };
+      if (chosen) return chosen;
     }
   }
 
   /** Null when the person goes back to the series. */
-  private async chooseFrom(series: Series, seasons: Season[]): Promise<Order | null> {
+  private async chooseFrom(series: Series, seasons: Season[]): Promise<SeriesOrder | null> {
     const { screen } = this.options;
     for (;;) {
       const chosen = await screen.choose<Season | null>("Which season?", [
@@ -227,13 +276,12 @@ class Flow {
 
   // Translating
 
-  private async translateEpisode(order: Order, number: number): Promise<void> {
+  private async translateOne(video: Video, job: Job): Promise<void> {
     const { screen, jobs } = this.options;
-    const episode = episodeOf(order, number);
-    await jobs.save(jobOf(order));
+    await jobs.save(job);
     let outcome: Outcome;
     for (;;) {
-      outcome = await screen.work(clean(videoName(episode)), async (update) => resultOf(episode, await this.translate(episode, update)));
+      outcome = await screen.work(clean(videoName(video)), async (update) => resultOf(video, await this.translate(video, update)));
       if (outcome.kind !== "failed" || outcome.reason !== "account" || !(await this.replaceKey())) break;
     }
     if (outcome.kind === "failed") {
@@ -241,14 +289,15 @@ class Flow {
       return;
     }
     await jobs.clear();
-    const success = outcome.kind === "already" ? "This episode is already translated." : "Episode translated successfully.";
+    const kind = isMovie(video.target) ? "movie" : "episode";
+    const success = outcome.kind === "already" ? `This ${kind} is already translated.` : `${capital(kind)} translated successfully.`;
     if (!(await screen.confirm(`${success} Save it to Downloads?`))) return screen.say("Kept in data/subtitles.");
-    const file = await this.save(episode, outcome.srt, false);
+    const file = await this.save(video, outcome.srt, false);
     if (file) screen.say(`Saved to ${file}`);
     else screen.warn(NOT_SAVED);
   }
 
-  private async translateSeason(order: Order): Promise<void> {
+  private async translateSeason(order: SeriesOrder): Promise<void> {
     const { jobs } = this.options;
     if (!(await this.approve(order))) return;
     await jobs.save(jobOf(order));
@@ -268,7 +317,7 @@ class Flow {
     this.report(order, total);
   }
 
-  private async approve({ episodes, isApproved }: Order): Promise<boolean> {
+  private async approve({ episodes, isApproved }: SeriesOrder): Promise<boolean> {
     const finished = episodes.filter(({ blockedBy }) => blockedBy).length;
     const left = episodes.length - finished;
     if (isApproved || left === 0) return true;
@@ -288,7 +337,7 @@ class Flow {
     });
   }
 
-  private report({ title, episodes }: Order, { saved, failed, stoppedBy }: SeasonResult): void {
+  private report({ title, episodes }: SeriesOrder, { saved, failed, stoppedBy }: SeasonResult): void {
     const { screen, downloads } = this.options;
     if (stoppedBy === "failures") screen.warn("Stopped after 3 failures in a row. Your progress is saved.");
     const folder = downloads.folderOf(title);
@@ -298,15 +347,15 @@ class Flow {
     screen.warn([summary, ...reasons].join("\n"));
   }
 
-  private translate(episode: Episode, onStep: (text: string) => void): Promise<Outcome> {
+  private translate(video: Video, onStep: (text: string) => void): Promise<Outcome> {
     if (!this.translator) throw new Error("Nothing can be translated before a key was chosen");
-    return this.translator.translate(episode, onStep);
+    return this.translator.translate(video, onStep);
   }
 
   /** The path of the file, or null when it could not be written. */
-  private async save(episode: Episode, srt: string, inSeriesFolder: boolean): Promise<string | null> {
+  private async save(video: Video, srt: string, inSeriesFolder: boolean): Promise<string | null> {
     try {
-      return await this.options.downloads.save(episode, srt, { inSeriesFolder });
+      return await this.options.downloads.save(video, srt, { inSeriesFolder });
     } catch (error) {
       console.error("A file could not be saved:", error);
       return null;
@@ -314,9 +363,10 @@ class Flow {
   }
 }
 
-const jobOf = ({ imdb, title, season, episode }: Order): Job => ({ imdb, title, season, episode });
-const episodeOf = ({ imdb, title, season }: Order, episode: number): Episode => ({ title, target: { imdb, season, episode } });
-const resultOf = (episode: Episode, outcome: Outcome): WorkResult<Outcome> =>
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const jobOf = ({ imdb, title, season, episode }: SeriesOrder): SeriesJob => ({ imdb, title, season, episode });
+const episodeOf = ({ imdb, title, season }: SeriesOrder, episode: number): Episode => ({ title, target: { imdb, season, episode } });
+const resultOf = (video: Video, outcome: Outcome): WorkResult<Outcome> =>
   outcome.kind === "failed"
     ? { text: outcome.message, isOk: false, value: outcome }
-    : { text: clean(`${videoName(episode)} is ready`), isOk: true, value: outcome };
+    : { text: clean(`${videoName(video)} is ready`), isOk: true, value: outcome };

@@ -36,6 +36,11 @@ describe("a search in both catalogs", () => {
     await expect(search("quiet", down, down)).rejects.toThrow("offline");
   });
 
+  it("does not claim that nothing exists when one catalog is down and the other found nothing", async () => {
+    await expect(search("quiet", down, giving())).rejects.toThrow("offline");
+    await expect(search("quiet", giving(), down)).rejects.toThrow("offline");
+  });
+
   it("is the search for series alone where there are no movies", async () => {
     const found = [title("tt1", "Quiet")];
     await expect(suggestTitles("quiet", { suggestSeries: giving(...found) }, null)).resolves.toEqual(found);

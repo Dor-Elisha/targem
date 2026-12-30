@@ -126,7 +126,7 @@ async function run(answers: Answer[], env: Record<string, string> = {}, change?:
 }
 
 const pasted: Answer[] = [[/^Paste your API key/, KEY], [/^Save the key on this computer/, false]];
-const series: Answer[] = [[/^Which series/, "quiet"], [/^Which series/, "Quiet Harbor (2024)"]];
+const series: Answer[] = [[/^Which series/, "quiet"], [/^Which series/, "Quiet Harbor (series, 2024)"]];
 const toEpisode = (label: string): Answer[] => [
   ...series,
   [/^Which season/, "Season 1"],
@@ -192,7 +192,7 @@ it("lets the person go back at every step", async () => {
     ],
     withKey,
   );
-  expect(shown).toContain("! No series found. Try another name.");
+  expect(shown).toContain("! No series or movies found. Try another name.");
   expect(shown.at(-1)).toBe("Goodbye.");
 });
 
@@ -229,7 +229,7 @@ it("saves a season file by file, and says what is missing", async () => {
 it("saves a finished season again without a question about paying", async () => {
   const short: Answer[] = [
     [/^Which series/, "hours"],
-    [/^Which series/, "The Quiet Hours (2019)"],
+    [/^Which series/, "The Quiet Hours (series, 2019)"],
     [/^Which season/, "Season 1"],
     [/^What should/, "The whole season (6 episodes)"],
   ];
@@ -325,4 +325,50 @@ it("ignores the settings of a public address", async () => {
   const env = { ...withKey, ADMIN_PASSWORD: "a long password", ADDON_URL: "https://addon.example", TARGEM_ORIGIN: "https://x.example" };
   await run([...toEpisode("1. Episode 1"), [/^Episode translated/, true], exit], env);
   expect(await readdir(folder)).toHaveLength(1);
+});
+
+const toMovie = (label: string): Answer[] => [[/^Which series or movie\?$/, "lantern"], [/^Which series or movie\?$/, label]];
+const movieFile = "Harbor Lantern 2016.he.srt";
+
+it("translates a movie without asking about seasons", async () => {
+  const shown = await run([...toMovie("Harbor Lantern (movie, 2016)"), [/^Movie translated successfully. Save it to Downloads\?$/, true], exit], withKey);
+  expect(await readdir(folder)).toEqual([movieFile]);
+  expect(shown).toContain("A movie takes longer than an episode. Keep Targem open until it is done.");
+  expect(shown).toContain("Reading the movie");
+  expect(shown).toContain("Harbor Lantern (2016) is ready");
+
+  calls = [];
+  await run([...toMovie("Harbor Lantern (movie, 2016)"), [/^This movie is already translated. Save it to Downloads\?$/, true], exit], withKey);
+  expect(calls).toEqual([]);
+});
+
+it("asks once when Hebrew subtitles exist, and goes back after a no", async () => {
+  const question = /^Hebrew subtitles already exist for this movie\. Translate it anyway\?$/;
+  await run([...toMovie("Lantern Bay (movie, 2018)"), [question, false], [/^Which series/, CANCEL]], withKey);
+  expect(calls).toEqual([]);
+  await run([...toMovie("Lantern Bay (movie, 2018)"), [question, true], [/^Movie translated/, false], exit], withKey);
+});
+
+it("asks when nobody can say which subtitles exist", async () => {
+  const question = /^We could not check which subtitles exist\. Try to translate it anyway\?$/;
+  const shown = await run([...toMovie("Lantern Street (movie, 2012)"), [question, true], exit], withKey);
+  expect(shown).toContain("! The subtitle library is not responding. Try again later.");
+  expect(calls).toEqual([]);
+  await run([[/^Continue Lantern Street \(2012\)\?$/, false], [/^Which series/, CANCEL]], withKey);
+});
+
+it("goes back to the search when a movie has nothing to translate from", async () => {
+  const shown = await run([...toMovie("The Last Lantern (movie)"), ...toMovie("Lantern Winter (movie, 2021)"), [/^Which series/, CANCEL]], withKey);
+  expect(shown).toContain("! This movie has no subtitles to translate from yet.");
+  expect(shown).toContain("! Hebrew subtitles already exist for this movie. There are none in another language to translate from.");
+  expect(calls).toEqual([]);
+});
+
+it("continues a movie after the connection was lost", async () => {
+  breakAt = () => new RunStopped("provider_error", "Offline");
+  await run([...toMovie("Harbor Lantern (movie, 2016)"), exit], withKey);
+  breakAt = null;
+  await run([[/^Continue Harbor Lantern \(2016\)\?$/, true], [/^Movie translated/, true], exit], withKey);
+  expect(await readdir(folder)).toEqual([movieFile]);
+  expect(await inFiles(root).runs.list()).toHaveLength(1);
 });

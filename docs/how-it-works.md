@@ -18,6 +18,16 @@ flowchart LR
 | Check | Code | Verifies lines, characters and timing before anything is saved |
 | Save | Code | Stores the file, reads the copy back, compares it and updates the glossary |
 
+## Movies
+
+A movie goes through the same steps, with these differences:
+
+- **Before the start,** code looks at what the subtitle library has. It says when Hebrew already exists, and does not start when there is nothing to translate from. No model takes part in this.
+- **Locate** has instructions of its own. A movie has one place in the library, so there is no season to search for. The agent compares the name, the year and the text.
+- **Review** reads a movie of more than 500 lines in parts. Each part sees all of the Hebrew and the analysis, so names stay the same from the first scene to the last. Many corrections are asked for in several requests.
+- **The other agents** get a short note that this is a movie. The instructions for episodes stay as they are.
+- **Online there are no movies.** They are not part of the search, and the server refuses a direct request.
+
 ## Decisions
 
 **Only one agent chooses its own actions.** Finding the right file needs judgment: the catalog and the subtitle library can disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](../src/engine/tool-agent.ts), without an agent framework.
@@ -44,7 +54,7 @@ flowchart LR
 
 ## Translating with your own AI agent
 
-An agent that translates by itself uses `npm run agent`. The commands find a file, show it in parts, check the Hebrew and save it, and the agent only reads and writes text. It cannot change the timing, and an episode with a missing line is not saved. The work is kept in `data/agent`, so "continue" is enough in a new conversation. The quality depends on the agent, and the evals do not measure it.
+An agent that translates by itself uses `npm run agent`. The commands find a file, show it in parts, check the Hebrew and save it, and the agent only reads and writes text. It cannot change the timing, and an episode or a movie with a missing line is not saved. The work is kept in `data/agent`, so "continue" is enough in a new conversation. The quality depends on the agent, and the evals do not measure it.
 
 The work of a finished episode stays there too, so the agent can correct one line without translating the rest again.
 

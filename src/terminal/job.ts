@@ -1,16 +1,21 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { movieRefSchema } from "@/engine/types";
 import { isMissing, replaceFile } from "@/providers/storage/files";
 import { parseJson } from "@/providers/storage/stored-json";
 
-const jobSchema = z.object({
+const seriesJobSchema = z.object({
   imdb: z.string(),
   title: z.string(),
   season: z.number().int(),
   /** Null for the whole season. */
   episode: z.number().int().nullable(),
 });
+const movieJobSchema = movieRefSchema.extend({ title: z.string() });
+const jobSchema = z.union([seriesJobSchema, movieJobSchema]);
+
+export type SeriesJob = z.infer<typeof seriesJobSchema>;
 export type Job = z.infer<typeof jobSchema>;
 
 /** Remembers what was being translated, so that it can be continued after the terminal was closed. */

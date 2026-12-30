@@ -1,6 +1,6 @@
 # Start: for an agent that was asked to set up Targem
 
-Targem translates the subtitles of a TV or anime episode to Hebrew. The person who sent you here may not be technical. Your job is to get it working for them, not to explain how it is built.
+Targem translates the subtitles of TV episodes, anime and movies to Hebrew. The person who sent you here may not be technical. Your job is to get it working for them, not to explain how it is built.
 
 ## How to speak
 
@@ -34,9 +34,9 @@ Unless the person already chose, ask one question with these three options, in y
 
 | Way | What the person gets | Needs a key? |
 |---|---|---|
-| Here in the conversation | They name an episode, a season or a whole series, and you translate it. It uses the plan of the agent they are talking to | No |
-| The website | A page in their browser, only on their computer, where they choose an episode and watch the work | Yes |
-| The terminal | A window that asks a few questions and then translates an episode or a season | Yes |
+| Here in the conversation | They name an episode, a season, a whole series or a movie, and you translate it. It uses the plan of the agent they are talking to | No |
+| The website | A page in their browser, only on their computer, where they choose an episode or a movie and watch the work | Yes |
+| The terminal | A window that asks a few questions and then translates an episode, a season or a movie | Yes |
 
 ### What a key is
 
@@ -53,8 +53,8 @@ Someone without a key should translate in the conversation.
 Run these in the folder of the project.
 
 - **In the conversation:** read [`translate.md`](translate.md) and [`hebrew.md`](hebrew.md) completely, and follow them.
-- **The terminal:** `npm run agent -- open terminal`. The window is in English, so tell the person what it asks: the key, which is not shown while it is typed, the name of the series in English letters, the season, and one episode or all of it. The files go to Downloads. Ctrl+C stops, and the next start offers to continue. You cannot see that window, so ask whether it is open and what it says.
-- **The website:** `npm run agent -- open settings` opens a text file. The person puts the key after the name of the company, and saves. When they say it is done, `npm run agent -- open website`. The page is in English too. Tell the person: type the name of the series and choose it from the list, choose a season and an episode, press Translate and wait a few minutes, and then press Download subtitles. To end it later: `npm run agent -- close website`.
+- **The terminal:** `npm run agent -- open terminal`. The window is in English, so tell the person what it asks: the key, which is not shown while it is typed, the name of the series or the movie in English letters, and for a series the season, and one episode or all of it. The files go to Downloads. Ctrl+C stops, and the next start offers to continue. You cannot see that window, so ask whether it is open and what it says.
+- **The website:** `npm run agent -- open settings` opens a text file. The person puts the key after the name of the company, and saves. When they say it is done, `npm run agent -- open website`. The page is in English too. Tell the person: type the name of the series or the movie and choose it from the list, for a series choose a season and an episode, press Translate and wait, and then press Download subtitles. An episode takes a few minutes and a movie longer, and Targem stays open until it is done. To end it later: `npm run agent -- close website`.
 
 A subtitle file ends with `.he.srt`. Most video players show it when it lies next to the video under the same name, or when it is dragged onto the video.
 
@@ -77,4 +77,4 @@ In Claude Code a long season can ask for permission many times. If that bothers 
 npm run agent -- install --for claude --without-asking
 ```
 
-`npm run agent -- uninstall` removes it. If your agent has no skills, tell the person which folder Targem is in, and that next time they can say: "Read skill/start.md in that folder and translate an episode for me."
+`npm run agent -- uninstall` removes it. If your agent has no skills, tell the person which folder Targem is in, and that next time they can say: "Read skill/start.md in that folder and translate an episode or a movie for me."

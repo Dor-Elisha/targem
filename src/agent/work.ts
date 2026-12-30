@@ -7,11 +7,12 @@ import { locateCheckpoint } from "@/engine/checkpoints";
 import { buildSrt, type FileProblem, type HebrewLine } from "@/engine/file-rules";
 import { genderSchema, type GlossaryAdditions } from "@/engine/glossary";
 import { clock, languageName, renderCues } from "@/engine/render";
-import type { Cue, EpisodeRef } from "@/engine/types";
+import type { Cue, VideoRef } from "@/engine/types";
+import { isMovie } from "@/engine/video";
 import { isMissing, replaceFile } from "@/providers/storage/files";
 import { parseJson, safe } from "@/providers/storage/stored-json";
 import { clean } from "@/terminal/clean";
-import { nameOf } from "./goal";
+import { nameOf, positionOf } from "./goal";
 import { parseHebrew, ranges } from "./hebrew-text";
 import { asData, count, Explained } from "./tools";
 
@@ -61,15 +62,15 @@ const namesSchema = z.object({
   terms: z.array(z.object({ source: spelling, hebrew: spelling })).default([]),
 });
 
-/** One episode on its way to Hebrew. The agent writes text files here, and code reads them. */
+/** One episode or movie on its way to Hebrew. The agent writes text files here, and code reads them. */
 export class WorkFolder {
   readonly path: string;
 
   constructor(
     root: string,
-    readonly ref: EpisodeRef,
+    readonly ref: VideoRef,
   ) {
-    this.path = path.join(root, "agent", `${safe(ref.imdb)}-${nameOf(ref)}`);
+    this.path = path.join(root, "agent", `${safe(ref.imdb)}-${isMovie(ref) ? "movie" : nameOf(positionOf(ref))}`);
   }
 
   async source(): Promise<LocatedFiles | null> {
@@ -97,7 +98,7 @@ export class WorkFolder {
     return (await this.texts()).flatMap(({ name, text }) => parseHebrew(text, `hebrew/${name}`));
   }
 
-  /** New names of the episode. Nothing when the agent wrote no file. */
+  /** New names. Nothing when the agent wrote no file. */
   async names(): Promise<GlossaryAdditions> {
     const text = await readOr(readFile(this.file("names.json"), "utf8"), "{}");
     const parsed = namesSchema.safeParse(parseJson(text));
@@ -144,7 +145,7 @@ export function readPart(files: LocatedFiles, from: number, to: number): { text:
   const { located, base, refs } = files;
   if (to < from) throw new Explained("The second number has to be larger than the first.");
   if (to - from >= MAX_LINES_AT_ONCE) throw new Explained(`Read at most ${MAX_LINES_AT_ONCE} lines at once.`);
-  if (from > base.length) throw new Explained(`This episode has ${base.length} lines.`);
+  if (from > base.length) throw new Explained(`This ${isMovie(located.target) ? "movie" : "episode"} has ${base.length} lines.`);
   const lines: string[] = [];
   let bytes = 0;
   for (const cue of alignCues(base, refs).slice(from - 1, to)) {

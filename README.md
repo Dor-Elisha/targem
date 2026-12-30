@@ -4,13 +4,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Node.js 22 or newer](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org)
 
-**Targem makes Hebrew subtitles for TV series and anime.** You name an episode. Targem finds its existing subtitles, usually in English, translates them to natural Hebrew with AI, checks the result and gives you a subtitle file (`.srt`) for your video player.
+**Targem makes Hebrew subtitles for TV series, anime and movies.** You name an episode or a movie. Targem finds its existing subtitles, usually in English, translates them to natural Hebrew with AI, checks the result and gives you a subtitle file (`.srt`) for your video player.
 
 It is free and open source, and runs on your own computer. *Targem* (תרגם) is Hebrew for "translate". To see it work without installing anything, open the [online demo](https://targem.dorelisha.dev), which replays a real translation.
 
 ![An episode being translated: Locate and Analyze are done, and Translate is writing the Hebrew scene by scene](docs/run.png)
 
-**Why not translate line by line?** Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
+**Why not translate line by line?** Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode or movie, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
 
 ## Contents
 
@@ -27,9 +27,9 @@ It is free and open source, and runs on your own computer. *Targem* (תרגם) i
 
 | Way | Good for | What it looks like | Needs an API key? |
 |---|---|---|---|
-| **An AI agent** | Anyone, also without technical knowledge | You ask in your own words, and the agent translates an episode, a season or a whole series in the conversation | No. It uses the plan you have with the agent |
-| **The website** | Choosing an episode and watching the work | A page in your browser, only on your computer. One episode at a time | Yes |
-| **The terminal** | An episode or a whole season | A window that asks a few questions | Yes |
+| **An AI agent** | Anyone, also without technical knowledge | You ask in your own words, and the agent translates an episode, a season, a whole series or a movie in the conversation | No. It uses the plan you have with the agent |
+| **The website** | Choosing an episode or a movie and watching the work | A page in your browser, only on your computer. One at a time | Yes |
+| **The terminal** | An episode, a whole season or a movie | A window that asks a few questions | Yes |
 
 An API key is a secret code from an AI company that lets a program use its model. The company charges for what is used. A ChatGPT, Claude or Gemini subscription is not an API key.
 
@@ -45,6 +45,7 @@ The agent installs Targem, asks which of the three ways you want, and opens the 
 
 - "Translate episode 5 of season 2 of Black Clover to Hebrew"
 - "Translate the whole first season"
+- "Translate the movie Your Name to Hebrew"
 - "Continue", also in a new conversation
 - "The line at 12:40 is wrong, she is talking to a man", for an episode that the agent translated
 
@@ -56,13 +57,15 @@ A chat that cannot run commands on your computer, such as an ordinary chat in th
 
 **What does it cost?** Targem is free. In a conversation, the agent uses your plan with it, and a long season can reach the limit of that plan. With an API key you pay the company. One recorded episode with the default Anthropic model cost about $0.60.
 
-**How long does it take?** The recorded episode took over four minutes on the website. An agent in a conversation can take longer.
+**How long does it take?** The recorded episode took over four minutes on the website. A movie takes longer than an episode, and so can an agent in a conversation.
 
-**Where do the subtitles come from?** From OpenSubtitles, through the public addresses of Stremio. An episode that has no subtitles there in any language cannot be translated.
+**Where do the subtitles come from?** From OpenSubtitles, through the public addresses of Stremio. An episode or a movie that has no subtitles there in another language cannot be translated.
 
 **Does it need the video?** No. Targem never downloads or changes a video. It keeps the timing of the subtitles it found, so they fit when your video is the same version.
 
-**Can it translate films, or to other languages?** No, only episodes of series, and only to Hebrew.
+**Can it translate movies?** Yes, on your own computer. If Hebrew subtitles already exist for a movie, Targem says so first, and you can still translate it. The online site translates only episodes.
+
+**Can it translate to other languages?** No, only to Hebrew.
 
 **Is the translation perfect?** No. It is made by AI. Lines that it was not sure of are listed, so that you can look at them.
 
@@ -92,7 +95,7 @@ Then use it in the terminal or in the browser. They keep their work in the `data
 npm run terminal
 ```
 
-It asks for your key, the series and the season, and then translates one episode or the whole season. The key is not shown, and it is saved in `.env.local` only if you agree. One episode is saved to your Downloads folder when you say yes. A season gets a folder of its own there, and each file is saved as soon as it is ready.
+It asks for your key and for the series or the movie. For a series it also asks for the season, and then translates one episode or all of it. The key is not shown, and it is saved in `.env.local` only if you agree. One episode or a movie is saved to your Downloads folder when you say yes. A season gets a folder of its own there, and each file is saved as soon as it is ready.
 
 Press Ctrl+C to stop. The next start offers to continue, and finished work is not paid for again. An episode that cannot be translated does not stop the season. A rejected key does, and so do three failures in a row.
 
@@ -108,7 +111,7 @@ Open `http://127.0.0.1:3200`. The first time, the page shows how to add your key
 2. **Give it to Targem.** Copy the line from the page into a new terminal window. A text file opens. Paste the key right after the `=` of its company, and save.
 3. **Refresh the page.**
 
-Then choose an episode, and download the file when the translation is ready. The key is saved in `.env.local`, only on your computer.
+Then choose an episode or a movie, and download the file when the translation is ready. The key is saved in `.env.local`, only on your computer.
 
 ### Files, keys and cost
 
@@ -127,7 +130,7 @@ flowchart LR
     Review --> Check --> Save
 ```
 
-Four agents share the work: one finds the right file, one reads the whole episode, one translates it scene by scene, and one reviews the Hebrew and sends problems back. Code does the rest: it checks lines and timing, saves the file and remembers names for the next episode.
+Four agents share the work: one finds the right file, one reads the whole episode or movie, one translates it scene by scene, and one reviews the Hebrew and sends problems back. Code does the rest: it checks lines and timing, saves the file and remembers names for the next episode.
 
 - **Only the agent that searches chooses its own actions.** The other steps have a fixed order, so the cost is predictable and each step is tested alone.
 - **Works with Anthropic, OpenAI and Google** through one small adapter each, without an agent framework.
@@ -170,7 +173,9 @@ None of these calls a paid service.
 - An episode without English subtitles is translated from another language. The evals cover only English sources, so the quality of the others was not measured.
 - It was built and tried on a Mac. Windows and Linux have not been tried on a real computer.
 - Setting up and translating with an agent was tried with Claude, on invented episodes. Codex, Gemini CLI, GitHub Copilot and OpenCode are supported by their documentation, but a full translation was not tried in them.
-- One person translates one episode at a time. The demo has no such limit.
+- Movies were tested with invented subtitles of 2,000 lines. No real movie has been translated yet, and the evals cover only short dialogues.
+- A movie can have up to 4,000 lines, and an episode up to 1,200.
+- One person translates one episode or movie at a time. The demo has no such limit.
 - A guest's run stops at the cost cap, which is enough for about 750 lines. The owner can resume it.
 
 ## License

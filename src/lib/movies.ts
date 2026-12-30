@@ -25,11 +25,13 @@ export async function suggestTitles(
 ): Promise<Suggestion[]> {
   if (!movies) return series.suggestSeries(query);
   const [shows, films] = await Promise.allSettled([series.suggestSeries(query), movies.suggestMovies(query)]);
-  if (shows.status === "rejected" && films.status === "rejected") throw shows.reason;
   const ranked = [
     ...(shows.status === "fulfilled" ? shows.value : []).map((found, rank) => ({ ...found, kind: "series" as const, rank })),
     ...(films.status === "fulfilled" ? films.value : []).map((found, rank) => ({ ...found, kind: "movie" as const, rank })),
   ];
+  // One catalog is enough, but "nothing found" is only true when both answered.
+  const failure = [shows, films].find((answer) => answer.status === "rejected");
+  if (failure && ranked.length === 0) throw failure.reason;
   const isExact = ({ name }: SeriesSuggestion) => Number(plain(name) === plain(query));
   return ranked
     .sort((a, b) => isExact(b) - isExact(a) || a.rank - b.rank)

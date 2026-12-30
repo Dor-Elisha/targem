@@ -492,3 +492,143 @@ describe("the loop", () => {
     expect(await run("next")).toContain("Translate S02E01");
   });
 });
+
+describe("a movie", () => {
+  const MOVIE = "tt7654399";
+  const ref = { imdb: MOVIE, kind: "movie" as const, year: 2016 };
+  const movieFile = (id: string, lang: string, text: string | Error = english): FakeSubtitle => ({
+    ref,
+    text,
+    file: { id, lang, fileName: `Salt.Lantern.2016.${id}.srt`, url: `https://subs.strem.io/${id}` },
+  });
+  const folderOfMovie = () => path.join(tools.root, "agent", `${MOVIE}-movie`);
+  const writeMovie = async (text: string) => {
+    await mkdir(path.join(folderOfMovie(), "hebrew"), { recursive: true });
+    await writeFile(path.join(folderOfMovie(), "hebrew", "1.txt"), text);
+  };
+
+  /** The details of the movie say another year than the search, as real catalogs do. */
+  function withMovie(subtitles: FakeSubtitle[], isUnreachable = false) {
+    const series = createTools();
+    const source = new FakeSource({
+      series: [{ source: "imdb", id: IMDB, name: "Salt Road", year: "2021", episodes: null }],
+      episodes: [{ ...at(1, 1), name: "Part 1", released: "2021-01-01" }],
+      subtitles,
+      movies: [{ imdb: MOVIE, name: "Salt Lantern", year: "2016", poster: null, isUnreachable }],
+    });
+    const info = source.movieInfo.bind(source);
+    source.movieInfo = async (imdb) => {
+      const found = await info(imdb);
+      return found && { ...found, year: "2017" };
+    };
+    tools = { ...series, source };
+  }
+
+  it("goes from the search to the file and the summary", async () => {
+    withMovie([movieFile("en", "eng"), movieFile("es", "spa", spanish)]);
+    const found = await run("search", "salt");
+    expect(found).toContain(`${IMDB} · Salt Road (2021) · Series`);
+    expect(found).toContain(`${MOVIE} · Salt Lantern (2016) · Movie`);
+
+    const wish = await run("movie", MOVIE);
+    expect(wish).toContain("Salt Lantern (2016)");
+    expect(wish).toContain("A movie takes longer than an episode.");
+    expect(wish).toContain("Next: targem next");
+    expect(await run("next")).toContain("Next: targem files");
+
+    const files = await run("files");
+    expect(files).toContain("Boat number 1");
+    expect(files).toContain("targem start --file <id>");
+    expect(files).not.toMatch(/season/);
+
+    const started = await run("start", "--file", "en");
+    expect(started).toContain(folderOfMovie());
+    expect(started).toContain("30 lines in English");
+    expect(await run("read", "1", "30")).toContain("Boat number 30");
+    await writeMovie(hebrew(1, 10));
+    expect(await run("next")).toContain("Missing: 11-30");
+    await writeMovie(hebrew(1, LINES));
+    expect(await run("check")).toContain("ready to save");
+    expect(await run("save")).toContain("The movie is saved: 30 lines");
+
+    const summary = await run("next");
+    expect(summary).toContain("Salt Lantern (2016) is saved.");
+    expect(summary).toContain("Salt Lantern 2016.he.srt");
+    expect(summary).not.toMatch(/episode|S0/);
+    expect(await downloads()).toEqual(["Salt Lantern 2016.he.srt"]);
+    await expect(tools.library.read(ref)).resolves.toContain("סירה מספר 30");
+  });
+
+  it("asks before it translates a movie that has Hebrew, and remembers the yes", async () => {
+    withMovie([movieFile("en", "eng"), movieFile("he", "heb")]);
+    const answer = await run("movie", MOVIE);
+    expect(answer).toContain("Hebrew subtitles already exist for this movie.");
+    expect(answer).toContain(`targem movie ${MOVIE} --anyway`);
+    expect(await run("next")).toContain("Nothing was asked for yet");
+    expect(await run("movie", MOVIE, "--anyway")).toContain("Next: targem next");
+    expect(await run("movie", MOVIE)).toContain("Next: targem next");
+  });
+
+  it("does not start when there is nothing to translate from", async () => {
+    withMovie([]);
+    await expect(run("movie", MOVIE)).rejects.toThrow("This movie has no subtitles to translate from yet.");
+    withMovie([movieFile("he", "heb")]);
+    await expect(run("movie", MOVIE, "--anyway")).rejects.toThrow("There are none in another language to translate from.");
+    expect(await run("next")).toContain("Nothing was asked for yet");
+  });
+
+  it("says when the subtitle library does not answer, and still sets the goal", async () => {
+    withMovie([], true);
+    const answer = await run("movie", MOVIE);
+    expect(answer).toContain("We could not check which subtitles exist.");
+    expect(answer).toContain("Next: targem next");
+  });
+
+  it("gives the file of a movie that is ready, and translates it again only when asked", async () => {
+    withMovie([movieFile("en", "eng")]);
+    await tools.library.save({ ...ref, title: "Salt Lantern", srt: english, kitsuId: null });
+    expect(await run("movie", MOVIE)).toContain("already translated");
+    expect(await run("next")).toContain("Salt Lantern 2016.he.srt");
+    expect(await run("movie", MOVIE, "--again")).toContain("Next: targem next");
+    expect(await run("next")).toContain("targem files");
+    await run("start", "--file", "en");
+    await writeMovie(hebrew(1, LINES));
+    await run("save");
+    await expect(tools.library.read(ref)).resolves.toContain("סירה");
+  });
+
+  it("skips with a reason, and says so at the end", async () => {
+    withMovie([movieFile("en", "eng")]);
+    await run("movie", MOVIE);
+    expect(await run("skip", "The file is another movie")).toContain("The movie is skipped.");
+    const summary = await run("next");
+    expect(summary).toContain("Salt Lantern (2016) was not translated.");
+    expect(summary).toContain("The file is another movie");
+  });
+
+  it("explains a season for a movie, a movie without a season, and ids that are mixed up", async () => {
+    withMovie([movieFile("en", "eng")]);
+    await expect(run("movie", IMDB)).rejects.toThrow(/is a series.*targem goal/s);
+    await expect(run("goal", MOVIE)).rejects.toThrow(/targem movie/);
+    await expect(run("movie", "tt9999999")).rejects.toThrow(/no movie/);
+    await expect(run("movie")).rejects.toThrow(/tt/);
+    await run("movie", MOVIE);
+    await expect(run("files", "1", "1")).rejects.toThrow(/no season or episode/);
+    await expect(run("files", "--at", "1:2")).rejects.toThrow(/no season or episode/);
+    await expect(run("skip")).rejects.toThrow(/reason/);
+  });
+
+  it("waits while a series is translated, and the other way round", async () => {
+    withMovie([movieFile("en", "eng")]);
+    await run("movie", MOVIE);
+    expect(await run("goal", IMDB, "1")).toContain("Waiting until this is finished: Salt Lantern (2016)");
+    expect(await run("forget")).toContain("Still open: Salt Lantern (2016)");
+  });
+});
+
+it("reads a goal that was stored before there were movies", async () => {
+  const goal = { imdb: IMDB, title: "Salt Road", season: 1, episode: null, again: false, current: { season: 1, episode: 2 }, saved: [], skipped: [], skippedInARow: 0 };
+  await mkdir(path.join(tools.root, "agent"), { recursive: true });
+  await writeFile(path.join(tools.root, "agent", "goal.json"), JSON.stringify({ goals: [goal], last: null }));
+  expect(await run("next")).toContain("Translate S01E02 (2 of 3) of Salt Road.");
+});

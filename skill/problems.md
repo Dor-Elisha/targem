@@ -13,7 +13,8 @@ Say what happened in one plain sentence, and what you do about it. Do not show t
 | The key was refused, in the terminal or on the website | The person checks on the page of the company that the key exists and that there is credit. They type a new one in the terminal, or in the file that `npm run agent -- open settings` opens. Never here |
 | The website still asks for a key | It was not saved, or the website was already open. Use `open settings` again, look whether the person saved, then `close website` and `open website`. Do not read the file yourself |
 | The person has no key | Offer to translate in the conversation, where none is needed |
-| No subtitles exist | A new episode may get them in a few days. Skip it with that reason |
+| No subtitles exist | A new episode or movie may get them later. Skip an episode with that reason, and for a movie tell the person |
+| Hebrew subtitles already exist for a movie | Say so, and ask once whether to translate it anyway |
 | The file could not be put in Downloads | It is safe in the folder that was named. The next try is made at the end |
 | Your plan reached its limit | Nothing is lost. Say when it opens again, if you know, and that "continue" is enough |
 | The project folder is missing | It was moved or deleted. Ask where it is, or offer to download it again as in `start.md`. Then install the skill again, so that it knows the new place |

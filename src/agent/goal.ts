@@ -1,27 +1,31 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { episodeRefSchema, type EpisodeRef } from "@/engine/types";
-import { isSameVideo } from "@/engine/video";
+import { episodeRefSchema, movieRefSchema, type VideoRef } from "@/engine/types";
+import { isMovie, isSameVideo, videoName } from "@/engine/video";
 import { groupSeasons } from "@/lib/series";
 import { isMissing, replaceFile } from "@/providers/storage/files";
 import { parseJson } from "@/providers/storage/stored-json";
 import type { Tools } from "./tools";
 
-const position = episodeRefSchema.pick({ season: true, episode: true });
+/** Where something is inside the goal. A movie has only itself. */
+const position = z.union([episodeRefSchema.pick({ season: true, episode: true }), movieRefSchema.pick({ kind: true })]);
+const withPosition = <T extends z.ZodRawShape>(shape: T) => z.intersection(position, z.object(shape));
 
 const goalSchema = z.object({
   imdb: z.string(),
   title: z.string(),
-  /** Null for every season, and then the episode is null as well. */
+  /** Null for a series. */
+  movie: movieRefSchema.pick({ year: true }).nullable().default(null),
+  /** Null for a movie, and for every season, and then the episode is null as well. */
   season: z.number().int().nullable(),
   episode: z.number().int().nullable(),
   /** Translate also what is ready. */
   again: z.boolean(),
-  /** The episode that is being worked on. */
+  /** What is being worked on. */
   current: position.nullable(),
   saved: z.array(
-    position.extend({
+    withPosition({
       /** False while saving. What is needed later is written first, in case it breaks off. */
       isComplete: z.boolean(),
       /** Null when it could not be put in Downloads. */
@@ -31,7 +35,7 @@ const goalSchema = z.object({
       unsure: z.array(z.string()),
     }),
   ),
-  skipped: z.array(position.extend({ reason: z.string() })),
+  skipped: z.array(withPosition({ reason: z.string() })),
   skippedInARow: z.number().int(),
 });
 const storeSchema = z.object({
@@ -43,14 +47,26 @@ const storeSchema = z.object({
 export type Goal = z.infer<typeof goalSchema>;
 export type Position = z.infer<typeof position>;
 
-export const nameOf = ({ season, episode }: Position): string =>
-  `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
-const isAt = (a: Position) => (b: Position) => a.season === b.season && a.episode === b.episode;
+/** For example "S01E02". A movie has no number, so it is "The movie", which can start a sentence. */
+export const nameOf = (at: Position): string =>
+  "kind" in at ? "The movie" : `S${String(at.season).padStart(2, "0")}E${String(at.episode).padStart(2, "0")}`;
+export const positionOf = (ref: VideoRef): Position =>
+  isMovie(ref) ? { kind: ref.kind } : { season: ref.season, episode: ref.episode };
+const isAt = (a: Position) => (b: Position) => nameOf(a) === nameOf(b);
 
-const isSameWish = (a: Goal) => (b: Goal) => a.imdb === b.imdb && a.season === b.season && a.episode === b.episode;
+/** What a position of the goal stands for. */
+export const refIn = ({ imdb, movie }: Goal, at: Position): VideoRef =>
+  "kind" in at ? { imdb, kind: at.kind, year: movie?.year ?? null } : { imdb, ...at };
+export const kindOf = ({ movie }: Goal): "movie" | "episode" => (movie ? "movie" : "episode");
 
-/** For example "Black Clover, season 2". */
-export function describeWish({ title, season, episode }: Goal): string {
+const isSameWish = (a: Goal) => (b: Goal) => a.imdb === b.imdb && kindOf(a) === kindOf(b) && a.season === b.season && a.episode === b.episode;
+
+const movieName = ({ imdb, title, movie }: Goal) => videoName({ title, target: { imdb, kind: "movie", year: movie?.year ?? null } });
+
+/** For example "Black Clover, season 2" or "Your Name (2016)". */
+export function describeWish(goal: Goal): string {
+  const { title, season, episode, movie } = goal;
+  if (movie) return movieName(goal);
   if (season === null) return `${title}, the whole series`;
   return episode === null ? `${title}, season ${season}` : `${title} ${nameOf({ season, episode })}`;
 }
@@ -97,37 +113,47 @@ export class GoalStore {
 }
 
 export type GoalState = {
-  all: EpisodeRef[];
+  all: VideoRef[];
   /** Has a finished file, also when the website or the terminal made it. */
-  ready: EpisodeRef[];
-  left: EpisodeRef[];
+  ready: VideoRef[];
+  left: VideoRef[];
 };
 
-/** Compares the goal with what is there now. Episodes that were not shown yet do not count. */
-export async function readState(goal: Goal, { source, library, now }: Tools): Promise<GoalState> {
+/** Everything the goal asks for. Episodes that were not shown yet do not count. */
+async function listAll(goal: Goal, { source, now }: Tools): Promise<VideoRef[]> {
   const { imdb } = goal;
-  const [episodes, entries] = await Promise.all([source.listAllEpisodes(imdb), library.list()]);
-  const all = groupSeasons(episodes, { imdb, finished: [], now: now() })
+  if (goal.movie) return [refIn(goal, { kind: "movie" })];
+  return groupSeasons(await source.listAllEpisodes(imdb), { imdb, finished: [], now: now() })
     .flatMap(({ season, episodes }) => episodes.map(({ episode }) => ({ imdb, season, episode })))
     .filter(({ season, episode }) => (goal.season ?? season) === season && (goal.episode ?? episode) === episode);
-  const isReady = (ref: EpisodeRef) =>
-    goal.again ? goal.saved.some((entry) => entry.isComplete && isAt(ref)(entry)) : entries.some((entry) => isSameVideo(entry, ref));
+}
+
+/** Compares the goal with what is there now. */
+export async function readState(goal: Goal, tools: Tools): Promise<GoalState> {
+  const [all, entries] = await Promise.all([listAll(goal, tools), tools.library.list()]);
+  const isReady = (ref: VideoRef) =>
+    goal.again ? goal.saved.some((entry) => entry.isComplete && isAt(positionOf(ref))(entry)) : entries.some((entry) => isSameVideo(entry, ref));
   const ready = all.filter(isReady);
-  return { all, ready, left: all.filter((ref) => !ready.includes(ref) && !goal.skipped.some(isAt(ref))) };
+  return { all, ready, left: all.filter((ref) => !ready.includes(ref) && !goal.skipped.some(isAt(positionOf(ref)))) };
 }
 
 /** Everything the person should hear at the end. */
-export function summarize({ title, saved, skipped }: Goal, { ready }: GoalState): string {
-  const done = saved.filter((entry) => ready.some(isAt(entry)));
+export function summarize(goal: Goal, { ready }: GoalState): string {
+  const { title, saved, skipped, movie } = goal;
+  const done = saved.filter((entry) => ready.map(positionOf).some(isAt(entry)));
   const files = done.flatMap(({ file }) => (file ? [file] : []));
   const where = files.length === 1 ? files[0] : files[0] && path.dirname(files[0]);
   const kept = done.flatMap((entry) => (entry.file === null && entry.kept ? [`  ${entry.kept}`] : []));
-  const unsure = done.flatMap((entry) => entry.unsure.map((line) => `  ${nameOf(entry)} ${line}`));
+  const unsure = done.flatMap((entry) => entry.unsure.map((line) => (movie ? `  ${line}` : `  ${nameOf(entry)} ${line}`)));
+  const result = movie
+    ? `${movieName(goal)} ${ready.length === 1 ? "is saved" : "was not translated"}.`
+    : `${title}: ${ready.length === 1 ? "1 episode is" : `${ready.length} episodes are`} saved.`;
+  const reasons = skipped.map((entry) => (movie ? `  ${entry.reason}` : `  ${nameOf(entry)}: ${entry.reason}`));
   return [
-    `${title}: ${ready.length === 1 ? "1 episode is" : `${ready.length} episodes are`} saved.`,
+    result,
     ...(where ? [`Where: ${where}`] : []),
     ...(kept.length > 0 ? ["These could not be put in Downloads, and are kept here:", ...kept] : []),
-    ...(skipped.length > 0 ? ["Not translated:", ...skipped.map((entry) => `  ${nameOf(entry)}: ${entry.reason}`)] : []),
+    ...(skipped.length > 0 ? [movie ? "Why:" : "Not translated:", ...reasons] : []),
     ...(unsure.length > 0 ? ["Lines that are not certain:", ...unsure] : []),
   ].join("\n");
 }

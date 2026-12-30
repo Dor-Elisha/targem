@@ -20,7 +20,7 @@ function run(command: string) {
 it("answers from any folder", () => {
   expect(run("search quiet")).toEqual({
     status: 0,
-    stdout: expect.stringContaining("\ntt0000001 · Quiet Harbor (2024)\ntt0000002 · The Quiet Hours (2019)\n"),
+    stdout: expect.stringContaining("\ntt0000001 · Quiet Harbor (2024) · Series\ntt0000002 · The Quiet Hours (2019) · Series\n"),
     stderr: "",
   });
 }, 20_000);

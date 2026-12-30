@@ -11,6 +11,9 @@ it("remembers what was being translated", async () => {
   expect(await jobs.load()).toBeNull();
   await jobs.save(job);
   expect(await new JobStore(root).load()).toEqual(job);
+  const movie = { imdb: "tt1234568", title: "Harbor Lantern", kind: "movie" as const, year: null };
+  await jobs.save(movie);
+  expect(await jobs.load()).toEqual(movie);
   await writeFile(path.join(root, "terminal.json"), "{");
   expect(await jobs.load()).toBeNull();
   await jobs.clear();

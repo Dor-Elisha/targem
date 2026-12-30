@@ -1,6 +1,6 @@
 import type { EngineDeps, Library, RunStore } from "@/engine/ports";
 import type { RunEvent, StepName, StopReason } from "@/engine/types";
-import { isSameVideo, type Episode } from "@/engine/video";
+import { isMovie, isSameVideo, type Episode, type Video } from "@/engine/video";
 import { readProgress } from "@/lib/progress";
 import type { Kv } from "@/providers/storage/kv";
 import { Access } from "@/server/access";
@@ -42,14 +42,15 @@ const UNEXPECTED = "Something went wrong. The details are in data/terminal.log."
 const fail = (message: string, reason: StopReason = "provider_error"): Outcome => ({ kind: "failed", reason, message });
 
 /** What is being done now. The first step that is not done counts, also in a run that goes on after a stop. */
-function currentStep(events: RunEvent[]): string | null {
+function currentStep(events: RunEvent[], { target }: Video): string | null {
   const step = readProgress(events).steps.find(({ status }) => status !== "done");
   if (!step) return null;
+  if (step.name === "analyze" && isMovie(target)) return "Reading the movie";
   const parts = step.name === "translate" ? step.activity.length : 0;
   return parts > 0 ? `${STEP_TEXT.translate}, part ${parts + 1}` : STEP_TEXT[step.name];
 }
 
-/** Translates one episode after another in this process, with the same rules and files as the website. */
+/** Translates one episode or movie after another in this process, with the same rules and files as the website. */
 export class Translator {
   private readonly runs: Runs;
   private work: Promise<void> = Promise.resolve();
@@ -70,30 +71,30 @@ export class Translator {
     this.runs = manager.as({ kind: "owner" });
   }
 
-  /** Never throws. An episode that was already translated costs nothing, and one that was cut off goes on. */
-  async translate(episode: Episode, onStep: (text: string) => void): Promise<Outcome> {
+  /** Never throws. One that was already translated costs nothing, and one that was cut off goes on. */
+  async translate(video: Video, onStep: (text: string) => void): Promise<Outcome> {
     try {
       const { library } = this.options;
-      const stored = await library.read(episode.target);
+      const stored = await library.read(video.target);
       if (stored !== null) return { kind: "already", srt: stored };
 
-      const latest = (await this.runs.list()).find(({ target }) => isSameVideo(target, episode.target));
+      const latest = (await this.runs.list()).find(({ target }) => isSameVideo(target, video.target));
       const canGoOn = latest && latest.status !== "uploaded" && !NEEDS_ANOTHER_FILE.has(latest.stop?.reason);
-      const started = canGoOn ? await this.runs.resume(latest.id) : await this.runs.start(episode);
+      const started = canGoOn ? await this.runs.resume(latest.id) : await this.runs.start(video);
       if (!started.ok) return fail(started.error);
-      await this.follow(started.id, onStep);
+      await this.follow(started.id, video, onStep);
 
       const run = await this.runs.get(started.id);
       if (run?.stop) return fail(clean(run.stop.message), run.stop.reason);
-      const srt = await library.read(episode.target);
+      const srt = await library.read(video.target);
       return srt === null ? fail(UNEXPECTED) : { kind: "translated", srt };
     } catch (error) {
-      console.error("An episode failed:", error);
+      console.error("A translation failed:", error);
       return fail(UNEXPECTED);
     }
   }
 
-  private async follow(id: string, onStep: (text: string) => void): Promise<void> {
+  private async follow(id: string, video: Video, onStep: (text: string) => void): Promise<void> {
     const events: RunEvent[] = [];
     let last: string | null = null;
     let isDone = false;
@@ -102,7 +103,7 @@ export class Translator {
     });
     while (!isDone) {
       events.push(...(await this.runs.events(id, events.length)));
-      const step = currentStep(events);
+      const step = currentStep(events, video);
       if (step && step !== last) onStep(step);
       last = step;
       await Promise.race([work, pause(this.options.pollMs ?? 300)]);

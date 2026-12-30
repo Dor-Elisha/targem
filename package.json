@@ -1,7 +1,7 @@
 {
   "name": "targem",
   "version": "0.1.0",
-  "description": "Hebrew subtitles for TV series and anime, translated by AI agents",
+  "description": "Hebrew subtitles for TV series, anime and movies, translated by AI agents",
   "private": true,
   "license": "MIT",
   "author": "Dor Elisha",

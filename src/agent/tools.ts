@@ -1,6 +1,7 @@
 import type { GlossaryStore, Library, SubtitleSource } from "@/engine/ports";
 import { clean } from "@/terminal/clean";
 import type { Downloads } from "@/terminal/downloads";
+import type { MovieCatalog } from "@/lib/movies";
 import type { SeriesCatalog } from "@/lib/series";
 
 /** One step that an agent can ask for. The answer is text that also says what comes next. */
@@ -10,7 +11,7 @@ export type Command = {
 };
 
 export type Tools = {
-  source: SubtitleSource & SeriesCatalog & { seriesName: (imdb: string) => Promise<string | null> };
+  source: SubtitleSource & SeriesCatalog & MovieCatalog & { seriesName: (imdb: string) => Promise<string | null> };
   library: Library;
   glossaries: GlossaryStore;
   downloads: Downloads;
@@ -19,7 +20,7 @@ export type Tools = {
   now: () => Date;
   /** What an agent writes before the name of a command, from any folder. */
   command: string;
-  /** Commands that act on the computer and not on an episode. */
+  /** Commands that act on the computer and not on a translation. */
   extra: Record<string, Command>;
 };
 
