@@ -112,3 +112,26 @@ test("fits a phone without scrolling sideways", async ({ page }) => {
     expect(overflow).toBeLessThanOrEqual(0);
   }
 });
+
+test("sends the headers that protect a page in the browser", async ({ request }) => {
+  const headers = (await request.get("/")).headers();
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers).toMatchObject({
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+  });
+  expect(headers).not.toHaveProperty("x-powered-by");
+});
+
+test("loads nothing that the content policy blocks", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (/content security policy/i.test(message.text())) problems.push(message.text());
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Play the demo" })).toBeEnabled();
+  await page.getByRole("button", { name: "Play the demo" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Translating your episode");
+  expect(problems).toEqual([]);
+});
