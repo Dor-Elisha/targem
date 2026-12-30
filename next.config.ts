@@ -6,8 +6,8 @@ const contentPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  // The posters of the public catalog.
-  "img-src 'self' data: https://images.metahub.space",
+  // The posters of the public catalog. The first address redirects some of them to the second.
+  "img-src 'self' data: https://images.metahub.space https://live.metahub.space",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -142,3 +142,10 @@ test("plays no movie and knows none", async ({ request }) => {
   expect((await request.post("/api/runs", { headers, data: { title: "x", target } })).status()).toBe(409);
   expect((await request.get("/api/movies/tt0944947")).status()).toBe(404);
 });
+
+test("allows the second address that the poster service redirects to", async ({ request }) => {
+  const policy = (await request.get("/")).headers()["content-security-policy"] ?? "";
+  const images = policy.split("; ").find((rule) => rule.startsWith("img-src"));
+  expect(images).toContain("https://images.metahub.space");
+  expect(images).toContain("https://live.metahub.space");
+});
