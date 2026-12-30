@@ -47,7 +47,7 @@ The agent installs Targem, asks which of the three ways you want, and opens the 
 - "Translate the whole first season"
 - "Translate the movie Your Name to Hebrew"
 - "Continue", also in a new conversation
-- "The line at 12:40 is wrong, she is talking to a man", for an episode that the agent translated
+- "The line at 12:40 is wrong, she is talking to a man", for an episode or a movie that the agent translated
 
 A chat that cannot run commands on your computer, such as an ordinary chat in the browser, can explain Targem but cannot install or run it.
 
@@ -87,7 +87,7 @@ cd targem
 npm install
 ```
 
-Then use it in the terminal or in the browser. They keep their work in the `data` folder, so an episode that was translated in one is ready in the other, and names learned in one help the other.
+Then use it in the terminal or in the browser. They keep their work in the `data` folder, so an episode or a movie that was translated in one is ready in the other, and names learned in one help the other.
 
 ### In the terminal
 
@@ -115,7 +115,7 @@ Then choose an episode or a movie, and download the file when the translation is
 
 ### Files, keys and cost
 
-Finished files are kept in `data/subtitles`, and an episode that is there is not translated again. Delete its file to start over.
+Finished files are kept in `data/subtitles`, and an episode or a movie that is there is not translated again. Delete its file to start over.
 
 The app uses the company whose key it finds, in the order of the table. With several keys, the terminal asks which one to use. `TARGEM_MODEL` selects another model of that company. The prompts were written and tuned with Claude.
 
@@ -144,7 +144,7 @@ Four agents share the work: one finds the right file, one reads the whole episod
 
 ```text
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
-src/providers/   models, stremio (subtitles and catalog), storage (files or Redis), fake (an invented series for tests)
+src/providers/   models, stremio (subtitles and catalog), storage (files or Redis), fake (invented series and movies for tests)
 src/server/      Settings, access, request checks, active runs and the demo replay
 src/terminal/    The conversation of npm run terminal. Does not load the website
 src/agent/       The commands for an agent that translates in a conversation
@@ -169,8 +169,8 @@ None of these calls a paid service.
 ## Limits
 
 - Timing is copied from the source file and is not checked against your video.
-- Without Arabic or Portuguese subtitles for the episode, or those in its original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
-- An episode without English subtitles is translated from another language. The evals cover only English sources, so the quality of the others was not measured.
+- Without Arabic or Portuguese subtitles, or those in the original language, gender is less certain. The report says when they were missing and lists the lines the translator was unsure of.
+- An episode or a movie without English subtitles is translated from another language. The evals cover only English sources, so the quality of the others was not measured.
 - It was built and tried on a Mac. Windows and Linux have not been tried on a real computer.
 - Setting up and translating with an agent was tried with Claude, on invented episodes. Codex, Gemini CLI, GitHub Copilot and OpenCode are supported by their documentation, but a full translation was not tried in them.
 - Movies were tested with invented subtitles of 2,000 lines. No real movie has been translated yet, and the evals cover only short dialogues.
