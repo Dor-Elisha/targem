@@ -32,6 +32,22 @@ test("explains how to add a key, without a demo or anyone to ask", async ({ page
   await expect(page.getByRole("button", { name: "Translate to Hebrew" })).toBeDisabled();
 });
 
+test("can copy the line again and again, and says each time that it worked", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  const line = await page.getByLabel("Line to paste").inputValue();
+  const copy = page.getByRole("button", { name: "Copy", exact: true });
+  const copied = page.getByRole("status").filter({ hasText: "Copied" });
+  for (let time = 0; time < 2; time++) {
+    await page.evaluate(() => navigator.clipboard.writeText("something else"));
+    await copy.click();
+    await expect(copied).toBeVisible();
+    await expect(copy).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(line);
+  }
+  await expect(copied).toHaveCount(0);
+});
+
 test("names the missing setting when a run is asked for anyway", async ({ request }) => {
   const data = { title: "Quiet Harbor", target: { imdb: "tt0000001", season: 1, episode: 1 } };
   const response = await request.post("/api/runs", { data, headers: { origin: baseURL } });

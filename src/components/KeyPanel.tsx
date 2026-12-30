@@ -34,7 +34,7 @@ export function KeyPanel({ companies, command }: KeyPanelProps) {
         </Step>
         <Step number={2} title="Give it to Targem">
           <p>Open the Terminal app (Command Prompt on Windows), paste this line and press Enter:</p>
-          <div className="my-3 text-ink">
+          <div className="mt-3 text-ink">
             <CopyField label="Line to paste" value={command} />
           </div>
           <p>A text file opens. Paste your key right after the = sign of its company, and save the file.</p>
