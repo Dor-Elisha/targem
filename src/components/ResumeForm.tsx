@@ -11,16 +11,14 @@ export function ResumeForm({ runId }: { runId: string }) {
 
   return (
     <form
-      className="mt-4"
       onSubmit={(event) => {
         event.preventDefault();
         void send(`/api/runs/${runId}/resume`);
       }}
     >
-      <Button type="submit" disabled={isPending}>
-        Resume
+      <Button type="submit" size="big" disabled={isPending}>
+        Continue
       </Button>
-      <p className="mt-2 text-sm text-muted">Finished steps are kept and not repeated.</p>
       <RequestError failure={failure} />
     </form>
   );

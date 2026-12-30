@@ -4,8 +4,8 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 const baseURL = "http://127.0.0.1:3203";
 test.use({ baseURL });
 
-const status = (page: Page) => page.getByTestId("run-status");
-const translate = (page: Page) => page.getByRole("button", { name: "Translate" });
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const translate = (page: Page) => page.getByRole("button", { name: "Translate to Hebrew" });
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 async function logIn(page: Page) {
@@ -49,10 +49,9 @@ test("gives a guest one episode, from the link to the file", async ({ page, brow
   await choose(guest, 2, 1);
   await translate(guest).click();
   await guest.waitForURL(/\/runs\//);
-  await expect(status(guest)).toHaveText("Ready");
+  await expect(title(guest)).toHaveText("Your subtitles are ready");
 
   const ready = guest.getByRole("region", { name: "Subtitles" });
-  await expect(ready).toContainText("Your subtitles are ready.");
   await expect(ready.getByRole("link", { name: "Add to Stremio" })).toHaveAttribute("href", /^stremio:\/\/.*\/manifest\.json$/);
   const download = guest.waitForEvent("download");
   await ready.getByRole("link", { name: "Download subtitles" }).click();
@@ -91,9 +90,18 @@ test("ends access when the owner revokes it", async ({ page, browser }) => {
   await expect(guest.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
 });
 
+test("never starts a paid translation from the end of a demo", async ({ page, browser }) => {
+  await logIn(page);
+  const guest = await accept(browser, await invite(page, "Lior", 1));
+  await guest.goto(`/runs/demo-${(Date.now() - 600_000).toString(36)}`);
+  await expect(title(guest)).toHaveText("Your subtitles are ready");
+  await expect(guest.getByRole("button", { name: "Play the demo again" })).toHaveCount(0);
+  await expect(guest.getByRole("link", { name: "Translate an episode" })).toBeVisible();
+});
+
 test("shows a visitor only the demo", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Use real scenario" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Play the demo" })).toBeVisible();
   const headers = { origin: baseURL };
   const target = { imdb: "tt0000001", season: 1, episode: 1 };
   expect((await page.request.post("/api/runs", { headers, data: { title: "Quiet Harbor", target } })).status()).toBe(409);
@@ -106,17 +114,17 @@ test("shows a visitor only the demo", async ({ page }) => {
 });
 
 test("keeps an invite out of search engines and unused until Start", async ({ page, browser }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await logIn(page);
   const link = await invite(page, "A name that is quite long for a small phone", 3);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  const preview = await (await browser.newContext({ baseURL, viewport: { width: 375, height: 800 } })).newPage();
+  const preview = await (await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } })).newPage();
   await preview.goto(link);
   await expect(preview.getByRole("heading", { name: "Dor invited you to translate 3 episodes" })).toBeVisible();
   await expect(preview.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(preview.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   expect(await overflow(preview)).toBeLessThanOrEqual(0);
   await preview.goto("/");
-  await expect(preview.getByRole("button", { name: "Use real scenario" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Play the demo" })).toBeVisible();
 });

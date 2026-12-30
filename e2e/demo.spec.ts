@@ -3,7 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 test.use({ baseURL: "http://127.0.0.1:3202" });
 
 const recorded = { imdb: "tt7441658", name: "Black Clover", year: "2017", poster: null };
-const status = (page: Page) => page.getByTestId("run-status");
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const agent = (page: Page, name: string) => page.getByTestId(`agent-${name}`);
+const openDetails = (page: Page) => page.getByRole("button", { name: "Technical details" }).click();
 const startedAgo = (ms: number) => `/runs/demo-${(Date.now() - ms).toString(36)}`;
 
 /** The catalog is a public service, so tests answer in its place. */
@@ -19,9 +21,9 @@ async function mockCatalog(page: Page) {
 
 test("keeps real translation locked and says whom to contact", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Use real scenario" })).toBeDisabled();
-  await expect(page.getByText("contact Dor Elisha at")).toBeVisible();
-  await expect(page.getByRole("link", { name: "dorelisha21@gmail.com" })).toHaveAttribute("href", /^mailto:/);
+  await expect(title(page)).toHaveText("Which episode do you want in Hebrew?");
+  await expect(page.getByText("Other episodes need access.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Request access" })).toHaveAttribute("href", /^mailto:/);
 
   const headers = { origin: "http://127.0.0.1:3202" };
   const target = { imdb: "tt0944947", season: 1, episode: 1 };
@@ -40,46 +42,71 @@ test("replays the recorded run from the search", async ({ page }) => {
   await expect(page.getByLabel("Season")).toHaveValue("2");
   await expect(page.getByLabel("Episode")).toHaveValue("12");
   await expect(page.getByLabel("Episode").locator("option").first()).toHaveText(/Not in the demo/);
-  await page.getByRole("button", { name: "Translate" }).click();
+  await page.getByRole("button", { name: "Translate to Hebrew" }).click();
 
   await page.waitForURL(/\/runs\/demo-/);
-  await expect(status(page)).toHaveText("Running");
+  await expect(title(page)).toHaveText("Translating your episode");
+  await expect(agent(page, "review")).toContainText("Next");
+  await openDetails(page);
   await expect(page.getByTestId("step-locate").locator("summary")).toBeVisible();
   await expect(page.getByTestId("step-publish")).toContainText("Waiting");
 });
 
-test("offers the recorded episode without searching", async ({ page }) => {
-  await mockCatalog(page);
+test("plays the demo with one click", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Black Clover S02E12" }).click();
-  await expect(page.getByLabel("Episode")).toHaveValue("12");
+  await page.getByRole("button", { name: "Play the demo" }).click();
+  await page.waitForURL(/\/runs\/demo-/);
+  await expect(agent(page, "locate")).toContainText("Working");
+  await expect(agent(page, "locate")).toContainText("Done");
+  await expect(agent(page, "analyze")).toContainText("Working");
 });
 
-test("continues where the replay should be, and ends with the full report", async ({ page }) => {
+test("continues where the replay should be, and ends with lines instead of a file", async ({ page }) => {
   await page.goto(startedAgo(8_000));
-  await expect(page.getByTestId("step-analyze")).toContainText("Working");
-  await expect(page.getByRole("region", { name: "Corrections" })).toHaveCount(0);
+  await expect(agent(page, "locate")).toContainText("Done");
+  await expect(agent(page, "analyze")).toContainText("Working");
+  await page.goto(startedAgo(25_000));
+  await expect(page.getByText(/^\d of 8 scenes are done$/)).toBeVisible();
 
   await page.goto(startedAgo(37_000));
-  await expect(status(page)).toHaveText("Running");
-  await expect(status(page)).toHaveText("Ready");
+  await expect(title(page)).toHaveText("Translating your episode");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  const main = page.getByRole("main");
+  await expect(main.locator('[lang="he"][dir="rtl"]')).toHaveCount(4);
+  await expect(main).toContainText("אחזיר את כל הקסם");
+  await expect(page.getByRole("link", { name: "Request access" })).toHaveAttribute("href", /^mailto:/);
+  await expect(main).toContainText("dorelisha21@gmail.com");
+  await expect(page.getByRole("link", { name: /download/i })).toHaveCount(0);
+
+  await openDetails(page);
   await expect(page.getByRole("region", { name: "Corrections" }).getByRole("listitem")).toHaveCount(6);
   await expect(page.getByRole("region", { name: "New in the glossary" })).toContainText("Zora");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Play the demo again" }).click();
+  await expect(agent(page, "locate")).toContainText("Working");
 });
 
-test("shows the original run right away", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: /Black Clover S02E12/ }).click();
-  await page.waitForURL(/\/runs\//);
-  await expect(status(page)).toHaveText("Ready");
-  for (const summary of await page.locator("summary").all()) await summary.click();
-  await expect(page.getByText("17,796 out, 90.3 s")).toBeVisible();
-  await expect(page.getByRole("main")).not.toContainText(/\$|\b(cost|paid|price|cap)\b/i);
+test("shows one line at a time, or all of them with reduced motion", async ({ page }) => {
+  const visible = () => page.locator('main [lang="he"]').evaluateAll((lines) => lines.filter((line) => getComputedStyle(line).opacity === "1").length);
+  await page.goto(startedAgo(600_000));
+  await expect.poll(visible).toBe(1);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(visible).toBe(4);
+});
+
+test("keeps the numbers of the recorded run in the details", async ({ page }) => {
+  await page.goto(startedAgo(600_000));
+  await expect(page.getByRole("main")).not.toContainText(/token|\{"/);
+  await openDetails(page);
+  const details = page.getByRole("dialog");
+  for (const summary of await details.locator("summary").all()) await summary.click();
+  await expect(details.getByText("17,796 out, 90.3 s")).toBeVisible();
+  await expect(details).not.toContainText(/\$|\b(cost|paid|price|cap)\b/i);
 });
 
 test("fits a phone without scrolling sideways", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  for (const path of ["/", startedAgo(600_000)]) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/", startedAgo(10_000), startedAgo(600_000), "/nothing-here"]) {
     await page.goto(path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);

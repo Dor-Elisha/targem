@@ -1,59 +1,83 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f6f8f8;
-  --surface: #ffffff;
-  --line: #d3dcdd;
-  --ink: #142326;
-  --muted: #51656a;
-  --accent: #0b6170;
-  --on-accent: #ffffff;
-  --good: #1f6b3f;
-  --bad: #a3341c;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #0f1719;
-    --surface: #172225;
-    --line: #2c3c40;
-    --ink: #e8efef;
-    --muted: #9db0b4;
-    --accent: #74c7d6;
-    --on-accent: #06262c;
-    --good: #83cf9f;
-    --bad: #f0a08c;
-  }
+  --ink: #0c1a35;
+  --teal: #5fd9c6;
+  color-scheme: light;
 }
 
 @theme inline {
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-line: var(--line);
+  --color-canvas: #ffffff;
   --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
-  --color-good: var(--good);
-  --color-bad: var(--bad);
-  --font-sans: var(--font-plex), system-ui, sans-serif;
+  --color-muted: #465064;
+  --color-line: #dde2ea;
+  --color-field: #7c88a1;
+  --color-tint: #e9eef8;
+  --color-accent: #08695e;
+  --color-bad: #a3341c;
+  --color-teal: var(--teal);
+  --color-teal-deep: #12a594;
+  /* Text and rings on the navy band. */
+  --color-band-text: #cfd8e8;
+  --color-band-line: #35415a;
+  --color-trouble: #ff9c8a;
+  --font-sans: var(--font-latin), var(--font-hebrew), system-ui, sans-serif;
+  --font-subtitle: var(--font-hebrew), system-ui, sans-serif;
+  --animate-arrive: arrive 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-hover: hover 3.2s ease-in-out infinite;
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: scale(0.86);
+    }
+  }
+  @keyframes hover {
+    50% {
+      transform: translateY(-3%);
+    }
+  }
 }
 
 @layer base {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   body {
-    background: var(--canvas);
+    background: var(--color-canvas);
     color: var(--ink);
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   button,
-  summary {
+  summary,
+  select {
     cursor: pointer;
   }
 
+  ::selection {
+    background: var(--teal);
+    color: var(--ink);
+  }
+
+  input {
+    caret-color: var(--color-teal-deep);
+  }
+
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 3px solid var(--color-teal-deep);
     outline-offset: 2px;
   }
 }

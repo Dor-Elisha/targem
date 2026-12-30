@@ -1,40 +1,47 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { SeriesSuggestion } from "@/lib/series";
 import { EpisodeForm } from "./EpisodeForm";
 import { Poster } from "./Poster";
+import { Screen } from "./Screen";
 import { useSeasons } from "./use-seasons";
 
-type ChosenSeriesProps = { series: SeriesSuggestion; canTranslate: boolean; onChange: () => void };
+type ChosenSeriesProps = {
+  series: SeriesSuggestion;
+  canTranslate: boolean;
+  action?: ReactNode;
+  onChange: () => void;
+  children: ReactNode;
+};
 
-const linkButton = "min-h-11 px-2 text-accent underline underline-offset-4";
+const linkButton = "min-h-11 font-medium underline underline-offset-4";
 
-export function ChosenSeries({ series, canTranslate, onChange }: ChosenSeriesProps) {
+export function ChosenSeries({ series, canTranslate, action, onChange, children }: ChosenSeriesProps) {
   const { answer, hasFailed, retry } = useSeasons(series.imdb);
+  const note = (
+    <>
+      {series.year && <p>{series.year}</p>}
+      <button type="button" onClick={onChange} className={`mt-1 text-white ${linkButton}`}>
+        Choose another series
+      </button>
+    </>
+  );
   return (
-    <div className="mt-8">
-      <div className="flex items-center gap-4 rounded-md border border-line bg-surface p-3">
-        <Poster src={series.poster} />
-        <p className="min-w-0 break-words">
-          <span className="font-medium">{series.name}</span>
-          <span className="block text-sm text-muted">{series.year}</span>
-        </p>
-        <button type="button" onClick={onChange} className={`ms-auto ${linkButton}`}>
-          Change
-        </button>
-      </div>
+    <Screen title={series.name} picture={<Poster src={series.poster} size="large" />} note={note} action={action}>
       {answer && <EpisodeForm series={series} answer={answer} canTranslate={canTranslate} />}
-      <div role="status" className="text-muted">
-        {!answer && !hasFailed && <p className="mt-6">Loading seasons…</p>}
+      <div role="status" className="text-lg text-muted">
+        {!answer && !hasFailed && <p>Loading seasons…</p>}
         {hasFailed && (
-          <p className="mt-6">
-            The seasons could not be loaded.
-            <button type="button" onClick={retry} className={linkButton}>
+          <p>
+            The seasons could not be loaded.{" "}
+            <button type="button" onClick={retry} className={`text-accent ${linkButton}`}>
               Try again
             </button>
           </p>
         )}
       </div>
-    </div>
+      <div className="mt-9 sm:mt-11">{children}</div>
+    </Screen>
   );
 }

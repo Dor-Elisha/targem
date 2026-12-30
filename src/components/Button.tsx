@@ -1,10 +1,6 @@
 import type { ComponentProps } from "react";
+import { buttonLook, type ButtonLook } from "./button-look";
 
-export function Button(props: Omit<ComponentProps<"button">, "className">) {
-  return (
-    <button
-      {...props}
-      className="min-h-11 rounded-md bg-accent px-5 font-medium text-on-accent disabled:cursor-progress disabled:opacity-60"
-    />
-  );
+export function Button({ look, size, ...button }: Omit<ComponentProps<"button">, "className"> & ButtonLook) {
+  return <button {...button} className={`${buttonLook({ look, size })} disabled:cursor-not-allowed disabled:opacity-55`} />;
 }

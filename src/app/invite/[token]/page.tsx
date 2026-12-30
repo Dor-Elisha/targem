@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AcceptInvite } from "@/components/AcceptInvite";
 import { ContactLink } from "@/components/ContactLink";
+import { Screen } from "@/components/Screen";
 import { OWNER_FIRST_NAME, OWNER_NAME } from "@/lib/contact";
 import { countEpisodes } from "@/lib/invites";
 import { guests, settings } from "@/server/services";
@@ -13,23 +14,19 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   const guest = settings().access && (await guests().find(token));
   if (!guest) {
     return (
-      <>
-        <h1 className="text-3xl font-semibold">This link no longer works</h1>
-        <p className="mt-2 text-muted">
+      <Screen title="This link no longer works">
+        <p className="text-lg text-muted">
           For a new one, contact {OWNER_NAME} at <ContactLink />.
         </p>
-      </>
+      </Screen>
     );
   }
   return (
-    <>
-      <h1 className="text-3xl font-semibold">
-        {OWNER_FIRST_NAME} invited you to translate {countEpisodes(guest.episodes)}
-      </h1>
-      <p className="mt-2 text-muted">
+    <Screen title={`${OWNER_FIRST_NAME} invited you to translate ${countEpisodes(guest.episodes)}`}>
+      <p className="text-lg text-muted">
         Choose an episode of any series and get Hebrew subtitles, as a file or in Stremio. This browser will remember you.
       </p>
       <AcceptInvite token={token} />
-    </>
+    </Screen>
   );
 }

@@ -24,7 +24,6 @@ export function InviteForm() {
   return (
     <>
       <form
-        className="mt-8"
         onSubmit={(event) => {
           event.preventDefault();
           setCreated(null);
@@ -51,7 +50,7 @@ export function InviteForm() {
         <RequestError failure={failure} />
       </form>
       {created && (
-        <section aria-label="New link" className="mt-6 rounded-md border border-line bg-surface p-4">
+        <section aria-label="New link" className="mt-6 rounded-[10px] bg-tint p-5">
           <CopyField label={`Link for ${created.name}`} value={created.url} />
           <p className="mt-3 text-sm text-muted">Copy it now. It is not shown again, and anyone who has it can use these episodes.</p>
         </section>

@@ -38,7 +38,9 @@ export function ringOf(agent: Agent, progress: Progress, now: number, pace: numb
   const step = stepOf(progress, agent);
   if (step?.status === "done") return 1;
   if (!step?.startedAt || step.status === "waiting") return 0;
-  const since = (at: string) => (now - Date.parse(at)) * pace;
+  // Between a stop and the first event after it, time stands still.
+  const time = step.status === "stopped" && progress.lastAt ? Date.parse(progress.lastAt) : now;
+  const since = (at: string) => (time - Date.parse(at)) * pace;
   const { scenes } = progress;
   if (agent !== "translate" || !scenes) return estimate(since(step.startedAt), USUAL_MS[agent]);
   const current = estimate(since(scenes.at), USUAL_MS.translate / scenes.total);

@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Hebrew } from "next/font/google";
-import Link from "next/link";
+import { Heebo, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const plex = IBM_Plex_Sans_Hebrew({
-  variable: "--font-plex",
-  subsets: ["latin", "hebrew"],
-  weight: ["400", "500", "600"],
-});
+const latin = Schibsted_Grotesk({ variable: "--font-latin", subsets: ["latin"] });
+const hebrew = Heebo({ variable: "--font-hebrew", subsets: ["hebrew", "latin"] });
 
 export const metadata: Metadata = {
   title: { default: "Targem", template: "%s · Targem" },
@@ -16,15 +12,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={plex.variable}>
-      <body>
-        <header className="mx-auto max-w-3xl px-4 pt-6 sm:px-6">
-          <Link href="/" className="text-lg font-semibold text-accent">
-            Targem
-          </Link>
-        </header>
-        <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">{children}</main>
-      </body>
+    <html lang="en" className={`${latin.variable} ${hebrew.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

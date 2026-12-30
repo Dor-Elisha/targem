@@ -1,16 +1,14 @@
-import type { ReactNode } from "react";
 import { OWNER_NAME } from "@/lib/contact";
 import { ContactLink } from "./ContactLink";
 import { Panel } from "./Panel";
 
 /** Says why real translation is closed and whom to ask. The server refuses it too. */
-export function AccessPanel({ title, reason, children }: { title: string; reason: string; children?: ReactNode }) {
+export function AccessPanel({ title, reason }: { title: string; reason: string }) {
   return (
     <Panel title={title}>
-      <p className="mt-2 text-muted">
+      <p className="mt-2 text-muted sm:text-lg">
         {reason} For access, contact {OWNER_NAME} at <ContactLink />.
       </p>
-      {children}
     </Panel>
   );
 }

@@ -37,11 +37,11 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
   }
 
   return (
-    <div className="mt-8">
-      <label htmlFor={id} className="font-medium">
+    <div className="text-start">
+      <label htmlFor={id} className="sr-only">
         Series
       </label>
-      <div className="relative mt-2">
+      <div className="relative">
         <input
           id={id}
           role="combobox"
@@ -49,7 +49,7 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
           autoComplete="off"
           spellCheck={false}
           maxLength={100}
-          placeholder="Start typing a name"
+          placeholder="Search for a series"
           aria-autocomplete="list"
           aria-expanded={isListShown}
           aria-controls={`${id}-list`}
@@ -63,7 +63,7 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
           onFocus={() => setIsOpen(true)}
           onBlur={() => setIsOpen(false)}
           onKeyDown={onKeyDown}
-          className="min-h-11 w-full rounded-md border border-line bg-surface px-3"
+          className="min-h-14.5 w-full rounded-xl bg-canvas px-4.5 text-lg text-ink outline-teal placeholder:text-muted sm:min-h-18 sm:px-6 sm:text-[1.4rem]"
         />
         {isListShown && (
           <ul
@@ -73,7 +73,7 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
             // Keeps the focus in the field, so that a click is not lost to its blur.
             onPointerDown={(event) => event.preventDefault()}
             onMouseDown={(event) => event.preventDefault()}
-            className="absolute inset-x-0 top-full z-10 mt-1 max-h-96 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-lg"
+            className="absolute inset-x-0 top-full z-10 mt-2 max-h-96 overflow-y-auto rounded-xl border border-line bg-canvas py-1.5 text-ink shadow-[0_18px_40px_-12px_rgb(12_26_53/0.35)]"
           >
             {items.map((series, index) => (
               <li
@@ -83,19 +83,23 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
                 aria-selected={index === activeIndex}
                 onClick={() => onChoose(series)}
                 onPointerMove={() => setActive(index)}
-                className="flex cursor-pointer items-center gap-3 px-3 py-1.5 aria-selected:bg-canvas"
+                className="flex cursor-pointer items-center gap-4 px-3.5 py-2 text-lg aria-selected:bg-tint sm:px-5"
               >
                 <Poster src={series.poster} />
                 <span className="min-w-0 font-medium break-words">{series.name}</span>{" "}
-                <span className="ms-auto shrink-0 text-sm text-muted tabular-nums">{series.year}</span>
+                <span className="ms-auto shrink-0 text-base text-muted tabular-nums">{series.year}</span>
               </li>
             ))}
           </ul>
         )}
+        <div role="status" className="absolute inset-x-0 top-full z-10 mt-2">
+          {isOpen && message && (
+            <p className="rounded-xl border border-line bg-canvas px-4.5 py-4 text-lg text-muted shadow-[0_18px_40px_-12px_rgb(12_26_53/0.35)] sm:px-6">
+              {message}
+            </p>
+          )}
+        </div>
       </div>
-      <p role="status" className="mt-2 min-h-6 text-sm text-muted">
-        {isOpen && message}
-      </p>
     </div>
   );
 }

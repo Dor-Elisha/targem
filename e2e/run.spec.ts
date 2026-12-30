@@ -4,9 +4,11 @@ const search = (page: Page) => page.getByRole("combobox", { name: "Series" });
 const option = (page: Page, name: string) => page.getByRole("option", { name });
 const season = (page: Page) => page.getByLabel("Season");
 const episodes = (page: Page) => page.getByLabel("Episode");
-const translate = (page: Page) => page.getByRole("button", { name: "Translate" });
+const translate = (page: Page) => page.getByRole("button", { name: "Translate to Hebrew" });
 const money = /\$|\b(cost|paid|price|cap)\b/i;
-const status = (page: Page) => page.getByTestId("run-status");
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const details = (page: Page) => page.getByRole("dialog", { name: "Technical details" });
+const openDetails = (page: Page) => page.getByRole("button", { name: "Technical details" }).click();
 
 async function choose(page: Page, series = "Quiet Harbor") {
   await page.goto("/");
@@ -24,8 +26,12 @@ async function start(page: Page, episode: number) {
 
 test("translates an episode and explains what happened", async ({ page }) => {
   await start(page, 2);
-  await expect(status(page)).toHaveText("Ready");
-  await expect(page.getByRole("heading", { name: "Quiet Harbor S01E02" })).toBeVisible();
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Quiet Harbor, season 1, episode 2");
+  await expect(main).toContainText(/All \d+ lines are in Hebrew\./);
+  await expect(main).not.toContainText(/token|correction|uncertain|glossary|\{"/i);
+  await openDetails(page);
 
   const corrections = page.getByRole("region", { name: "Corrections" });
   await expect(corrections).toContainText("Mira is a woman");
@@ -36,15 +42,15 @@ test("translates an episode and explains what happened", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Uncertain lines" })).toContainText("לא ברור");
   await expect(page.getByRole("region", { name: "New in the glossary" })).toContainText("פעמון הגאות");
 
-  await page.getByText("Review", { exact: true }).click();
+  await details(page).getByText("Review", { exact: true }).click();
   await expect(page.getByText("Round 1: 1 problem")).toBeVisible();
   await expect(page.getByText("Round 2: no problems")).toBeVisible();
 
   for (const summary of await page.locator("summary").all()) await summary.click();
-  await expect(page.getByRole("main")).not.toContainText(money);
+  await expect(details(page)).not.toContainText(money);
 
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Quiet Harbor S01E02/ })).toContainText("Ready");
+  await expect(page.getByRole("link", { name: /Quiet Harbor, season 1, episode 2/ })).toContainText("Ready");
   await expect(page.getByRole("main")).not.toContainText(money);
 });
 
@@ -69,14 +75,14 @@ test("offers the seasons and episodes that exist", async ({ page }) => {
   await expect(episodes(page).getByRole("option")).toHaveCount(8);
   await expect(episodes(page)).toHaveValue("1");
 
-  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("button", { name: "Choose another series" }).click();
   await expect(search(page)).toBeFocused();
   await expect(search(page)).toHaveValue("");
 });
 
 test("marks an episode that is already translated", async ({ page }) => {
   await start(page, 1);
-  await expect(status(page)).toHaveText("Ready");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
   await choose(page);
   await expect(episodes(page).getByRole("option", { name: /^1\b.*Already translated/ })).toHaveCount(1);
   await expect(episodes(page)).not.toHaveValue("1");
@@ -90,24 +96,27 @@ test("marks an episode that is already translated", async ({ page }) => {
 
 test("only offers a file on a private computer, not an addon", async ({ page }) => {
   await start(page, 9);
-  await expect(status(page)).toHaveText("Ready");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
   await expect(page.getByRole("link", { name: "Download subtitles" })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(/stremio|addon|upload/i);
 });
 
 test("says which language an episode without English was translated from", async ({ page }) => {
   await start(page, 11);
-  await expect(status(page)).toHaveText("Ready");
-  const report = page.getByRole("main");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  await openDetails(page);
+  const report = details(page);
   await expect(report).toContainText("There were no usable English subtitles, so this was translated from Spanish.");
   await expect(report).toContainText("Timing comes from the Spanish file and was not checked against your video.");
 });
 
 test("stops with the agent's explanation, and can be resumed", async ({ page }) => {
   await start(page, 12);
-  await expect(status(page)).toHaveText("Stopped");
-  await expect(page.getByText("Episode 12 has no subtitles yet.").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expect(title(page)).toHaveText("The translation stopped");
+  await expect(page.getByRole("main").getByText("Episode 12 has no subtitles yet.")).toBeVisible();
+  // The first agent stopped, so there is nothing finished to speak of.
+  await expect(page.getByRole("main")).not.toContainText("finished steps");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText(money);
 });
 
@@ -117,13 +126,13 @@ test("says when an episode was translated in the meantime, without calling the m
   await episodes(other).selectOption("3");
 
   await start(page, 3);
-  await expect(status(page)).toHaveText("Ready");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
   await translate(other).click();
   await other.waitForURL(/\/runs\//);
-  await expect(status(other)).toHaveText("Already translated");
+  await expect(title(other)).toHaveText("Already translated");
   await expect(other.getByText("Quiet Harbor S01E03 is already translated.")).toBeVisible();
   await expect(other.getByTestId("model-call")).toHaveCount(0);
-  await expect(other.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await expect(other.getByRole("button", { name: "Continue" })).toHaveCount(0);
 });
 
 test("shows every event once after a reload, and refuses a second run", async ({ page }) => {
@@ -132,17 +141,19 @@ test("shows every event once after a reload, and refuses a second run", async ({
   await episodes(second).selectOption("5");
 
   await start(page, 4);
-  await expect(status(page)).toHaveText("Running");
+  await expect(title(page)).toHaveText("Translating your episode");
   await translate(second).click();
   await expect(second.getByRole("link", { name: "Open the active run" })).toBeVisible();
 
   await page.reload();
-  await expect(status(page)).toHaveText("Ready");
-  await page.getByText("Locate", { exact: true }).click();
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  await openDetails(page);
+  await details(page).getByText("Locate", { exact: true }).click();
   const calls = page.getByTestId("step-locate").getByTestId("model-call");
   await expect(calls).toHaveCount(4);
   await page.reload();
-  await page.getByText("Locate", { exact: true }).click();
+  await openDetails(page);
+  await details(page).getByText("Locate", { exact: true }).click();
   await expect(calls).toHaveCount(4);
 });
 
@@ -166,23 +177,49 @@ test("works with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/runs\//);
-  await expect(status(page)).toHaveText("Ready");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  await page.getByRole("button", { name: "Technical details" }).focus();
+  await page.keyboard.press("Enter");
   await page.getByTestId("step-locate").locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("step-locate").getByTestId("model-call").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Technical details" })).toBeFocused();
 });
 
 test("fits a phone without scrolling sideways", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
+  await page.setViewportSize({ width: 390, height: 844 });
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await choose(page);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await start(page, 7);
-  await expect(status(page)).toHaveText("Ready");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await openDetails(page);
   for (const summary of await page.locator("summary").all()) await summary.click();
+  expect(await details(page).evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(0);
   expect(await overflow()).toBeLessThanOrEqual(0);
   await page.goto("/");
   expect(await overflow()).toBeLessThanOrEqual(0);
+});
+
+test("keeps the band in place from page to page, also for a long name without a poster", async ({ page }) => {
+  const name = "The Remarkably Long and Winding Chronicle of the Lighthouse Keepers of Quiet Harbor Island";
+  await page.route("**/api/series?*", (route) => route.fulfill({ json: [{ imdb: "tt0000001", name, year: "2024", poster: null }] }));
+  const heights = () => page.locator("[data-band]").evaluateAll((parts) => parts.reduce((sum, part) => sum + part.clientHeight, 0));
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const home = await heights();
+    await search(page).fill("remark");
+    await option(page, name).click();
+    await expect(title(page)).toHaveText(name);
+    await expect(season(page)).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    if (width > 1000) expect(await heights()).toBe(home);
+  }
 });
 
 test("refuses requests that do not come from the app", async ({ request }) => {

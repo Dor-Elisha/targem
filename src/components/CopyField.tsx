@@ -14,7 +14,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
       <button
         type="button"
         onClick={() => navigator.clipboard.writeText(value).then(() => setCopied(value), () => setCopied(null))}
-        className="min-h-11 shrink-0 rounded-md border border-line bg-surface px-4 font-medium text-accent"
+        className="min-h-14 shrink-0 rounded-[10px] border-[1.5px] border-ink px-5 font-semibold hover:bg-tint"
       >
         <span role="status">{copied === value ? "Copied" : "Copy"}</span>
       </button>

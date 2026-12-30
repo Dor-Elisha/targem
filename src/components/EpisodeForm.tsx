@@ -31,19 +31,18 @@ export function EpisodeForm({ series, answer, canTranslate }: EpisodeFormProps) 
   const [episode, setEpisode] = useState(() => firstUseful(season)?.episode);
   const { send, isPending, failure } = useSend<{ id: string }>(({ id }) => router.push(`/runs/${id}`));
 
-  if (!season) return <p className="mt-6 text-muted">No episodes have aired yet.</p>;
+  if (!season) return <p className="text-lg text-muted">No episodes have aired yet.</p>;
   const target = { imdb: series.imdb, season: season.season, episode: episode ?? 0 };
   const isFinished = season.episodes.some((option) => option.episode === episode && option.blockedBy === "finished");
 
   return (
     <form
-      className="mt-6"
       onSubmit={(event) => {
         event.preventDefault();
         void send("/api/runs", { title: series.name, target });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+      <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
         <SelectField
           label="Season"
           autoFocus
@@ -76,14 +75,14 @@ export function EpisodeForm({ series, answer, canTranslate }: EpisodeFormProps) 
       {!isLibraryChecked && (
         <p className="mt-3 text-sm text-muted">Could not check which episodes are already translated.</p>
       )}
-      <div className="mt-5">
+      <div className="mt-6">
         {isFinished ? (
-          <ButtonLink href={subtitlePath(target)} download>
+          <ButtonLink href={subtitlePath(target)} download size="big">
             Download subtitles
           </ButtonLink>
         ) : (
-          <Button type="submit" disabled={isPending || episode === undefined || !canTranslate}>
-            Translate
+          <Button type="submit" size="big" disabled={isPending || episode === undefined || !canTranslate}>
+            Translate to Hebrew
           </Button>
         )}
       </div>

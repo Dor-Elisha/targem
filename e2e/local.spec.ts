@@ -21,7 +21,7 @@ test("explains how to add a key, without a demo or anyone to ask", async ({ page
   await page.getByRole("combobox", { name: "Series" }).fill("quiet");
   await page.getByRole("option", { name: "Quiet Harbor" }).click();
   await expect(page.getByLabel("Episode")).toHaveValue("1");
-  await expect(page.getByRole("button", { name: "Translate" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Translate to Hebrew" })).toBeDisabled();
 });
 
 test("names the missing setting when a run is asked for anyway", async ({ request }) => {

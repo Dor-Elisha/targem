@@ -1,9 +1,10 @@
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { CONTACT_EMAIL, CONTACT_LINK } from "@/lib/contact";
 
-export function ContactLink() {
+/** Opens a mail to the owner. Shows the address unless there are other words for it. */
+export function ContactLink({ children = CONTACT_EMAIL }: { children?: string }) {
   return (
-    <a href={`mailto:${CONTACT_EMAIL}?subject=Targem`} className="break-words text-accent underline underline-offset-4">
-      {CONTACT_EMAIL}
+    <a href={CONTACT_LINK} className="font-medium break-words text-accent underline underline-offset-4">
+      {children}
     </a>
   );
 }

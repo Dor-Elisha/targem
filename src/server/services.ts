@@ -3,6 +3,7 @@ import path from "node:path";
 import { cookies, headers } from "next/headers";
 import type { Episode } from "@/engine/episode";
 import type { EngineDeps, Library, LibraryEntry } from "@/engine/ports";
+import { posterOf } from "@/lib/poster";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import { RUN_CAP_USD } from "@/engine/budget";
 import { StremioAddon } from "@/providers/addon";
@@ -60,7 +61,7 @@ const DATA = path.join(process.cwd(), "data");
 /** Has no model, library or keys, so nothing can be translated or saved. The search is real, since it is free. */
 function createDemo(): Services {
   const { title, target } = recording.run;
-  const poster = `https://images.metahub.space/poster/small/${target.imdb}/img`;
+  const poster = posterOf(target.imdb);
   return {
     runs: new ReplayRuns(recording),
     catalog: new StremioSource(),

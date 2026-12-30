@@ -1,9 +1,10 @@
 import { useId, type ReactNode } from "react";
 
+/** A titled part of a page. */
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="mt-12 rounded-md border border-line bg-surface p-4 sm:p-5">
+    <section aria-labelledby={id}>
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>

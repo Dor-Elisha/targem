@@ -14,7 +14,7 @@ export function AcceptInvite({ token }: { token: string }) {
   });
   return (
     <div className="mt-6">
-      <Button type="button" disabled={isPending} onClick={() => void send("/api/invite", { token })}>
+      <Button type="button" size="big" disabled={isPending} onClick={() => void send("/api/invite", { token })}>
         Start
       </Button>
       <RequestError failure={failure} />

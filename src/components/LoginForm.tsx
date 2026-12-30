@@ -13,7 +13,7 @@ export function LoginForm() {
   const { send, isPending, failure } = useSend(() => router.refresh());
   return (
     <form
-      className="mt-8 max-w-sm"
+      className="max-w-sm"
       onSubmit={(event) => {
         event.preventDefault();
         void send("/api/admin/session", { password });

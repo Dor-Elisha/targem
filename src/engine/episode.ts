@@ -11,3 +11,6 @@ export function episodeName({ title, target }: Episode): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${title} S${pad(target.season)}E${pad(target.episode)}`;
 }
+
+/** The same in words, for example "Quiet Harbor, season 1, episode 2". */
+export const episodeInWords = ({ title, target }: Episode): string => `${title}, season ${target.season}, episode ${target.episode}`;

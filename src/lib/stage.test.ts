@@ -65,6 +65,11 @@ describe("the ring", () => {
     expect(ringOf("analyze", working, START - HOUR, 1)).toBe(0);
   });
 
+  it("stands still after the agent stopped", () => {
+    const progress = readProgress([started("analyze"), event({ type: "stopped", reason: "provider_error", message: "" }, 20)]);
+    expect(ringOf("analyze", progress, START + HOUR, 1)).toBe(ringOf("analyze", working, START + 20_000, 1));
+  });
+
   it("follows the finished scenes of Translate", () => {
     const events = [started("translate"), scene(0), scene(5)];
     const ring = (now: number) => ringOf("translate", readProgress(events), now, 1);
