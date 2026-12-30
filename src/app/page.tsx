@@ -7,6 +7,7 @@ import { KeyPanel } from "@/components/KeyPanel";
 import { RunList } from "@/components/RunList";
 import { StartScreen } from "@/components/StartScreen";
 import { countEpisodes } from "@/lib/invites";
+import { commandFor } from "@/server/command-line";
 import { COMPANIES } from "@/server/model-choice";
 import { currentViewer, servicesFor, settings } from "@/server/services";
 import { isKeyMissing, modelFor } from "@/server/settings";
@@ -37,7 +38,7 @@ export default async function HomePage() {
       {viewer.kind === "visitor" && viewer.hadInvite && (
         <AccessPanel title="Your invite no longer works" reason="You are back in the demo." />
       )}
-      {needsKey && <KeyPanel companies={Object.values(COMPANIES)} />}
+      {needsKey && <KeyPanel companies={Object.values(COMPANIES)} command={`${commandFor(process.cwd(), process.platform)} open settings`} />}
       {demo ? <DemoOffer {...demo} /> : <RunList runs={await runs.list()} />}
       {viewer.kind === "visitor" && !viewer.hadInvite && (
         <p className="text-muted sm:text-lg">

@@ -2,13 +2,18 @@ import OpenAI from "openai";
 import { toResponseInputItems } from "openai/lib/responses/ResponseInputItems";
 import type { Finish, ModelClient, ModelMessage, ModelReply, ModelRequest, TokenUsage } from "@/engine/model";
 import type { AgentName } from "@/engine/types";
-import { failure, type Company, type FailureCause } from "./failure";
+import { failure, type ProviderCompany, type FailureCause } from "./failure";
 import { jsonSchemaOf, parseArguments } from "./json-schema";
 
 type Response = OpenAI.Responses.Response;
 type InputItem = OpenAI.Responses.ResponseInputItem;
 
-export const OPENAI = { name: "OpenAI", keyName: "OPENAI_API_KEY", model: "gpt-6.2-sol" } as const satisfies Company & { model: string };
+export const OPENAI = {
+  name: "OpenAI",
+  keyName: "OPENAI_API_KEY",
+  keyPage: "https://platform.openai.com/api-keys",
+  model: "gpt-6.2-sol",
+} as const satisfies ProviderCompany;
 
 /** Reasoning counts as output, so a small limit could end an answer before its first word. */
 const MIN_OUTPUT_TOKENS = 32_000;

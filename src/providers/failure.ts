@@ -3,6 +3,8 @@ import type { TokenUsage } from "@/engine/model";
 
 /** A company whose API can run the agents, as named in messages to the person using the app. */
 export type Company = { name: string; keyName: string };
+/** With the page where a person makes a key, and the model used by default. */
+export type ProviderCompany = Company & { keyPage: string; model: string };
 
 /**
  * What went wrong with a call, without anything the API wrote, because its messages may repeat the key.

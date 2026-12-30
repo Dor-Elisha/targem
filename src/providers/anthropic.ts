@@ -3,13 +3,14 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import type { Finish, ModelClient, ModelMessage, ModelReply, ModelRequest, Prices, TextPart, TokenUsage } from "@/engine/model";
 import type { AgentName } from "@/engine/types";
-import { failure, type Company, type FailureCause } from "./failure";
+import { failure, type ProviderCompany, type FailureCause } from "./failure";
 
 export const ANTHROPIC = {
   name: "Anthropic",
   keyName: "ANTHROPIC_API_KEY",
+  keyPage: "https://platform.claude.com/settings/keys",
   model: "claude-sonnet-5-6",
-} as const satisfies Company & { model: string };
+} as const satisfies ProviderCompany;
 
 const SONNET_PRICES: Prices = { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 };
 

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeFailure } from "./failure";
 import { installCommands } from "./install";
 import { openCommands } from "./open";
-import { commandFor, realSystem, type Page, type System } from "./system";
+import { commandFor } from "@/server/command-line";
+import { realSystem, type Page, type System } from "./system";
 import type { Tools } from "./tools";
 
 let folder: string;

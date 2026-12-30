@@ -15,7 +15,15 @@ test("explains how to add a key, without a demo or anyone to ask", async ({ page
   );
   await page.goto("/");
   const panel = page.getByRole("region", { name: "Add your API key to translate" });
-  for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"]) await expect(panel).toContainText(name);
+  await expect(panel.getByRole("heading", { level: 3 })).toHaveText(["Get a key", "Give it to Targem", "Refresh this page"]);
+  for (const [name, address] of [
+    ["Anthropic", "https://platform.claude.com/settings/keys"],
+    ["OpenAI", "https://platform.openai.com/api-keys"],
+    ["Gemini", "https://aistudio.google.com/apikey"],
+  ] as const) {
+    await expect(panel.getByRole("link", { name })).toHaveAttribute("href", address);
+  }
+  await expect(panel.getByLabel("Line to paste")).toHaveValue(/^npm --prefix .+ run --silent agent -- open settings$/);
   await expect(page.getByRole("main")).not.toContainText(/demo|contact|invite|stremio/i);
 
   await page.getByRole("combobox", { name: "Series" }).fill("quiet");

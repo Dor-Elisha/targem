@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { commandFor } from "./system";
+import { commandFor } from "@/server/command-line";
 
 const folder = mkdtempSync(path.join(tmpdir(), "targem-main-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));

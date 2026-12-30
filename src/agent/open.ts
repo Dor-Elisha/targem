@@ -2,8 +2,9 @@ import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "@/providers/stored-json";
+import { quote } from "@/server/command-line";
 import { COMPANIES } from "@/server/model-choice";
-import { quote, type Page, type System } from "./system";
+import type { Page, System } from "./system";
 import { Explained, type Command } from "./tools";
 
 const ADDRESS = "http://127.0.0.1:3200";
@@ -110,7 +111,7 @@ class Opener {
       : system.platform === "win32" ? system.show("notepad.exe", [file])
       : this.show(file));
     const where = isOpen ? "The settings are open in a text editor." : `Ask the person to open this file: ${file}`;
-    return `${where} The key goes right after the = of its company, and then the file is saved. Do not read this file, and never ask for the key here.`;
+    return `${where} The key goes right after the = of its company, and then the file is saved. For an agent: do not read this file, and never ask for the key in the conversation.`;
   }
 
   private get processFile(): string {

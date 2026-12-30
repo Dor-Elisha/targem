@@ -3,6 +3,7 @@ import path from "node:path";
 import { StremioSource } from "@/providers/catalog";
 import { createDemoDeps } from "@/providers/demo";
 import { FileLibrary } from "@/providers/file-library";
+import { commandFor } from "@/server/command-line";
 import { inFiles } from "@/server/local";
 import { chooseModel } from "@/server/model-choice";
 import { Downloads } from "@/terminal/downloads";
@@ -11,7 +12,7 @@ import { runCommand } from "./commands";
 import { describeFailure } from "./failure";
 import { installCommands } from "./install";
 import { openCommands } from "./open";
-import { commandFor, realSystem } from "./system";
+import { realSystem } from "./system";
 
 const project = path.join(import.meta.dirname, "../..");
 
