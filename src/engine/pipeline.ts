@@ -142,10 +142,14 @@ class EpisodeRun {
 
   private async translate(input: TranslationInput) {
     const done: TranslatedCue[][] = [];
+    const total = input.analysis.scenes.length;
     for (const scene of input.analysis.scenes.keys()) {
-      const lines = await this.once(`scene-${scene + 1}`, sceneCheckpoint, () =>
-        translateScene(this.ctx, input, scene, done),
-      );
+      const lines = await this.once(`scene-${scene + 1}`, sceneCheckpoint, async () => {
+        if (scene === 0) this.emit({ type: "scene", done: 0, total });
+        const lines = await translateScene(this.ctx, input, scene, done);
+        this.emit({ type: "scene", done: scene + 1, total });
+        return lines;
+      });
       done.push(lines);
     }
     return { value: done.flat(), summary: count(done.length, "scene") };

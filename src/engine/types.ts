@@ -40,6 +40,8 @@ export type RunEventBody =
       stopReason: string;
     }
   | { type: "tool_call"; agent: AgentName; tool: string; input: unknown; result: string; isError: boolean }
+  /** Scenes of the episode that are translated so far. Starts with none, so the total is known early. */
+  | { type: "scene"; done: number; total: number }
   | { type: "review"; round: number; issues: ReviewIssue[] }
   | { type: "fix"; cue: number; before: string[]; after: string[] }
   | { type: "stopped"; reason: StopReason; message: string }

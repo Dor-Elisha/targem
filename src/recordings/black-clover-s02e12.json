@@ -278,6 +278,12 @@
       "at": "2026-12-28T20:47:25.431Z"
     },
     {
+      "type": "scene",
+      "done": 0,
+      "total": 8,
+      "at": "2026-12-28T20:47:25.431Z"
+    },
+    {
       "type": "model_call",
       "agent": "translate",
       "inputTokens": 8643,
@@ -286,6 +292,12 @@
       "costUsd": 0.046038,
       "ms": 14810,
       "stopReason": "end_turn",
+      "at": "2026-12-28T20:47:40.246Z"
+    },
+    {
+      "type": "scene",
+      "done": 1,
+      "total": 8,
       "at": "2026-12-28T20:47:40.246Z"
     },
     {
@@ -300,6 +312,12 @@
       "at": "2026-12-28T20:47:49.556Z"
     },
     {
+      "type": "scene",
+      "done": 2,
+      "total": 8,
+      "at": "2026-12-28T20:47:49.556Z"
+    },
+    {
       "type": "model_call",
       "agent": "translate",
       "inputTokens": 1092,
@@ -308,6 +326,12 @@
       "costUsd": 0.027698900000000002,
       "ms": 14523,
       "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:04.081Z"
+    },
+    {
+      "type": "scene",
+      "done": 3,
+      "total": 8,
       "at": "2026-12-28T20:48:04.081Z"
     },
     {
@@ -322,6 +346,12 @@
       "at": "2026-12-28T20:48:14.135Z"
     },
     {
+      "type": "scene",
+      "done": 4,
+      "total": 8,
+      "at": "2026-12-28T20:48:14.135Z"
+    },
+    {
       "type": "model_call",
       "agent": "translate",
       "inputTokens": 866,
@@ -330,6 +360,12 @@
       "costUsd": 0.0178293,
       "ms": 9722,
       "stopReason": "end_turn",
+      "at": "2026-12-28T20:48:23.861Z"
+    },
+    {
+      "type": "scene",
+      "done": 5,
+      "total": 8,
       "at": "2026-12-28T20:48:23.861Z"
     },
     {
@@ -344,6 +380,12 @@
       "at": "2026-12-28T20:48:40.695Z"
     },
     {
+      "type": "scene",
+      "done": 6,
+      "total": 8,
+      "at": "2026-12-28T20:48:40.695Z"
+    },
+    {
       "type": "model_call",
       "agent": "translate",
       "inputTokens": 1157,
@@ -355,6 +397,12 @@
       "at": "2026-12-28T20:48:50.278Z"
     },
     {
+      "type": "scene",
+      "done": 7,
+      "total": 8,
+      "at": "2026-12-28T20:48:50.278Z"
+    },
+    {
       "type": "model_call",
       "agent": "translate",
       "inputTokens": 1185,
@@ -363,6 +411,12 @@
       "costUsd": 0.0284891,
       "ms": 14935,
       "stopReason": "end_turn",
+      "at": "2026-12-28T20:49:05.216Z"
+    },
+    {
+      "type": "scene",
+      "done": 8,
+      "total": 8,
       "at": "2026-12-28T20:49:05.216Z"
     },
     {

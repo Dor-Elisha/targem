@@ -58,3 +58,16 @@ it("explains each correction with the problem that led to it", () => {
     { cue: 9, kind: "file rules", reason: null, before: ["ג"], after: ["ד"] },
   ]);
 });
+
+it("counts finished scenes, also when one is reported again after a resume", () => {
+  const scene = (done: number): RunEventBody => ({ type: "scene", done, total: 8 });
+  expect(readProgress([]).scenes).toBeNull();
+  expect(readProgress(events(scene(0), scene(1), scene(2), scene(0), scene(2))).scenes).toEqual({ done: 2, total: 8, at });
+});
+
+it("knows when a step last started and when anything last happened", () => {
+  const start = (time: string): RunEvent => ({ type: "step", step: "locate", status: "started", at: time });
+  const later = "2026-01-01T00:05:00.000Z";
+  expect(readProgress([])).toMatchObject({ lastAt: null, steps: [{ startedAt: null }, {}, {}, {}, {}, {}] });
+  expect(readProgress([start(at), start(later)])).toMatchObject({ lastAt: later, steps: [{ startedAt: later }, {}, {}, {}, {}, {}] });
+});

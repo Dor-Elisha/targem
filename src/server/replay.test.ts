@@ -94,3 +94,10 @@ it("quotes only a few lines of each subtitle file", () => {
   expect(quotes).toHaveLength(3);
   for (const quote of quotes) expect(quote?.split("\n")).toHaveLength(4);
 });
+
+it("reports every scene while Translate works", () => {
+  const isTranslate = (status: string) => events.findIndex((e) => e.type === "step" && e.step === "translate" && e.status === status);
+  const scenes = events.slice(isTranslate("started"), isTranslate("done")).flatMap((e) => (e.type === "scene" ? [e] : []));
+  expect(scenes.map(({ done, total }) => [done, total])).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].map((done) => [done, 8]));
+  expect(events.filter((e) => e.type === "scene")).toHaveLength(9);
+});

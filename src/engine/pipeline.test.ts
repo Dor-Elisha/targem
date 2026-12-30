@@ -126,6 +126,12 @@ it("translates, uploads once, verifies and learns the new terms", async () => {
   expect(events.at(-1)).toMatchObject({ type: "finished" });
 });
 
+it("reports each finished scene once", async () => {
+  const { events } = await run((await create()).id, everything());
+  const scenes = events.flatMap((e) => (e.type === "scene" ? [[e.done, e.total]] : []));
+  expect(scenes).toEqual([[0, 2], [1, 2], [2, 2]]);
+});
+
 it("leaves a file on this computer when the library is a folder", async () => {
   const files = new FileLibrary(await mkdtemp(path.join(tmpdir(), "targem-")));
   const deps = { source: subtitles, library: files, runs, glossaries, wait: async () => undefined };
