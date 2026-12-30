@@ -1,5 +1,9 @@
 # Targem
 
+[![CI](https://github.com/Dor-Elisha/targem/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dor-Elisha/targem/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Node.js 22 or newer](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org)
+
 **Targem makes Hebrew subtitles for TV series and anime.** You name an episode. Targem finds its existing subtitles, usually in English, translates them to natural Hebrew with AI, checks the result and gives you a subtitle file (`.srt`) for your video player.
 
 It is free and open source, and runs on your own computer. *Targem* (תרגם) is Hebrew for "translate". To see it work without installing anything, open the [online demo](https://targem.dorelisha.dev), which replays a real translation.
@@ -7,6 +11,17 @@ It is free and open source, and runs on your own computer. *Targem* (תרגם) i
 ![An episode being translated: Locate and Analyze are done, and Translate is writing the Hebrew scene by scene](docs/run.png)
 
 **Why not translate line by line?** Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
+
+## Contents
+
+- [Three ways to use it](#three-ways-to-use-it)
+- [Start with an AI agent](#start-with-an-ai-agent)
+- [Common questions](#common-questions)
+- [Run it yourself](#run-it-yourself)
+- [How it works](#how-it-works)
+- [Development](#development)
+- [Limits](#limits)
+- [License](#license)
 
 ## Three ways to use it
 
@@ -103,36 +118,6 @@ The app uses the company whose key it finds, in the order of the table. With sev
 
 You pay that company for what you use, and the app sets no limit. The dialogue is sent to it for translation. Google also has a free tier, with lower rate limits, and uses what is sent there to improve its products. The finished files are not uploaded anywhere. The app answers only on your own computer.
 
-### How an agent translates
-
-An agent that translates by itself uses `npm run agent`. The commands find a file, show it in parts, check the Hebrew and save it, and the agent only reads and writes text. It cannot change the timing, and an episode with a missing line is not saved. The work is kept in `data/agent`, so "continue" is enough in a new conversation. The quality depends on the agent, and the evals do not measure it.
-
-The work of a finished episode stays there too, so the agent can correct one line without translating the rest again.
-
-With your permission the agent also installs a small skill, one file that tells it where Targem is. It changes no permissions, unless you add `--without-asking`, which lets Claude Code run Targem's own commands without a question for each. `npm run agent -- uninstall` removes it.
-
-## Put it online
-
-Online, the owner pays, so everyone sees a demo: it replays a real translation of one episode, Black Clover S02E12, from its stored event log. The run took over four minutes and is played in about 40 seconds with the same proportions. Nothing is sent to a model or uploaded. `TARGEM_DEMO=1` shows the same demo on your computer.
-
-Real translation takes an invite: the owner opens `/admin`, enters a name and a number of episodes, and sends the link that appears. The guest's browser remembers the invite, and the owner can revoke it at any time. When a run ends, the guest can download the file or add the addon to Stremio.
-
-Finished files go to a private Stremio addon, which has to offer these routes:
-
-| Route | Purpose |
-|---|---|
-| `POST /api/list` | Which episodes are already uploaded |
-| `POST /api/upload` | Store a Hebrew file |
-| `GET /file/<version>/<imdb>/<season>/<episode>.srt` | Read a file back |
-
-The app is built for Vercel, where a request may last five minutes at most:
-
-1. Import the repository as a project, and connect an Upstash Redis database to it.
-2. Add the settings from [`.env.example`](.env.example) to the production environment. A public address always uses Anthropic, because the cost cap needs known prices. Use a separate key with a monthly limit.
-3. Deploy, open `/admin` and create a link.
-
-If the key, the password or the address of the site is missing, the app shows only the demo.
-
 ## How it works
 
 ```mermaid
@@ -142,54 +127,21 @@ flowchart LR
     Review --> Check --> Save
 ```
 
-| Step | Who does it | What it does |
-|---|---|---|
-| Locate | Agent with tools | Finds a file that belongs to the chosen episode: English, or else the original language or the most complete file |
-| Analyze | Model call | Reads the whole episode: scenes, speakers, gender, new names, wrong English |
-| Translate | Model calls | Translates scene by scene, with the analysis and all earlier Hebrew |
-| Review | Model calls | Reads the Hebrew as a viewer, then checks it against the analysis |
-| Check | Code | Verifies lines, characters and timing before anything is saved |
-| Save | Code | Stores the file, reads the copy back, compares it and updates the glossary |
+Four agents share the work: one finds the right file, one reads the whole episode, one translates it scene by scene, and one reviews the Hebrew and sends problems back. Code does the rest: it checks lines and timing, saves the file and remembers names for the next episode.
 
-**Only one agent chooses its own actions.** Finding the right file needs judgment: the catalog and the subtitle library can disagree about season numbers, and a file may belong to another episode. The other steps always happen in the same order, so code decides when they run. That keeps the cost predictable and lets each step be tested alone. The agent loop is written here, in [`tool-agent.ts`](src/engine/tool-agent.ts), without an agent framework.
+- **Only the agent that searches chooses its own actions.** The other steps have a fixed order, so the cost is predictable and each step is tested alone.
+- **Works with Anthropic, OpenAI and Google** through one small adapter each, without an agent framework.
+- **Answers are checked, not trusted.** Every line must be translated exactly once, and subtitles are treated as untrusted text.
+- **Interrupted work continues.** Finished steps are saved and never paid for twice.
+- **Quality is measured** on 33 dialogues written for this project.
 
-**The engine does not know which company it talks to.** Agents use a small message format of their own ([`model.ts`](src/engine/model.ts)), and one adapter for each company translates it to the official SDK. All three adapters pass [the same tests](src/providers/models.test.ts). Reasoning that a model sends back is returned to it unchanged, and OpenAI and Google are asked not to store the conversation.
+[How it works](docs/how-it-works.md) explains each decision, and [Put it online](docs/deploy.md) explains the demo, invites and your own deployment.
 
-**Answers are checked, not trusted.** The agent can only choose a file it has listed and inspected. Each translation must cover every line exactly once. When an answer fails a check, the model is told what is wrong and gets one more try.
-
-**Nothing is translated twice.** Finished episodes are marked in the list and can only be downloaded. A run checks again before its first model call, and once more just before saving.
-
-**The demo stores nothing.** The id of a replay holds the moment it started, and the page follows from the clock ([`replay.ts`](src/server/replay.ts)). Visitors never share a run, and a reload continues at the right place. In this mode the server creates no model client and no library, so the lock is not only a disabled button.
-
-**Subtitles are untrusted text.** Strangers write them, so they are marked as data in every prompt. The agent that searches has read-only tools, and only code can save a file.
-
-**Online, cost has a limit.** Before each call, the worst possible price is compared with what is left of the cap. The cap is $3 for a run ([`budget.ts`](src/engine/budget.ts)). A run that reaches it stops, and resuming allows the same amount again. What each call cost is kept in the run's event log, when the prices of the model are known. An answer that breaks off midway is counted at its highest possible price.
-
-**Interrupted runs continue.** Every finished step, scene and review round is saved. Resuming never pays for them again, and a run recognises its own file.
-
-**A run is a series of short slices.** Each slice does one piece of work, such as one scene, and saves it. On a computer the slices follow one another in the same process. Online each one is a step of a [workflow](src/workflows/translate.ts), which goes on in a new request when time runs short. The engine does not know the difference. Episodes with more than 200 lines are also analyzed in parts, so that no single answer takes too long.
-
-**Access is decided on the server.** An invite link holds a random token, and only its hash is stored. A guest sees only their own runs. An episode is counted once, when its subtitles were found, so a failed search is free. The number of runs a guest may start in a day is limited too. Places are taken atomically: a person has one active run, and a series is translated by one run at a time, because its glossary is shared.
-
-**A glossary grows with the series.** New names and terms are added after a verified save and marked as not approved. An existing entry never changes by itself; disagreements appear in the run report.
-
-## Quality
-
-`evals/cases` holds 33 short dialogues written for this project, each aimed at one difficulty: gender of the speaker or the listener, groups, names that look like words, glossary terms, wrong English, split sentences, unknown gender and series made in English. The score is computed in code from required and forbidden Hebrew forms. A model also grades how natural the text sounds; that grade is reported separately.
-
-```bash
-npm run eval                                          # shows the number of cases and the cost cap
-npm run eval -- --label new-prompt --yes              # runs them on the paid API
-npm run eval -- --label no-review --no-review --yes   # the same, without the review step
-npm run eval -- --label new-prompt --compare no-review
-npm run eval -- --label openai --provider openai --yes  # with another company, without a cost cap
-```
-
-## Code
+## Development
 
 ```text
 src/engine/      Agents, prompts, pipeline and file rules. Knows nothing about Next.js or React
-src/providers/   Models, subtitle sources, finished files, storage in files or Redis, and fakes for tests
+src/providers/   models, stremio (subtitles and catalog), storage (files or Redis), fake (an invented series for tests)
 src/server/      Settings, access, request checks, active runs and the demo replay
 src/terminal/    The conversation of npm run terminal. Does not load the website
 src/agent/       The commands for an agent that translates in a conversation
@@ -197,8 +149,9 @@ skill/           What that agent reads: setting up, translating, Hebrew, problem
 src/workflows/   Runs that continue across requests
 src/recordings/  The event log of the run that the demo plays
 src/app/         Pages and routes
-src/components/  Interface
+src/components/  Interface: search, run, access, and the shared parts in ui
 evals/           Quality cases, scoring and reports
+docs/            How it works, and how to put it online
 data/            Your runs, glossaries and finished subtitles. Not in git
 ```
 
