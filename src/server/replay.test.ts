@@ -101,3 +101,8 @@ it("reports every scene while Translate works", () => {
   expect(scenes.map(({ done, total }) => [done, total])).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].map((done) => [done, 8]));
   expect(events.filter((e) => e.type === "scene")).toHaveLength(9);
 });
+
+it("does not play a movie", async () => {
+  const movie = { imdb: recording.run.target.imdb, kind: "movie" as const, year: 2017 };
+  await expect(new ReplayRuns(recording).start({ title: "x", target: movie })).resolves.toMatchObject({ ok: false });
+});

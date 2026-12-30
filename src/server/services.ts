@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { RUN_CAP_USD } from "@/engine/budget";
 import type { EngineDeps, Library, LibraryEntry } from "@/engine/ports";
 import type { Episode } from "@/engine/video";
+import type { MovieCatalog } from "@/lib/movies";
 import { posterOf } from "@/lib/poster";
 import type { SeriesCatalog, SeriesSuggestion } from "@/lib/series";
 import { createInventedDeps } from "@/providers/fake/invented-series";
@@ -32,6 +33,8 @@ type DemoRun = Episode & { series: SeriesSuggestion };
 export type Services = {
   runs: Runs;
   catalog: SeriesCatalog;
+  /** Null online and in the demo, where only episodes are translated. */
+  movies: MovieCatalog | null;
   listFinished: () => Promise<LibraryEntry[]>;
   /** The finished files. Missing in the demo. */
   library?: Pick<Library, "read">;
@@ -45,6 +48,7 @@ type Real = {
   access: Access;
   manager: RunManager;
   catalog: SeriesCatalog;
+  movies: MovieCatalog | null;
   library: () => Library;
   addonLink: AddonLink | null;
 };
@@ -65,6 +69,7 @@ function createDemo(): Services {
   return {
     runs: new ReplayRuns(recording),
     catalog: new StremioSource(),
+    movies: null,
     listFinished: async () => [],
     demo: { title, target, series: { imdb: target.imdb, name: title, year: "2017", poster } },
   };
@@ -84,7 +89,7 @@ function createReal(settings: Settings): Real {
   const { kv, runs, glossaries } = stores;
   const access = new Access(kv);
 
-  let catalog: SeriesCatalog;
+  let catalog: SeriesCatalog & MovieCatalog;
   let library: () => Library;
   let createDeps: () => EngineDeps;
   if (isFake) {
@@ -111,10 +116,19 @@ function createReal(settings: Settings): Real {
     };
   }
   const launch = isWorkflowNeeded() ? launchWorkflow : (id: string, attempt: string) => launchHere(manager, id, attempt);
-  const manager: RunManager = new RunManager({ runs, access, kv, createDeps, launch, capUsd: control ? RUN_CAP_USD : null });
+  const allowsMovies = control === null;
+  const manager: RunManager = new RunManager({
+    runs,
+    access,
+    kv,
+    createDeps,
+    launch,
+    capUsd: control ? RUN_CAP_USD : null,
+    allowsMovies,
+  });
   const fakeLink = { install: "stremio://addon.example/guest/manifest.json", manifest: "https://addon.example/guest/manifest.json" };
   const addonLink = control && (isFake ? fakeLink : readAddonLink());
-  return { kv, access, manager, catalog, library, addonLink };
+  return { kv, access, manager, catalog, movies: allowsMovies ? catalog : null, library, addonLink };
 }
 
 function createApp(): App {
@@ -145,8 +159,14 @@ export async function currentViewer(): Promise<Viewer> {
 
 export function servicesFor(viewer: Viewer): Services {
   if (viewer.kind === "visitor") return app().demo;
-  const { manager, catalog, library } = app().real();
-  return { runs: manager.as(viewer), catalog, listFinished: async () => library().list(), library: { read: (ref) => library().read(ref) } };
+  const { manager, catalog, movies, library } = app().real();
+  return {
+    runs: manager.as(viewer),
+    catalog,
+    movies,
+    listFinished: async () => library().list(),
+    library: { read: (ref) => library().read(ref) },
+  };
 }
 
 /** A replay can be watched by anyone, also by someone who may translate. */

@@ -28,3 +28,12 @@ it("limits what an invite can give", () => {
   for (const episodes of [0, 21, 1.5, "3"]) expect(isValid(inviteRequest, { name: "Noa", episodes })).toBe(false);
   expect(isValid(inviteRequest, { name: " ", episodes: 3 })).toBe(false);
 });
+
+it("reads a chosen movie", () => {
+  const movie = { imdb: "tt1000009", kind: "movie", year: 2016 };
+  expect(startRequest.parse({ title: "Harbor Lantern", target: movie })).toEqual({ title: "Harbor Lantern", target: movie });
+  expect(isValid(startRequest, { title: "Harbor Lantern", target: { ...movie, year: null } })).toBe(true);
+  for (const changes of [{ imdb: "../x" }, { kind: "series" }, { year: "2016" }, { year: 20160 }]) {
+    expect(isValid(startRequest, { title: "Harbor Lantern", target: { ...movie, ...changes } })).toBe(false);
+  }
+});

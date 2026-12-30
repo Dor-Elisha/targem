@@ -68,3 +68,12 @@ it("offers only the recorded episode in the demo", async () => {
   const response = await seasonsResponse(get("/"), { mode: "demo", access: null }, "tt1000001", { catalog, listFinished: nothing, demo });
   await expect(response.json()).resolves.toMatchObject({ seasons: [{ episodes: [{ blockedBy: "demo" }] }] });
 });
+
+it("adds movies to the search only where they can be translated", async () => {
+  const movie = { imdb: "tt1000009", name: "Quiet Lantern", year: "2016", poster: null };
+  const movies = { suggestMovies: async () => [movie], listSubtitles: nothing };
+  const withMovies = await suggestionsResponse(get("/api/series?q=quiet"), local, catalog, movies);
+  await expect(withMovies.json()).resolves.toEqual([{ ...suggestion, kind: "series" }, { ...movie, kind: "movie" }]);
+  const without = await suggestionsResponse(get("/api/series?q=quiet"), local, catalog, null);
+  await expect(without.json()).resolves.toEqual([suggestion]);
+});

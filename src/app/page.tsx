@@ -15,7 +15,7 @@ import { isKeyMissing, modelFor } from "@/server/settings";
 export default async function HomePage() {
   await connection();
   const viewer = await currentViewer();
-  const { runs, demo } = servicesFor(viewer);
+  const { runs, movies, demo } = servicesFor(viewer);
   const isHosted = settings().access !== null;
   const needsKey = isKeyMissing(settings());
   const ownModel = settings().mode === "live" && !isHosted ? modelFor(settings())?.model : undefined;
@@ -26,7 +26,7 @@ export default async function HomePage() {
     </TextLink>
   );
   return (
-    <StartScreen canTranslate={left !== 0 && !needsKey} action={manageAccess}>
+    <StartScreen canTranslate={left !== 0 && !needsKey} hasMovies={movies !== null} action={manageAccess}>
       {viewer.kind === "guest" && left !== null && (
         <p className="text-lg font-semibold">
           {left} of {countEpisodes(viewer.guest.episodes)} left

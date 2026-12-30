@@ -46,6 +46,9 @@ export function yearOf(text: string | null): number | null {
 /** `unknown`: the subtitle library did not answer. `finished`: already translated here, so it can be downloaded. */
 export type MovieStatus = "ready" | "hebrew" | "only_hebrew" | "no_subtitles" | "finished" | "unknown";
 
+/** What the page hears about a chosen movie. */
+export type MovieAnswer = { status: MovieStatus };
+
 type Check = { movies: Pick<MovieCatalog, "listSubtitles">; listFinished: () => Promise<LibraryEntry[]> };
 
 async function isFinished(ref: MovieRef, listFinished: Check["listFinished"]): Promise<boolean> {

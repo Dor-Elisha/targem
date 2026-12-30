@@ -57,6 +57,7 @@ export class Translator {
   constructor(private readonly options: TranslatorOptions) {
     const { createDeps, runs, kv } = options;
     const manager: RunManager = new RunManager({
+      allowsMovies: true,
       runs,
       access: new Access(kv),
       kv,

@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { getJson } from "@/lib/get-json";
-import { MIN_QUERY_LENGTH, type SeriesSuggestion } from "@/lib/series";
+import type { Suggestion } from "@/lib/movies";
+import { MIN_QUERY_LENGTH } from "@/lib/series";
 
 const TYPING_PAUSE_MS = 200;
 
-type Result = { query: string; items: SeriesSuggestion[]; hasFailed: boolean };
-type Suggestions = { items: SeriesSuggestion[]; message: string | null };
+type Result = { query: string; items: Suggestion[]; hasFailed: boolean };
+type Suggestions = { items: Suggestion[]; message: string | null };
 
 /** Searches after a short pause in typing. Earlier suggestions stay until new ones arrive. */
-export function useSuggestions(text: string): Suggestions {
+export function useSuggestions(text: string, nothingFound: string): Suggestions {
   const query = text.trim();
   const isLongEnough = query.length >= MIN_QUERY_LENGTH;
   const [result, setResult] = useState<Result | null>(null);
@@ -21,7 +22,7 @@ export function useSuggestions(text: string): Suggestions {
     const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const items = await getJson<SeriesSuggestion[]>(`/api/series?q=${encodeURIComponent(query)}`, signal);
+        const items = await getJson<Suggestion[]>(`/api/series?q=${encodeURIComponent(query)}`, signal);
         if (!signal.aborted) setResult({ query, items, hasFailed: false });
       } catch {
         if (!signal.aborted) setResult({ query, items: [], hasFailed: true });
@@ -37,5 +38,5 @@ export function useSuggestions(text: string): Suggestions {
   const items = result?.items ?? [];
   if (items.length > 0) return { items, message: null };
   if (result?.query !== query) return { items, message: "Searching…" };
-  return { items, message: result.hasFailed ? "The search is not responding. Try again in a moment." : "No series found" };
+  return { items, message: result.hasFailed ? "The search is not responding. Try again in a moment." : nothingFound };
 }

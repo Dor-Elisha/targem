@@ -10,6 +10,9 @@ export type Stage = Agent | "saving";
 /** The demo plays a run of about four minutes in 40 seconds. */
 export const DEMO_PACE = 6;
 
+/** A movie has several times the lines of an episode, so its rings fill more slowly. */
+export const MOVIE_PACE = 0.25;
+
 /** How long each agent usually works. Only the speed of the ring depends on it. */
 const USUAL_MS: Record<Agent, number> = { locate: 15_000, analyze: 90_000, translate: 100_000, review: 50_000 };
 

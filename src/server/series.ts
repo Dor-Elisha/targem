@@ -1,4 +1,5 @@
 import type { LibraryEntry } from "@/engine/ports";
+import { suggestTitles, type MovieCatalog, type Suggestion } from "@/lib/movies";
 import { groupSeasons, MIN_QUERY_LENGTH, type SeasonsAnswer, type SeriesCatalog } from "@/lib/series";
 import { isAllowedHost } from "./guard";
 import { IMDB_ID } from "./requests";
@@ -17,11 +18,17 @@ async function read(request: Request, settings: Settings, work: () => Promise<un
   }
 }
 
-export function suggestionsResponse(request: Request, settings: Settings, catalog: SeriesCatalog): Promise<Response> {
-  return read(request, settings, async () => {
+/** What fits the text of the search. Movies are part of it only where they can be translated. */
+export function suggestionsResponse(
+  request: Request,
+  settings: Settings,
+  catalog: SeriesCatalog,
+  movies: MovieCatalog | null = null,
+): Promise<Response> {
+  return read(request, settings, async (): Promise<Suggestion[]> => {
     const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
     const isUsable = query.length >= MIN_QUERY_LENGTH && query.length <= MAX_QUERY_LENGTH;
-    return isUsable ? catalog.suggestSeries(query) : [];
+    return isUsable ? suggestTitles(query, catalog, movies) : [];
   });
 }
 

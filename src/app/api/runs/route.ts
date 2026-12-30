@@ -6,11 +6,11 @@ import { isRevoked } from "@/server/viewer";
 export function POST(request: Request) {
   return handleChange(request, settings(), {
     schema: startRequest,
-    invalid: "Choose a series and an episode",
-    work: async (episode) => {
+    invalid: "Choose what to translate",
+    work: async (video) => {
       const viewer = await currentViewer();
       if (isRevoked(viewer)) return problem(403, "Your invite no longer works");
-      return runResponse(await servicesFor(viewer).runs.start(episode), 201);
+      return runResponse(await servicesFor(viewer).runs.start(video), 201);
     },
   });
 }

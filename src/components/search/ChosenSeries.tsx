@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { Poster } from "@/components/ui/Poster";
 import { Screen } from "@/components/ui/Screen";
 import { TextButton } from "@/components/ui/TextButton";
-import type { SeriesSuggestion } from "@/lib/series";
+import type { SeasonsAnswer, SeriesSuggestion } from "@/lib/series";
 import { EpisodeForm } from "./EpisodeForm";
-import { useSeasons } from "./use-seasons";
+import { useAnswer } from "./use-answer";
 
 type ChosenSeriesProps = {
   series: SeriesSuggestion;
@@ -17,7 +17,7 @@ type ChosenSeriesProps = {
 };
 
 export function ChosenSeries({ series, canTranslate, action, onChange, children }: ChosenSeriesProps) {
-  const { answer, hasFailed, retry } = useSeasons(series.imdb);
+  const { answer, hasFailed, retry } = useAnswer<SeasonsAnswer>(`/api/series/${series.imdb}`);
   const note = (
     <>
       {series.year && <p>{series.year}</p>}

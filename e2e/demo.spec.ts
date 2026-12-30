@@ -135,3 +135,10 @@ test("loads nothing that the content policy blocks", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Translating your episode");
   expect(problems).toEqual([]);
 });
+
+test("plays no movie and knows none", async ({ request }) => {
+  const target = { imdb: "tt0944947", kind: "movie", year: 2017 };
+  const headers = { origin: "http://127.0.0.1:3202" };
+  expect((await request.post("/api/runs", { headers, data: { title: "x", target } })).status()).toBe(409);
+  expect((await request.get("/api/movies/tt0944947")).status()).toBe(404);
+});

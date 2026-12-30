@@ -2,6 +2,7 @@ import { Section } from "@/components/ui/Section";
 import { languageName } from "@/engine/render";
 import type { RunSummary } from "@/engine/run";
 import type { Lang } from "@/engine/types";
+import { isMovie } from "@/engine/video";
 import { HebrewLines } from "./HebrewLines";
 
 const listFormat = new Intl.ListFormat("en", { type: "disjunction" });
@@ -24,6 +25,7 @@ function TextList({ items }: { items: string[] }) {
 
 export function RunReport({ summary }: { summary: RunSummary }) {
   const { evidence, uncertain, warnings, missingRefs, added, conflicts, sourceLang } = summary;
+  const video = isMovie(summary.episode) ? "movie" : "episode";
   const source = languageName(sourceLang);
   return (
     <>
@@ -61,8 +63,8 @@ export function RunReport({ summary }: { summary: RunSummary }) {
         <ul className="mt-3 list-disc space-y-1 ps-5 text-muted">
           <li>
             {evidence.status === "confirmed"
-              ? "The subtitles were matched to the episode."
-              : "Nothing in the subtitles confirmed that they belong to this episode, so check the first lines."}{" "}
+              ? `The subtitles were matched to the ${video}.`
+              : `Nothing in the subtitles confirmed that they belong to this ${video}, so check the first lines.`}{" "}
             {evidence.detail}
           </li>
           {missingRefs.length > 0 && <li>{describeMissing(missingRefs)}</li>}

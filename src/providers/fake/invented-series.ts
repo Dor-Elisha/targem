@@ -3,14 +3,23 @@ import type { Analysis } from "@/engine/agents/analyze";
 import type { TranslatedCue } from "@/engine/agents/translate";
 import { partsOf, type ModelClient, type ModelMessage, type ModelReply, type ModelRequest } from "@/engine/model";
 import type { EngineDeps, GlossaryStore, RunStore } from "@/engine/ports";
-import { episodeRefSchema, type AgentName, type EpisodeRef, type ReviewIssue } from "@/engine/types";
+import { episodeRefSchema, type AgentName, type EpisodeRef, type MovieRef, type ReviewIssue } from "@/engine/types";
+import { yearOf } from "@/lib/movies";
 import { FAKE_PRICES, FakeLibrary, FakeSource, textReply, toolReply } from "./fakes";
 
-// A small invented series that lets the whole app run without a key, a network or a cost.
+// A small invented series, and a few movies, that let the whole app run without a key, a network or a cost.
 
 const SERIES = [
   { id: "tt0000001", name: "Quiet Harbor", year: "2024", seasons: [12, 8] },
   { id: "tt0000002", name: "The Quiet Hours", year: "2019", seasons: [6] },
+];
+/** One movie for every answer to the question of what subtitles exist for it. Null: the library does not answer. */
+const MOVIES: { id: string; name: string; year: string | null; langs: string[] | null }[] = [
+  { id: "tt0000101", name: "Harbor Lantern", year: "2016", langs: ["eng"] },
+  { id: "tt0000102", name: "Lantern Bay", year: "2018", langs: ["eng", "heb"] },
+  { id: "tt0000103", name: "Lantern Winter", year: "2021", langs: ["heb"] },
+  { id: "tt0000104", name: "The Last Lantern", year: null, langs: [] },
+  { id: "tt0000105", name: "Lantern Street", year: "2012", langs: null },
 ];
 /** Shows an episode that is translated from another language. */
 const EPISODE_IN_SPANISH = 11;
@@ -116,8 +125,20 @@ function requestedEpisode(text: string) {
 
 const fileIdOf = ({ imdb, season, episode }: EpisodeRef) => `demo-${imdb}-${season}-${episode}`;
 
+const movieFileId = (imdb: string, lang: string) => `demo-${imdb}-${lang}`;
+
+function locateMovieReply(imdb: string, isFirst: boolean): ModelReply {
+  const fileId = movieFileId(imdb, "eng");
+  if (isFirst) return toolReply([{ name: "inspect_subtitle", input: { fileId } }]);
+  const explanation = "The file name carries the same name and year.";
+  return toolReply([{ name: "submit_choice", input: { outcome: "found", explanation, fileId, evidence: "confirmed" } }]);
+}
+
 function locateReply(messages: ModelMessage[]): ModelReply {
-  const { title, target } = requestedEpisode(partsOf(messages[0])[0]?.text ?? "");
+  const request = partsOf(messages[0])[0]?.text ?? "";
+  const movie = MOVIES.find(({ id }) => request.includes(`"imdb":"${id}"`));
+  if (movie) return locateMovieReply(movie.id, messages.length === 1);
+  const { title, target } = requestedEpisode(request);
   const fileId = fileIdOf(target);
   const submit = (input: Record<string, unknown>) => toolReply([{ name: "submit_choice", input }]);
 
@@ -197,18 +218,36 @@ export function createInventedDeps(stores: { runs: RunStore; glossaries: Glossar
       })),
     ),
   );
+  const movieFiles = MOVIES.flatMap(({ id, name, year, langs }) =>
+    (langs ?? []).map((lang) => {
+      const ref: MovieRef = { imdb: id, kind: "movie", year: yearOf(year) };
+      const fileName = `${name.replaceAll(" ", ".")}.${year}.BluRay.srt`;
+      const file = { id: movieFileId(id, lang), lang, fileName, url: `https://subs.strem.io/${movieFileId(id, lang)}` };
+      return { ref, text: subtitlesIn("english"), file };
+    }),
+  );
   const source = new FakeSource({
+    movies: MOVIES.map(({ id, name, year, langs }) => ({
+      imdb: id,
+      name,
+      year,
+      poster: null,
+      isUnreachable: langs === null,
+    })),
     series: SERIES.map(({ id, name, year }) => ({ source: "imdb", id, name, year, episodes: null })),
     episodes,
-    subtitles: episodes
-      .filter(({ episode }) => episode !== EPISODE_WITHOUT_SUBTITLES)
-      .map(({ imdb, season, episode }) => {
-        const ref = { imdb, season, episode };
-        const id = fileIdOf(ref);
-        const isSpanish = episode === EPISODE_IN_SPANISH;
-        const text = subtitlesIn(isSpanish ? "spanish" : "english");
-        return { ref, text, file: { id, lang: isSpanish ? "spa" : "eng", fileName: `${id}.srt`, url: `https://subs.strem.io/${id}` } };
-      }),
+    subtitles: [
+      ...movieFiles,
+      ...episodes
+        .filter(({ episode }) => episode !== EPISODE_WITHOUT_SUBTITLES)
+        .map(({ imdb, season, episode }) => {
+          const ref = { imdb, season, episode };
+          const id = fileIdOf(ref);
+          const isSpanish = episode === EPISODE_IN_SPANISH;
+          const text = subtitlesIn(isSpanish ? "spanish" : "english");
+          return { ref, text, file: { id, lang: isSpanish ? "spa" : "eng", fileName: `${id}.srt`, url: `https://subs.strem.io/${id}` } };
+        }),
+    ],
   });
   return { ...stores, wait, source, library: new FakeLibrary(), model: new InventedModel(() => wait(thinkingMs)) } satisfies EngineDeps;
 }

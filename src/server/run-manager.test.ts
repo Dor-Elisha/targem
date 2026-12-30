@@ -24,6 +24,7 @@ let library: FakeLibrary;
 let launched: string[];
 let attempts: Map<string, string>;
 let manager: RunManager;
+let options: ConstructorParameters<typeof RunManager>[0];
 let createDeps: () => EngineDeps;
 
 beforeEach(() => {
@@ -40,7 +41,8 @@ beforeEach(() => {
     launched.push(id);
     attempts.set(id, attempt);
   };
-  manager = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch, capUsd: RUN_CAP_USD });
+  options = { runs, access, kv, createDeps: () => createDeps(), launch, capUsd: RUN_CAP_USD, allowsMovies: false };
+  manager = new RunManager(options);
 });
 
 const invite = async (episodes = 3) => (await access.invite("Noa", episodes)).guest;
@@ -181,7 +183,7 @@ it("is free again when a run stops or could not be launched", async () => {
   expect((await finish(idOf(await mine.start(episode())))).status).toBe("stopped");
 
   const launch = async () => Promise.reject(new Error("queue"));
-  const broken = new RunManager({ runs, access, kv: new MemoryKv(), createDeps, launch, capUsd: RUN_CAP_USD });
+  const broken = new RunManager({ runs, access, kv: new MemoryKv(), createDeps, launch, capUsd: RUN_CAP_USD, allowsMovies: false });
   await expect(broken.as(owner).start(episode())).rejects.toThrow("queue");
   expect((await broken.as(owner).list()).map(({ status }) => status).sort()).toEqual(["interrupted", "stopped"]);
   await expect(broken.as(owner).start(episode())).rejects.toThrow("queue");
@@ -238,7 +240,7 @@ it("does not call a run interrupted when it ended between two reads", async () =
 it("has no cap when the person who runs it pays, also for a run that once had one", async () => {
   const kv = new MemoryKv();
   const launch = async () => undefined;
-  const mine = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch, capUsd: null }).as(owner);
+  const mine = new RunManager({ runs, access, kv, createDeps: () => createDeps(), launch, capUsd: null, allowsMovies: true }).as(owner);
   const run = { ...newRun(episode(1)), spentUsd: 2.9, status: "stopped" } as const;
   await runs.save({ ...run, stop: { reason: "budget", message: "" } });
   await expect(mine.resume(run.id)).resolves.toMatchObject({ ok: true });
@@ -246,4 +248,25 @@ it("has no cap when the person who runs it pays, also for a run that once had on
   await kv.release("lock:by:owner", (await kv.get("lock:by:owner")) ?? "");
   const started = idOf(await mine.start(episode(2, "tt0000002")));
   await expect(runs.get(started)).resolves.toMatchObject({ capUsd: null });
+});
+
+const movie = { title: "Harbor Lantern", target: { imdb: "tt0000101", kind: "movie" as const, year: 2016 } };
+
+it("refuses a movie where only episodes are translated, from guests and from the owner", async () => {
+  for (const person of [owner, asGuest(await invite())]) {
+    await expect(manager.as(person).start(movie)).resolves.toEqual({
+      ok: false,
+      activeId: null,
+      error: "Movies can only be translated on your own computer",
+    });
+  }
+  expect(await runs.list()).toEqual([]);
+  expect(launched).toEqual([]);
+});
+
+it("translates a movie where that is allowed, and names it while it runs", async () => {
+  manager = new RunManager({ ...options, allowsMovies: true });
+  const id = idOf(await manager.as(owner).start(movie));
+  await expect(manager.as(owner).start(episode())).resolves.toEqual({ ok: false, activeId: id, error: "Another movie is being translated" });
+  await expect(finish(id)).resolves.toMatchObject({ status: "uploaded", target: movie.target });
 });

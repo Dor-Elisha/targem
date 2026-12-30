@@ -1,6 +1,6 @@
 import type { RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
-import { isSameVideo, videoName, type Episode } from "@/engine/video";
+import { isSameVideo, videoName, type Video } from "@/engine/video";
 import type { Recording } from "@/recordings";
 import type { Runs, StartResult } from "./run-manager";
 
@@ -30,7 +30,7 @@ export class ReplayRuns implements Runs {
     this.offsets = recorded.map((offset) => Math.round(offset * scale));
   }
 
-  async start({ target }: Episode): Promise<StartResult> {
+  async start({ target }: Video): Promise<StartResult> {
     const { run } = this.recording;
     if (!isSameVideo(target, run.target)) {
       return { ok: false, activeId: null, error: `Only ${videoName(run)} is in the demo` };

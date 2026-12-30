@@ -128,3 +128,19 @@ test("keeps an invite out of search engines and unused until Start", async ({ pa
   await preview.goto("/");
   await expect(preview.getByRole("button", { name: "Play the demo" })).toBeVisible();
 });
+
+test("has no movies online, not even for the owner", async ({ page }) => {
+  await logIn(page);
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Which episode do you want in Hebrew?");
+  await page.getByRole("combobox", { name: "Series" }).fill("harbor");
+  await expect(page.getByRole("option")).toHaveText([/^Quiet Harbor\s*2024$/]);
+
+  const target = { imdb: "tt0000101", kind: "movie", year: 2016 };
+  const headers = { origin: baseURL };
+  const started = await page.request.post("/api/runs", { headers, data: { title: "Harbor Lantern", target } });
+  expect(started.status()).toBe(409);
+  await expect(started.json()).resolves.toMatchObject({ error: "Movies can only be translated on your own computer" });
+  expect((await page.request.get("/api/movies/tt0000101")).status()).toBe(404);
+  expect((await page.request.get("/api/subtitles/tt0000101")).status()).toBe(404);
+});

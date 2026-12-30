@@ -61,10 +61,10 @@ test("suggests series while typing", async ({ page }) => {
   await search(page).fill("quiet hou");
   await expect(page.getByRole("option")).toHaveCount(1);
   await search(page).fill("zzz");
-  await expect(page.getByText("No series found")).toBeVisible();
+  await expect(page.getByText("No series or movies found")).toBeVisible();
   await search(page).fill("q");
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(page.getByText("No series found")).toHaveCount(0);
+  await expect(page.getByText("No series or movies found")).toHaveCount(0);
 });
 
 test("offers the seasons and episodes that exist", async ({ page }) => {
@@ -226,4 +226,81 @@ test("refuses requests that do not come from the app", async ({ request }) => {
   const data = { title: "Quiet Harbor", target: { imdb: "tt0000001", season: 1, episode: 8 } };
   const foreign = await request.post("/api/runs", { data, headers: { origin: "https://evil.example" } });
   expect(foreign.status()).toBe(403);
+});
+
+async function chooseMovie(page: Page, name: string) {
+  await page.goto("/");
+  await search(page).fill("lantern");
+  await option(page, name).click();
+  await expect(title(page)).toHaveText(name);
+}
+const download = (page: Page) => page.getByRole("link", { name: "Download subtitles" });
+
+test("shows series and movies together, and says which is which", async ({ page }) => {
+  await page.goto("/");
+  await search(page).fill("harbor");
+  await expect(page.getByRole("option")).toHaveText([/Quiet Harbor.*Series.*2024/, /Harbor Lantern.*Movie.*2016/]);
+});
+
+test("translates a movie, and then offers its file", async ({ page }) => {
+  await chooseMovie(page, "Harbor Lantern");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Movie · 2016");
+  await expect(main).toContainText("A movie takes longer than an episode.");
+  await expect(main).toContainText("Keep Targem open until it is done.");
+  await expect(season(page)).toHaveCount(0);
+  await expect(main).not.toContainText(/Hebrew subtitles already exist/);
+  await expect(main).not.toContainText(money);
+
+  await translate(page).click();
+  await page.waitForURL(/\/runs\//);
+  await expect(title(page)).toHaveText("Translating your movie");
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  await expect(main).toContainText("Harbor Lantern (2016)");
+  await expect(main).toContainText("Harbor.Lantern.2016.BluRay.srt");
+  await expect(main).not.toContainText(/episode|\bseason/i);
+  const file = page.waitForEvent("download");
+  await download(page).click();
+  expect((await file).suggestedFilename()).toBe("Harbor Lantern 2016.he.srt");
+  await openDetails(page);
+  await expect(details(page)).not.toContainText(/episode/i);
+  await expect(details(page)).not.toContainText(money);
+
+  await chooseMovie(page, "Harbor Lantern");
+  await expect(main).toContainText("This movie is already translated.");
+  await expect(download(page)).toBeVisible();
+  await expect(translate(page)).toHaveCount(0);
+});
+
+test("says what is known about a movie before it is translated", async ({ page }) => {
+  const main = page.getByRole("main");
+  await chooseMovie(page, "Lantern Bay");
+  await expect(main).toContainText("Hebrew subtitles already exist for this movie.");
+  await expect(main).toContainText("You can still translate it with Targem.");
+  await expect(translate(page)).toBeEnabled();
+
+  await chooseMovie(page, "Lantern Winter");
+  await expect(main).toContainText("There are none in another language to translate from.");
+  await expect(translate(page)).toBeDisabled();
+
+  await chooseMovie(page, "The Last Lantern");
+  await expect(main).toContainText("This movie has no subtitles to translate from yet.");
+  await expect(translate(page)).toBeDisabled();
+
+  await chooseMovie(page, "Lantern Street");
+  await expect(main).toContainText("We could not check which subtitles exist.");
+  await expect(translate(page)).toBeEnabled();
+
+  await page.getByRole("button", { name: "Choose something else" }).click();
+  await expect(search(page)).toBeVisible();
+});
+
+test("chooses a movie with the keyboard, also on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.keyboard.type("lantern bay");
+  await expect(option(page, "Lantern Bay")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(translate(page)).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

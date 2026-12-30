@@ -4,7 +4,7 @@ import { advanceRun } from "@/engine/pipeline";
 import type { EngineDeps, RunStore } from "@/engine/ports";
 import { OWNER, type RunRecord } from "@/engine/run";
 import type { RunEvent } from "@/engine/types";
-import type { Episode } from "@/engine/video";
+import { isMovie, type Video } from "@/engine/video";
 import type { Kv } from "@/providers/storage/kv";
 import type { Access, Guest } from "./access";
 
@@ -13,7 +13,7 @@ export type StartResult = { ok: true; id: string } | { ok: false; activeId: stri
 
 /** What pages and routes need, whether runs are real or replayed. */
 export interface Runs {
-  start(episode: Episode): Promise<StartResult>;
+  start(video: Video): Promise<StartResult>;
   resume(id: string): Promise<StartResult>;
   get(id: string): Promise<RunRecord | null>;
   list(): Promise<RunRecord[]>;
@@ -27,6 +27,8 @@ type Options = {
   createDeps: () => EngineDeps;
   /** The most one run may spend before its owner has to agree to more. Null for no limit. */
   capUsd: number | null;
+  /** Movies are translated only on a private computer. Online they are refused, also for the owner. */
+  allowsMovies: boolean;
   /** Gets `advance` called until the run is done, without waiting for it. */
   launch: (runId: string, attempt: string) => Promise<void>;
 };
@@ -60,7 +62,7 @@ export class RunManager {
       return run && canSee(run) ? run : null;
     };
     return {
-      start: (episode) => this.begin(newRun(episode, { startedBy: idOf(person), capUsd: this.options.capUsd }), person),
+      start: (video) => this.begin(newRun(video, { startedBy: idOf(person), capUsd: this.options.capUsd }), person),
       resume: async (id) => this.resume(await find(id), person),
       get: async (id) => {
         const run = await find(id);
@@ -99,13 +101,16 @@ export class RunManager {
   }
 
   private async begin(run: RunRecord, person: Person): Promise<StartResult> {
-    const { runs, access, kv, createDeps, launch } = this.options;
+    const { runs, access, kv, createDeps, launch, allowsMovies } = this.options;
+    if (isMovie(run.target) && !allowsMovies) return refuse("Movies can only be translated on your own computer");
     // Fails here when a setting is missing, before anything is stored.
     createDeps();
     const attempt = randomBytes(6).toString("hex");
     const holder = holderOf(run.id, attempt);
     if (!(await kv.hold([personLock(run.startedBy)], holder, LOCK_SECONDS))) {
-      return refuse("Another episode is being translated", runOf(await kv.get(personLock(run.startedBy))));
+      const activeId = runOf(await kv.get(personLock(run.startedBy)));
+      const active = activeId && (await runs.get(activeId));
+      return refuse(`Another ${active && isMovie(active.target) ? "movie" : "episode"} is being translated`, activeId);
     }
     try {
       if (!(await kv.hold([seriesLock(run.target.imdb)], holder, LOCK_SECONDS))) {

@@ -2,16 +2,30 @@
 
 import { useId, useState, type KeyboardEvent } from "react";
 import { Poster } from "@/components/ui/Poster";
-import type { SeriesSuggestion } from "@/lib/series";
+import type { Suggestion } from "@/lib/movies";
 import { useSuggestions } from "./use-suggestions";
 
-/** A text field that suggests series while typing. Follows the ARIA combobox pattern. */
-export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion) => void }) {
+const kinds = { series: "Series", movie: "Movie" };
+
+const words = {
+  series: { label: "Series", placeholder: "Search for a series", nothing: "No series found" },
+  both: { label: "Series or movie", placeholder: "Search for a series or a movie", nothing: "No series or movies found" },
+};
+
+type TitleSearchProps = {
+  /** Whether movies are part of the search. */
+  hasMovies: boolean;
+  onChoose: (chosen: Suggestion) => void;
+};
+
+/** A text field that suggests titles while typing. Follows the ARIA combobox pattern. */
+export function TitleSearch({ hasMovies, onChoose }: TitleSearchProps) {
+  const { label, placeholder, nothing } = hasMovies ? words.both : words.series;
   const id = useId();
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const { items, message } = useSuggestions(text);
+  const { items, message } = useSuggestions(text, nothing);
 
   const isListShown = isOpen && items.length > 0;
   const activeIndex = Math.min(active, items.length - 1);
@@ -39,7 +53,7 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
   return (
     <div className="text-start">
       <label htmlFor={id} className="sr-only">
-        Series
+        {label}
       </label>
       <div className="relative">
         <input
@@ -49,7 +63,7 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
           autoComplete="off"
           spellCheck={false}
           maxLength={100}
-          placeholder="Search for a series"
+          placeholder={placeholder}
           aria-autocomplete="list"
           aria-expanded={isListShown}
           aria-controls={`${id}-list`}
@@ -69,25 +83,25 @@ export function SeriesSearch({ onChoose }: { onChoose: (series: SeriesSuggestion
           <ul
             id={`${id}-list`}
             role="listbox"
-            aria-label="Series"
+            aria-label={label}
             // Keeps the focus in the field, so that a click is not lost to its blur.
             onPointerDown={(event) => event.preventDefault()}
             onMouseDown={(event) => event.preventDefault()}
             className="absolute inset-x-0 top-full z-10 mt-2 max-h-96 overflow-y-auto rounded-xl border border-line bg-canvas py-1.5 text-ink shadow-[0_18px_40px_-12px_rgb(12_26_53/0.35)]"
           >
-            {items.map((series, index) => (
+            {items.map((title, index) => (
               <li
-                key={series.imdb}
+                key={`${title.kind}-${title.imdb}`}
                 id={optionId(index)}
                 role="option"
                 aria-selected={index === activeIndex}
-                onClick={() => onChoose(series)}
+                onClick={() => onChoose(title)}
                 onPointerMove={() => setActive(index)}
                 className="flex cursor-pointer items-center gap-4 px-3.5 py-2 text-lg aria-selected:bg-tint sm:px-5"
               >
-                <Poster src={series.poster} />
-                <span className="min-w-0 font-medium break-words">{series.name}</span>{" "}
-                <span className="ms-auto shrink-0 text-base text-muted tabular-nums">{series.year}</span>
+                <Poster src={title.poster} />
+                <span className="min-w-0 font-medium break-words">{title.name}</span>{" "}
+                <span className="ms-auto shrink-0 text-base text-muted tabular-nums">{[title.kind && kinds[title.kind], title.year].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>
