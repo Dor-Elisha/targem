@@ -132,9 +132,12 @@ export class FakeLibrary implements Library {
   /** Thrown after the file was stored, as when the connection drops before the answer. */
   saveError: Error | null = null;
   staleReads = 0;
+  /** New files are served but not listed yet, as happens in the addon for up to a minute. */
+  isListStale = false;
 
   async list(): Promise<LibraryEntry[]> {
     if (this.listError) throw this.listError;
+    if (this.isListStale) return [];
     return [...this.files.keys()].map((key) => {
       const [imdb = "", season, episode] = key.split(":");
       return this.refs.get(key) ?? { imdb, season: Number(season), episode: Number(episode), title: "" };

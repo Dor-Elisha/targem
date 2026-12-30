@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { ButtonLink } from "@/components/ui/ButtonLink";
+import { DownloadLink } from "@/components/ui/DownloadLink";
 import { RequestError } from "@/components/ui/RequestError";
 import { useSend } from "@/components/ui/use-send";
 import type { MovieRef } from "@/engine/types";
@@ -43,9 +43,7 @@ export function MovieForm({ movie, status, canTranslate }: MovieFormProps) {
       )}
       <div className="mt-3">
         {status === "finished" ? (
-          <ButtonLink href={subtitlePath(target)} download size="big">
-            Download subtitles
-          </ButtonLink>
+          <DownloadLink key={subtitlePath(target)} target={target} />
         ) : (
           <Button type="submit" size="big" autoFocus disabled={isPending || !canStart || !canTranslate}>
             Translate to Hebrew

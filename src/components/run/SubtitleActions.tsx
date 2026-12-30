@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CopyField } from "@/components/ui/CopyField";
+import { DownloadLink } from "@/components/ui/DownloadLink";
 import type { VideoRef } from "@/engine/types";
 import { OWNER_FIRST_NAME } from "@/lib/contact";
-import { subtitlePath } from "@/lib/subtitles";
 
 type SubtitleActionsProps = {
   target: VideoRef;
@@ -17,9 +17,7 @@ type SubtitleActionsProps = {
 export function SubtitleActions({ target, addon, children }: SubtitleActionsProps) {
   return (
     <section aria-label="Subtitles" className="mt-6 grid gap-3.5">
-      <ButtonLink href={subtitlePath(target)} download size="big">
-        Download subtitles
-      </ButtonLink>
+      <DownloadLink target={target} />
       {addon && (
         <ButtonLink href={addon.install} look="quiet" size="big">
           Add to Stremio

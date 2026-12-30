@@ -63,6 +63,11 @@ export class ReplayRuns implements Runs {
     return this.eventsFrom(startedAt).slice(from, this.countPast(startedAt));
   }
 
+  /** The demo offers no file. */
+  async finishedFile(): Promise<null> {
+    return null;
+  }
+
   private idOf(startedAt: number): string {
     return `demo-${startedAt.toString(36)}`;
   }

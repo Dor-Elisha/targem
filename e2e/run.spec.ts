@@ -94,6 +94,23 @@ test("marks an episode that is already translated", async ({ page }) => {
   expect((await download).suggestedFilename()).toBe("Quiet.Harbor.S01E01.he.srt");
 });
 
+test("says so when the file cannot be read, instead of saving the error as a file", async ({ page }) => {
+  await start(page, 8);
+  await expect(title(page)).toHaveText("Your subtitles are ready");
+  const downloads: string[] = [];
+  page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  await page.route("**/api/subtitles/**", (route) => route.fulfill({ status: 502, body: "Not a file" }));
+  await download(page).click();
+  await expect(page.getByText("The subtitles could not be downloaded. Try again in a minute.")).toBeVisible();
+  expect(downloads).toEqual([]);
+
+  await page.unroute("**/api/subtitles/**");
+  const file = page.waitForEvent("download");
+  await download(page).click();
+  expect((await file).suggestedFilename()).toBe("Quiet.Harbor.S01E08.he.srt");
+  await expect(page.getByText("The subtitles could not be downloaded")).toHaveCount(0);
+});
+
 test("only offers a file on a private computer, not an addon", async ({ page }) => {
   await start(page, 9);
   await expect(title(page)).toHaveText("Your subtitles are ready");

@@ -1,14 +1,16 @@
 import { randomBytes } from "node:crypto";
+import { fileCheckpoint } from "@/engine/checkpoints";
 import { newRun } from "@/engine/new-run";
 import { advanceRun } from "@/engine/pipeline";
-import type { EngineDeps, RunStore } from "@/engine/ports";
+import type { EngineDeps, LibraryEntry, RunStore } from "@/engine/ports";
 import { OWNER, type RunRecord } from "@/engine/run";
-import type { RunEvent } from "@/engine/types";
-import { isMovie, type Video } from "@/engine/video";
+import type { RunEvent, VideoRef } from "@/engine/types";
+import { isMovie, isSameVideo, type Video } from "@/engine/video";
 import type { Kv } from "@/providers/storage/kv";
 import type { Access, Guest } from "./access";
 
 export type Person = { kind: "owner" } | { kind: "guest"; guest: Guest };
+export type FinishedFile = { entry: LibraryEntry; srt: string };
 export type StartResult = { ok: true; id: string } | { ok: false; activeId: string | null; error: string };
 
 /** What pages and routes need, whether runs are real or replayed. */
@@ -18,6 +20,8 @@ export interface Runs {
   get(id: string): Promise<RunRecord | null>;
   list(): Promise<RunRecord[]>;
   events(id: string, from?: number): Promise<RunEvent[]>;
+  /** The file of the newest finished run of an episode or movie. */
+  finishedFile(target: VideoRef): Promise<FinishedFile | null>;
 }
 
 type Options = {
@@ -70,6 +74,12 @@ export class RunManager {
       },
       list: async () => this.withLiveStatus((await runs.list()).filter(canSee)),
       events: async (id, from) => ((await find(id)) ? runs.events(id, from) : []),
+      finishedFile: async (target) => {
+        const isFinished = (run: RunRecord) => run.status === "uploaded" && isSameVideo(run.target, target);
+        const run = (await runs.list()).find((stored) => canSee(stored) && isFinished(stored));
+        const file = run && (await runs.readCheckpoint(run.id, "file", fileCheckpoint));
+        return file ? { entry: { ...run.target, title: run.title }, srt: file.srt } : null;
+      },
     };
   }
 

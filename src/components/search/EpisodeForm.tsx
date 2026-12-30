@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { ButtonLink } from "@/components/ui/ButtonLink";
+import { DownloadLink } from "@/components/ui/DownloadLink";
 import { RequestError } from "@/components/ui/RequestError";
 import { SelectField } from "@/components/ui/SelectField";
 import { useSend } from "@/components/ui/use-send";
@@ -77,9 +77,7 @@ export function EpisodeForm({ series, answer, canTranslate }: EpisodeFormProps) 
       )}
       <div className="mt-6">
         {isFinished ? (
-          <ButtonLink href={subtitlePath(target)} download size="big">
-            Download subtitles
-          </ButtonLink>
+          <DownloadLink key={subtitlePath(target)} target={target} />
         ) : (
           <Button type="submit" size="big" disabled={isPending || episode === undefined || !canTranslate}>
             Translate to Hebrew
