@@ -110,8 +110,8 @@ class Opener {
     const isOpen = await (system.platform === "darwin" ? system.show("open", ["-t", file])
       : system.platform === "win32" ? system.show("notepad.exe", [file])
       : this.show(file));
-    const where = isOpen ? "The settings are open in a text editor." : `Ask the person to open this file: ${file}`;
-    return `${where} The key goes right after the = of its company, and then the file is saved. For an agent: do not read this file, and never ask for the key in the conversation.`;
+    const where = isOpen ? "The settings are open in a text editor." : `Open this file in a text editor: ${file}`;
+    return `${where} Paste the key right after the = of its company, and save the file.`;
   }
 
   private get processFile(): string {

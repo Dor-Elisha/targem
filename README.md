@@ -84,16 +84,16 @@ Press Ctrl+C to stop. The next start offers to continue, and finished work is no
 ### In the browser
 
 ```bash
-cp .env.example .env.local
-```
-
-Put your key next to its setting in `.env.local`, and start the app:
-
-```bash
 npm run dev
 ```
 
-Open `http://127.0.0.1:3200`, choose an episode and download the file when the run ends.
+Open `http://127.0.0.1:3200`. The first time, the page shows how to add your key in three steps:
+
+1. **Get a key** from one of the companies in the table above.
+2. **Give it to Targem.** Copy the line from the page into a new terminal window. A text file opens. Paste the key right after the `=` of its company, and save.
+3. **Refresh the page.**
+
+Then choose an episode, and download the file when the translation is ready. The key is saved in `.env.local`, only on your computer.
 
 ### Files, keys and cost
 
