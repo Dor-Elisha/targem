@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Poster } from "@/components/ui/Poster";
 import { Screen } from "@/components/ui/Screen";
+import { TextButton } from "@/components/ui/TextButton";
 import type { SeriesSuggestion } from "@/lib/series";
 import { EpisodeForm } from "./EpisodeForm";
 import { useSeasons } from "./use-seasons";
@@ -15,16 +16,16 @@ type ChosenSeriesProps = {
   children: ReactNode;
 };
 
-const linkButton = "min-h-11 font-medium underline underline-offset-4";
-
 export function ChosenSeries({ series, canTranslate, action, onChange, children }: ChosenSeriesProps) {
   const { answer, hasFailed, retry } = useSeasons(series.imdb);
   const note = (
     <>
       {series.year && <p>{series.year}</p>}
-      <button type="button" onClick={onChange} className={`mt-1 text-white ${linkButton}`}>
-        Choose another series
-      </button>
+      <p className="mt-1">
+        <TextButton look="light" onClick={onChange}>
+          Choose another series
+        </TextButton>
+      </p>
     </>
   );
   return (
@@ -35,9 +36,7 @@ export function ChosenSeries({ series, canTranslate, action, onChange, children 
         {hasFailed && (
           <p>
             The seasons could not be loaded.{" "}
-            <button type="button" onClick={retry} className={`text-accent ${linkButton}`}>
-              Try again
-            </button>
+            <TextButton onClick={retry}>Try again</TextButton>
           </p>
         )}
       </div>

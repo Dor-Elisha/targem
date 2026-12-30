@@ -27,7 +27,7 @@ export function Screen({ title, picture, note, action, children }: ScreenProps) 
         <Link href="/" className="inline-flex min-h-11 items-center text-2xl font-bold tracking-tight">
           Targem
         </Link>
-        {action}
+        {action && <div className="sm:text-lg">{action}</div>}
       </header>
       <main>
         <div data-band className="flex min-h-50 bg-ink pb-7 text-white sm:min-h-76 sm:pb-10">

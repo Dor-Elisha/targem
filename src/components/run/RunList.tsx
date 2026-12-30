@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Section } from "@/components/ui/Section";
 import { episodeInWords } from "@/engine/episode";
 import type { RunRecord, RunStatus } from "@/engine/run";
 
@@ -15,10 +16,7 @@ const labelOf = ({ status, stop }: RunRecord) => (stop?.reason === "already_uplo
 export function RunList({ runs }: { runs: RunRecord[] }) {
   if (runs.length === 0) return null;
   return (
-    <section aria-labelledby="translations">
-      <h2 id="translations" className="text-xl font-semibold">
-        Your translations
-      </h2>
+    <Section title="Your translations">
       <ul className="mt-3 divide-y divide-line border-y border-line">
         {runs.map((run) => (
           <li key={run.id}>
@@ -29,6 +27,6 @@ export function RunList({ runs }: { runs: RunRecord[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }

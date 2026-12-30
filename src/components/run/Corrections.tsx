@@ -1,12 +1,12 @@
+import { Section } from "@/components/ui/Section";
 import type { Correction } from "@/lib/progress";
 import { HebrewLines } from "./HebrewLines";
-import { ReportSection } from "./ReportSection";
 
 export function Corrections({ corrections }: { corrections: Correction[] }) {
   if (corrections.length === 0) return null;
   return (
-    <ReportSection title="Corrections">
-      <ul className="divide-y divide-line border-y border-line">
+    <Section title="Corrections">
+      <ul className="mt-3 divide-y divide-line border-y border-line">
         {corrections.map(({ cue, kind, reason, before, after }, i) => (
           <li key={i} className="py-4">
             <p className="text-sm">
@@ -34,6 +34,6 @@ export function Corrections({ corrections }: { corrections: Correction[] }) {
           </li>
         ))}
       </ul>
-    </ReportSection>
+    </Section>
   );
 }

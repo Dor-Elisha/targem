@@ -1,5 +1,5 @@
 import { PlayDemo } from "@/components/run/PlayDemo";
-import { Panel } from "@/components/ui/Panel";
+import { Section } from "@/components/ui/Section";
 import { Poster } from "@/components/ui/Poster";
 import type { Episode } from "@/engine/episode";
 import type { SeriesSuggestion } from "@/lib/series";
@@ -7,7 +7,7 @@ import type { SeriesSuggestion } from "@/lib/series";
 /** The one episode that anyone can watch being translated. */
 export function DemoOffer({ title, target, series }: Episode & { series: SeriesSuggestion }) {
   return (
-    <Panel title="See how it works">
+    <Section title="See how it works">
       <div className="mt-3 flex items-center gap-3 border-t border-line pt-4 sm:gap-5">
         <Poster src={series.poster} />
         <p className="min-w-0 whitespace-nowrap max-[22rem]:whitespace-normal">
@@ -20,6 +20,6 @@ export function DemoOffer({ title, target, series }: Episode & { series: SeriesS
           <PlayDemo episode={{ title, target }}>Play the demo</PlayDemo>
         </div>
       </div>
-    </Panel>
+    </Section>
   );
 }

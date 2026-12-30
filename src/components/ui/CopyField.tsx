@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "./Button";
 import { TextField } from "./TextField";
 
 const MESSAGE_MS = 2500;
@@ -35,13 +36,9 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         <div className="min-w-0 grow">
           <TextField label={label} value={value} readOnly onFocus={(event) => event.target.select()} />
         </div>
-        <button
-          type="button"
-          onClick={copy}
-          className="min-h-14 shrink-0 rounded-[10px] border-[1.5px] border-ink px-5 font-semibold hover:bg-tint active:bg-line"
-        >
+        <Button type="button" look="quiet" size="field" onClick={copy}>
           Copy
-        </button>
+        </Button>
       </div>
       <p role="status" className="mt-1 min-h-6 text-end font-medium text-accent">
         {result && (

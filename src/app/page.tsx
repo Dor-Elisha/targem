@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { AccessPanel } from "@/components/access/AccessPanel";
 import { ContactLink } from "@/components/access/ContactLink";
@@ -6,6 +5,7 @@ import { KeyPanel } from "@/components/access/KeyPanel";
 import { RunList } from "@/components/run/RunList";
 import { DemoOffer } from "@/components/search/DemoOffer";
 import { StartScreen } from "@/components/search/StartScreen";
+import { TextLink } from "@/components/ui/TextLink";
 import { countEpisodes } from "@/lib/invites";
 import { commandFor } from "@/server/command-line";
 import { COMPANIES } from "@/server/model-choice";
@@ -21,9 +21,9 @@ export default async function HomePage() {
   const ownModel = settings().mode === "live" && !isHosted ? modelFor(settings())?.model : undefined;
   const left = viewer.kind === "guest" ? Math.max(0, viewer.guest.episodes - viewer.guest.used) : null;
   const manageAccess = viewer.kind === "owner" && isHosted && (
-    <Link href="/admin" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline sm:text-lg">
+    <TextLink href="/admin" look="plain">
       Manage access
-    </Link>
+    </TextLink>
   );
   return (
     <StartScreen canTranslate={left !== 0 && !needsKey} action={manageAccess}>

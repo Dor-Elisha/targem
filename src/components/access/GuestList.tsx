@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { RequestError } from "@/components/ui/RequestError";
+import { TextButton } from "@/components/ui/TextButton";
 import { useSend } from "@/components/ui/use-send";
 import { countEpisodes } from "@/lib/invites";
 
@@ -22,17 +23,18 @@ export function GuestList({ guests }: { guests: GuestRow[] }) {
                 {used} of {countEpisodes(episodes)} used
               </span>
             </span>
-            <button
-              type="button"
-              disabled={isPending}
-              aria-label={`Revoke ${name}`}
-              onClick={() => {
-                if (window.confirm(`Revoke access for ${name}? Their link stops working.`)) void send(`/api/admin/guests/${id}`, {}, "DELETE");
-              }}
-              className="min-h-11 shrink-0 px-2 text-bad underline underline-offset-4"
-            >
-              Revoke
-            </button>
+            <span className="shrink-0 px-2">
+              <TextButton
+                look="bad"
+                disabled={isPending}
+                aria-label={`Revoke ${name}`}
+                onClick={() => {
+                  if (window.confirm(`Revoke access for ${name}? Their link stops working.`)) void send(`/api/admin/guests/${id}`, {}, "DELETE");
+                }}
+              >
+                Revoke
+              </TextButton>
+            </span>
           </li>
         ))}
       </ul>

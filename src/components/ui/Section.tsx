@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 
 /** A titled part of a page. */
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id}>

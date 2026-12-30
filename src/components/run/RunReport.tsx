@@ -1,8 +1,8 @@
+import { Section } from "@/components/ui/Section";
 import { languageName } from "@/engine/render";
 import type { RunSummary } from "@/engine/run";
 import type { Lang } from "@/engine/types";
 import { HebrewLines } from "./HebrewLines";
-import { ReportSection } from "./ReportSection";
 
 const listFormat = new Intl.ListFormat("en", { type: "disjunction" });
 
@@ -12,7 +12,7 @@ function describeMissing(missing: Lang[]): string {
 
 function TextList({ items }: { items: string[] }) {
   return (
-    <ul className="space-y-1">
+    <ul className="mt-3 space-y-1">
       {items.map((item) => (
         <li key={item} dir="auto" className="text-start">
           {item}
@@ -28,8 +28,8 @@ export function RunReport({ summary }: { summary: RunSummary }) {
   return (
     <>
       {uncertain.length > 0 && (
-        <ReportSection title="Uncertain lines">
-          <ul className="divide-y divide-line border-y border-line">
+        <Section title="Uncertain lines">
+          <ul className="mt-3 divide-y divide-line border-y border-line">
             {uncertain.map(({ cue, time, text, reason }) => (
               <li key={cue} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[6rem_1fr_1fr]">
                 <span className="text-sm text-muted tabular-nums">{time}</span>
@@ -40,25 +40,25 @@ export function RunReport({ summary }: { summary: RunSummary }) {
               </li>
             ))}
           </ul>
-        </ReportSection>
+        </Section>
       )}
       {added.length > 0 && (
-        <ReportSection title="New in the glossary">
+        <Section title="New in the glossary">
           <TextList items={added} />
-        </ReportSection>
+        </Section>
       )}
       {conflicts.length > 0 && (
-        <ReportSection title="Disagreements with the glossary">
+        <Section title="Disagreements with the glossary">
           <TextList items={conflicts} />
-        </ReportSection>
+        </Section>
       )}
       {warnings.length > 0 && (
-        <ReportSection title="Warnings">
+        <Section title="Warnings">
           <TextList items={warnings.map(({ cue, rule, detail }) => `Line ${cue}, ${rule}: ${detail}`)} />
-        </ReportSection>
+        </Section>
       )}
-      <ReportSection title="Good to know">
-        <ul className="list-disc space-y-1 ps-5 text-muted">
+      <Section title="Good to know">
+        <ul className="mt-3 list-disc space-y-1 ps-5 text-muted">
           <li>
             {evidence.status === "confirmed"
               ? "The subtitles were matched to the episode."
@@ -69,7 +69,7 @@ export function RunReport({ summary }: { summary: RunSummary }) {
           {sourceLang !== "eng" && <li>There were no usable English subtitles, so this was translated from {source}.</li>}
           <li>Timing comes from the {source} file and was not checked against your video.</li>
         </ul>
-      </ReportSection>
+      </Section>
     </>
   );
 }

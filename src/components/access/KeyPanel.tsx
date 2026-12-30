@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CopyField } from "@/components/ui/CopyField";
-import { Panel } from "@/components/ui/Panel";
+import { Section } from "@/components/ui/Section";
+import { TextLink } from "@/components/ui/TextLink";
 
 type KeyPanelProps = {
   companies: { name: string; keyPage: string }[];
@@ -11,7 +12,7 @@ type KeyPanelProps = {
 /** Shown on a person's own computer until there is a key to translate with. */
 export function KeyPanel({ companies, command }: KeyPanelProps) {
   return (
-    <Panel title="Add your API key to translate">
+    <Section title="Add your API key to translate">
       <p className="mt-2 text-muted sm:text-lg">You do this once, and it takes a few minutes.</p>
       <ol className="mt-7 grid gap-8">
         <Step number={1} title="Get a key">
@@ -19,14 +20,9 @@ export function KeyPanel({ companies, command }: KeyPanelProps) {
           <ul className="flex flex-wrap gap-x-7">
             {companies.map(({ name, keyPage }) => (
               <li key={name}>
-                <a
-                  href={keyPage}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline underline-offset-4"
-                >
+                <TextLink href={keyPage} target="_blank" rel="noreferrer">
                   {name}
-                </a>
+                </TextLink>
               </li>
             ))}
           </ul>
@@ -43,7 +39,7 @@ export function KeyPanel({ companies, command }: KeyPanelProps) {
           <p>These steps disappear, and you can translate. If they are still here, close Targem and start it again.</p>
         </Step>
       </ol>
-    </Panel>
+    </Section>
   );
 }
 

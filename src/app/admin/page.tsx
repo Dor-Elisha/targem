@@ -4,6 +4,7 @@ import { GuestList } from "@/components/access/GuestList";
 import { InviteForm } from "@/components/access/InviteForm";
 import { LoginForm } from "@/components/access/LoginForm";
 import { Screen } from "@/components/ui/Screen";
+import { Section } from "@/components/ui/Section";
 import { currentViewer, guests, settings } from "@/server/services";
 
 export const metadata: Metadata = { title: "Access", robots: { index: false } };
@@ -17,12 +18,11 @@ export default async function AdminPage() {
       {isOwner ? (
         <>
           <InviteForm />
-          <section aria-labelledby="guests" className="mt-12">
-            <h2 id="guests" className="text-xl font-semibold">
-              Who has access
-            </h2>
-            <GuestList guests={await guests().list()} />
-          </section>
+          <div className="mt-12">
+            <Section title="Who has access">
+              <GuestList guests={await guests().list()} />
+            </Section>
+          </div>
         </>
       ) : (
         <LoginForm />
