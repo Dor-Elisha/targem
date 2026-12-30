@@ -1,15 +1,7 @@
+import { useText } from "@/components/text/TextProvider";
 import { Section } from "@/components/ui/Section";
-import { languageName } from "@/engine/render";
 import type { RunSummary } from "@/engine/run";
-import type { Lang } from "@/engine/types";
-import { isMovie } from "@/engine/video";
 import { HebrewLines } from "./HebrewLines";
-
-const listFormat = new Intl.ListFormat("en", { type: "disjunction" });
-
-function describeMissing(missing: Lang[]): string {
-  return `No ${listFormat.format(missing.map(languageName))} subtitles were available, so gender and meaning are less certain.`;
-}
 
 function TextList({ items }: { items: string[] }) {
   return (
@@ -24,18 +16,17 @@ function TextList({ items }: { items: string[] }) {
 }
 
 export function RunReport({ summary }: { summary: RunSummary }) {
+  const text = useText();
   const { evidence, uncertain, warnings, missingRefs, added, conflicts, sourceLang } = summary;
-  const video = isMovie(summary.episode) ? "movie" : "episode";
-  const source = languageName(sourceLang);
   return (
     <>
       {uncertain.length > 0 && (
-        <Section title="Uncertain lines">
+        <Section title={text.details.uncertain}>
           <ul className="mt-3 divide-y divide-line border-y border-line">
-            {uncertain.map(({ cue, time, text, reason }) => (
+            {uncertain.map(({ cue, time, text: line, reason }) => (
               <li key={cue} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[6rem_1fr_1fr]">
                 <span className="text-sm text-muted tabular-nums">{time}</span>
-                <HebrewLines lines={[text]} />
+                <HebrewLines lines={[line]} />
                 <span dir="auto" className="w-fit max-w-full text-sm text-muted">
                   {reason}
                 </span>
@@ -45,31 +36,31 @@ export function RunReport({ summary }: { summary: RunSummary }) {
         </Section>
       )}
       {added.length > 0 && (
-        <Section title="New in the glossary">
+        <Section title={text.details.glossaryNew}>
           <TextList items={added} />
         </Section>
       )}
       {conflicts.length > 0 && (
-        <Section title="Disagreements with the glossary">
+        <Section title={text.details.glossaryConflicts}>
           <TextList items={conflicts} />
         </Section>
       )}
       {warnings.length > 0 && (
-        <Section title="Warnings">
-          <TextList items={warnings.map(({ cue, rule, detail }) => `Line ${cue}, ${rule}: ${detail}`)} />
+        <Section title={text.details.warnings}>
+          <TextList items={warnings.map(({ cue, rule, detail }) => `${text.details.line(cue ?? 0)}, ${rule}: ${detail}`)} />
         </Section>
       )}
-      <Section title="Good to know">
+      <Section title={text.details.goodToKnow}>
         <ul className="mt-3 list-disc space-y-1 ps-5 text-muted">
           <li>
             {evidence.status === "confirmed"
-              ? `The subtitles were matched to the ${video}.`
-              : `Nothing in the subtitles confirmed that they belong to this ${video}, so check the first lines.`}{" "}
-            {evidence.detail}
+              ? text.details.confirmed(summary.episode)
+              : text.details.unconfirmed(summary.episode)}{" "}
+            <bdi className="rtl:block">{evidence.detail}</bdi>
           </li>
-          {missingRefs.length > 0 && <li>{describeMissing(missingRefs)}</li>}
-          {sourceLang !== "eng" && <li>There were no usable English subtitles, so this was translated from {source}.</li>}
-          <li>Timing comes from the {source} file and was not checked against your video.</li>
+          {missingRefs.length > 0 && <li>{text.details.missing(missingRefs)}</li>}
+          {sourceLang !== "eng" && <li>{text.details.otherSource(sourceLang)}</li>}
+          <li>{text.details.timing(sourceLang)}</li>
         </ul>
       </Section>
     </>

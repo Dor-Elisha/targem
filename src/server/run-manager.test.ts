@@ -70,7 +70,7 @@ const stopWith = async (run: RunRecord, reason: "budget" | "provider_error") => 
 it("launches one of two runs that a guest asked for at the same moment", async () => {
   const mine = manager.as(asGuest(await invite()));
   const [first, second] = await Promise.all([mine.start(episode(1)), mine.start(episode(2, "tt0000002"))]);
-  expect(second).toEqual({ ok: false, activeId: idOf(first), error: "Another episode is being translated" });
+  expect(second).toEqual({ ok: false, code: "other_active", activeId: idOf(first), error: "Another episode is being translated" });
   expect(await runs.list()).toHaveLength(1);
   expect(launched).toEqual([idOf(first)]);
 });
@@ -78,7 +78,7 @@ it("launches one of two runs that a guest asked for at the same moment", async (
 it("translates a series for one person at a time, without telling who", async () => {
   const [noa, amit] = [manager.as(asGuest(await invite())), manager.as(asGuest(await invite()))];
   const first = idOf(await noa.start(episode(1)));
-  const refused = { ok: false, activeId: null, error: "This series is being translated right now. Try again in a few minutes" };
+  const refused = { ok: false, code: "series_busy", activeId: null, error: "This series is being translated right now. Try again in a few minutes" };
   await expect(amit.start(episode(2))).resolves.toEqual(refused);
   await expect(amit.start(episode(1, "tt0000002"))).resolves.toMatchObject({ ok: true });
   await finish(first);
@@ -99,7 +99,7 @@ it("counts an episode once its subtitles were found, and stops at the last one",
   expect((await finish(id)).status).toBe("uploaded");
   expect(await usage()).toEqual([1]);
 
-  const noneLeft = { ok: false, activeId: null, error: "You have used all your episodes" };
+  const noneLeft = { ok: false, code: "no_episodes_left", activeId: null, error: "You have used all your episodes" };
   await expect(mine.start(episode(2))).resolves.toEqual(noneLeft);
   // The run that found no subtitles was never counted, so it cannot be used to get another episode.
   await expect(mine.resume(failed.id)).resolves.toEqual(noneLeft);
@@ -121,7 +121,7 @@ it("raises the limit of a run only for the owner, and only when it was reached",
   const guest = await invite();
   const run = newRun(episode(), { startedBy: guest.id });
   await stopWith(run, "budget");
-  await expect(manager.as(asGuest(guest)).resume(run.id)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("one run allows") });
+  await expect(manager.as(asGuest(guest)).resume(run.id)).resolves.toMatchObject({ ok: false, code: "over_limit", error: expect.stringContaining("one run allows") });
   expect(launched).toEqual([]);
 
   await expect(manager.as(owner).resume(run.id)).resolves.toMatchObject({ ok: true });
@@ -173,7 +173,7 @@ it("does not resume a run that is active, finished or unknown", async () => {
   await expect(mine.resume(id)).resolves.toMatchObject({ ok: false, activeId: id });
   await finish(id);
   await expect(mine.resume(id)).resolves.toMatchObject({ ok: false, activeId: null });
-  await expect(mine.resume("unknown")).resolves.toMatchObject({ ok: false, activeId: null });
+  await expect(mine.resume("unknown")).resolves.toMatchObject({ ok: false, code: "cannot_resume", activeId: null });
   expect(launched).toEqual([id]);
 });
 
@@ -222,7 +222,7 @@ it("continues after a long pause when nobody took its place", async () => {
 it("limits searches that find nothing, until the next day", async () => {
   const mine = manager.as(asGuest(await invite(1)));
   for (let i = 0; i < 11; i++) await finish(idOf(await mine.start(withoutSubtitles)));
-  await expect(mine.start(withoutSubtitles)).resolves.toMatchObject({ ok: false, error: expect.stringContaining("tomorrow") });
+  await expect(mine.start(withoutSubtitles)).resolves.toMatchObject({ ok: false, code: "daily_limit", error: expect.stringContaining("tomorrow") });
   now += 24 * 60 * 60 * 1000;
   await expect(mine.start(episode())).resolves.toMatchObject({ ok: true });
 });
@@ -256,6 +256,7 @@ it("refuses a movie where only episodes are translated, from guests and from the
   for (const person of [owner, asGuest(await invite())]) {
     await expect(manager.as(person).start(movie)).resolves.toEqual({
       ok: false,
+      code: "movies_local_only",
       activeId: null,
       error: "Movies can only be translated on your own computer",
     });
@@ -267,6 +268,6 @@ it("refuses a movie where only episodes are translated, from guests and from the
 it("translates a movie where that is allowed, and names it while it runs", async () => {
   manager = new RunManager({ ...options, allowsMovies: true });
   const id = idOf(await manager.as(owner).start(movie));
-  await expect(manager.as(owner).start(episode())).resolves.toEqual({ ok: false, activeId: id, error: "Another movie is being translated" });
+  await expect(manager.as(owner).start(episode())).resolves.toEqual({ ok: false, code: "other_active", activeId: id, error: "Another movie is being translated" });
   await expect(finish(id)).resolves.toMatchObject({ status: "uploaded", target: movie.target });
 });

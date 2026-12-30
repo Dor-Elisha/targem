@@ -1,3 +1,4 @@
+import { useText } from "@/components/text/TextProvider";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CONTACT_EMAIL, CONTACT_LINK } from "@/lib/contact";
 import { posterOf } from "@/lib/poster";
@@ -18,27 +19,29 @@ type DemoEndBodyProps = {
 
 /** The end of the demo: a taste of the result, and whom to ask for more. There is no file to download. */
 export function DemoEndBody({ run, corrections, isVisitor }: DemoEndBodyProps) {
+  const text = useText();
   return (
     <div className="grid items-start gap-5 sm:grid-cols-[25rem_1fr] sm:gap-9">
       <SubtitlePlayer lines={subtitleLines(corrections, LINES)} poster={posterOf(run.target.imdb)} />
       <div>
         <p className="text-lg leading-snug text-muted">
-          These are real lines from the translation.{isVisitor && " Other episodes need access."}
+          {text.ready.demoLines}
+          {isVisitor && ` ${text.othersNeedAccess}`}
         </p>
         <div className="mt-5 grid gap-3">
           {isVisitor ? (
             <>
               <ButtonLink href={CONTACT_LINK} size="big">
-                Request access
+                {text.requestAccess}
               </ButtonLink>
               <p className="text-center text-sm break-words text-muted">{CONTACT_EMAIL}</p>
               <PlayDemo episode={run} look="quiet" size="big">
-                Play the demo again
+                {text.ready.playAgain}
               </PlayDemo>
             </>
           ) : (
             <ButtonLink href="/" size="big">
-              Translate an episode
+              {text.ready.translateEpisode}
             </ButtonLink>
           )}
         </div>

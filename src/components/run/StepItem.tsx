@@ -1,22 +1,15 @@
+import { useText } from "@/components/text/TextProvider";
 import { Chevron } from "@/components/ui/Chevron";
 import type { Activity, StepProgress, StepStatus } from "@/lib/progress";
 
-const looks: Record<StepStatus, { label: string; color: string }> = {
-  waiting: { label: "Waiting", color: "text-muted" },
-  working: { label: "Working", color: "font-semibold text-accent" },
-  done: { label: "Done", color: "text-muted" },
-  stopped: { label: "Stopped", color: "font-semibold text-bad" },
+const colors: Record<StepStatus, string> = {
+  waiting: "text-muted",
+  working: "font-semibold text-accent",
+  done: "text-muted",
+  stopped: "font-semibold text-bad",
 };
 
-const stepNames: Record<StepProgress["name"], string> = {
-  locate: "Locate",
-  analyze: "Analyze",
-  translate: "Translate",
-  review: "Review",
-  check: "Check",
-  publish: "Save",
-};
-
+/** One line of the log. Like everything the agents write, it is in English in both languages. */
 function ActivityRow({ activity }: { activity: Activity }) {
   switch (activity.type) {
     case "model_call": {
@@ -54,11 +47,11 @@ function ActivityRow({ activity }: { activity: Activity }) {
 }
 
 export function StepItem({ step }: { step: StepProgress }) {
-  const { label, color } = looks[step.status];
+  const text = useText();
   const heading = (
     <>
-      <span className="font-semibold">{stepNames[step.name]}</span>
-      <span className={`ms-auto text-sm ${color}`}>{label}</span>
+      <span className="font-semibold">{text.details.steps[step.name]}</span>
+      <span className={`ms-auto text-sm ${colors[step.status]}`}>{text.details.stepStatuses[step.status]}</span>
     </>
   );
   const row = "flex min-h-11 items-center gap-3";
@@ -72,14 +65,18 @@ export function StepItem({ step }: { step: StepProgress }) {
             {heading}
             <Chevron className="text-muted transition-transform group-open:rotate-180" />
           </summary>
-          <ul className="mb-3 space-y-2 text-sm">
+          <ul dir="ltr" className="mb-3 space-y-2 text-sm">
             {step.activity.map((activity, i) => (
               <ActivityRow key={i} activity={activity} />
             ))}
           </ul>
         </details>
       )}
-      {step.summary && <p className="mb-2 text-sm break-words text-muted">{step.summary}</p>}
+      {step.summary && (
+        <p className="mb-2 text-sm break-words text-muted">
+          <bdi>{step.summary}</bdi>
+        </p>
+      )}
     </li>
   );
 }

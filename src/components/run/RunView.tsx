@@ -1,19 +1,19 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import { useText } from "@/components/text/TextProvider";
 import { Screen } from "@/components/ui/Screen";
-import { isMovie, videoInWords } from "@/engine/video";
-import { MOVIE_PATIENCE } from "@/lib/movies";
+import { isMovie } from "@/engine/video";
 import { readProgress, type Progress } from "@/lib/progress";
 import type { RunDetails, VisibleEvent } from "@/lib/run-view";
 import { currentStage, DEMO_PACE, MOVIE_PACE, ringOf, type Stage } from "@/lib/stage";
+import type { Text } from "@/text";
 import { AgentPicture, TeamPicture } from "./AgentPicture";
 import { DemoEndBody } from "./DemoEndBody";
 import { ReadyBody } from "./ReadyBody";
 import { StoppedBody } from "./StoppedBody";
 import { TeamList } from "./TeamList";
 import { TechnicalDetails } from "./TechnicalDetails";
-import { wordsOf } from "./agents";
 import { useRunEvents } from "./use-run-events";
 import { useServerTime } from "./use-server-time";
 import { useStage } from "./use-stage";
@@ -33,14 +33,15 @@ type RunViewProps = {
 
 type View = { title: string; note: string; picture: ReactNode; body: ReactNode };
 
-function describe(stage: Stage, { scenes }: Progress, { target }: RunDetails): string {
-  if (stage === "saving") return "Saving your subtitles";
-  if (stage === "translate" && scenes) return `${scenes.done} of ${scenes.total} scenes are done`;
-  return wordsOf(stage, target).working;
+function describe(stage: Stage, { scenes }: Progress, { target }: RunDetails, { run }: Text): string {
+  if (stage === "saving") return run.saving;
+  if (stage === "translate" && scenes) return run.scenes(scenes.done, scenes.total);
+  return run.agent(stage, target).working;
 }
 
 /** A run from start to end: the agents at work, and then the result or the reason it stopped. */
 export function RunView({ run, initialEvents, renderedAt, isDemo, isVisitor, canResume, addon }: RunViewProps) {
+  const text = useText();
   const progress = readProgress(useRunEvents(run, initialEvents));
   const isRunning = run.status === "running";
   const now = useServerTime(renderedAt, isRunning);
@@ -52,34 +53,34 @@ export function RunView({ run, initialEvents, renderedAt, isDemo, isVisitor, can
     const agent = stage === "saving" ? "review" : stage;
     const ring = ringOf(agent, progress, now, pace);
     return {
-      title: `Translating your ${isMovie(run.target) ? "movie" : "episode"}`,
-      note: describe(stage, progress, run),
+      title: text.run.title(run.target),
+      note: describe(stage, progress, run, text),
       picture: <AgentPicture agent={agent} ring={ring} />,
       body: (
         <>
           <TeamList target={run.target} stage={stage} ring={ring} />
-          {isMovie(run.target) && <p className="mt-4 text-sm text-muted">{MOVIE_PATIENCE.join(" ")}</p>}
-          {isDemo && <p className="mt-4 text-sm text-muted">This is a recording of a real translation, played faster.</p>}
+          {isMovie(run.target) && <p className="mt-4 text-sm text-muted">{text.run.moviePatience.join(" ")}</p>}
+          {isDemo && <p className="mt-4 text-sm text-muted">{text.run.isRecording}</p>}
         </>
       ),
     };
   }
 
   function ended(): View {
-    const note = videoInWords(run);
+    const note = text.video(run);
     if (run.status !== "uploaded" && !isFinished) {
       const stage = currentStage(progress);
       const agent = stage === "saving" ? "review" : stage;
       const stoppedAt = progress.lastAt ? Date.parse(progress.lastAt) : 0;
       return {
-        title: "The translation stopped",
+        title: text.stopped.title,
         note,
         picture: <AgentPicture agent={agent} ring={ringOf(agent, progress, stoppedAt, isDemo ? 1 : pace)} isOff />,
         body: <StoppedBody run={run} stage={stage} canResume={canResume} />,
       };
     }
     return {
-      title: isFinished ? "Already translated" : "Your subtitles are ready",
+      title: isFinished ? text.alreadyTranslated : text.ready.title,
       note,
       picture: <TeamPicture />,
       body: isDemo ? (
@@ -91,7 +92,7 @@ export function RunView({ run, initialEvents, renderedAt, isDemo, isVisitor, can
   }
 
   const { title, note, picture, body } = shown === "end" ? ended() : working(shown);
-  const agent = shown === "end" || shown === "saving" ? null : wordsOf(shown, run.target);
+  const agent = shown === "end" || shown === "saving" ? null : text.run.agent(shown, run.target);
   const announcement = agent ? `${agent.name}: ${agent.working}` : shown === "end" ? title : note;
   return (
     <Screen

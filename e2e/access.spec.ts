@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expectOnlyHebrew, useHebrew } from "./hebrew-page";
 
 const baseURL = "http://127.0.0.1:3203";
 test.use({ baseURL });
@@ -143,4 +144,38 @@ test("has no movies online, not even for the owner", async ({ page }) => {
   await expect(started.json()).resolves.toMatchObject({ error: "Movies can only be translated on your own computer" });
   expect((await page.request.get("/api/movies/tt0000101")).status()).toBe(404);
   expect((await page.request.get("/api/subtitles/tt0000101")).status()).toBe(404);
+});
+
+test("invites and manages in Hebrew", async ({ page, browser, context }) => {
+  await useHebrew(context, baseURL);
+  const main = page.getByRole("main");
+  await page.goto("/admin");
+  await expect(page.getByLabel("סיסמה")).toHaveAttribute("dir", "ltr");
+  await page.getByLabel("סיסמה").fill("wrong");
+  await page.getByRole("button", { name: "היכנס" }).click();
+  await expect(page.getByText("הסיסמה שגויה.")).toBeVisible();
+  await page.getByLabel("סיסמה").fill("password for tests");
+  await page.getByRole("button", { name: "היכנס" }).click();
+  await page.getByLabel("שם").fill("Dana");
+  await page.getByLabel("פרקים").fill("2");
+  await page.getByRole("button", { name: "צור קישור" }).click();
+  const link = await page.getByLabel("קישור עבור").inputValue();
+  await expect(page.getByRole("listitem").filter({ hasText: "Dana" })).toContainText("נוצלו 0 מתוך 2 פרקים");
+  await expectOnlyHebrew(main);
+
+  const theirs = await browser.newContext({ baseURL });
+  await useHebrew(theirs, baseURL);
+  const guest = await theirs.newPage();
+  await guest.goto(link);
+  await expect(title(guest)).toHaveText("הזמנה מ־\u2068Dor\u2069 לתרגם 2 פרקים");
+  await expectOnlyHebrew(guest.getByRole("main"));
+  await guest.getByRole("button", { name: "התחל" }).click();
+  await expect(guest.getByText("נשארו 2 מתוך 2 פרקים")).toBeVisible();
+  await guest.setViewportSize({ width: 320, height: 700 });
+  expect(await overflow(guest)).toBeLessThanOrEqual(0);
+
+  await page.goto("/");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.getByRole("link", { name: "נהל גישה" })).toBeVisible();
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

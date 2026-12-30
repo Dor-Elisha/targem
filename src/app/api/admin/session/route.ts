@@ -11,11 +11,11 @@ export function POST(request: Request) {
   const { access } = settings();
   return handleChange(request, settings(), {
     schema: loginRequest,
-    invalid: "Enter the password",
+    invalid: { code: "invalid", error: "Enter the password" },
     work: async ({ password }) => {
-      if (!access) return problem(404, "There is nothing to manage here");
-      if (!(await mayTryLogin(database(), addressOf(request)))) return problem(429, "Too many attempts. Try again in 15 minutes");
-      if (!isPassword(password, access.password)) return problem(401, "Wrong password");
+      if (!access) return problem(404, "unknown", "There is nothing to manage here");
+      if (!(await mayTryLogin(database(), addressOf(request)))) return problem(429, "too_many_attempts", "Too many attempts. Try again in 15 minutes");
+      if (!isPassword(password, access.password)) return problem(401, "wrong_password", "Wrong password");
       (await cookies()).set(ownerCookie(createOwnerSession(access.password), access.origin));
       return Response.json({});
     },

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useText } from "@/components/text/TextProvider";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { CopyField } from "@/components/ui/CopyField";
 import { DownloadLink } from "@/components/ui/DownloadLink";
@@ -15,24 +16,23 @@ type SubtitleActionsProps = {
 
 /** What can be done with a finished file: download it, or watch with it in Stremio. */
 export function SubtitleActions({ target, addon, children }: SubtitleActionsProps) {
+  const { ready } = useText();
   return (
-    <section aria-label="Subtitles" className="mt-6 grid gap-3.5">
+    <section aria-label={ready.subtitles} className="mt-6 grid gap-3.5">
       <DownloadLink target={target} />
       {addon && (
         <ButtonLink href={addon.install} look="quiet" size="big">
-          Add to Stremio
+          {ready.addToStremio}
         </ButtonLink>
       )}
       {children}
       {addon && (
         <div className="mt-2 text-muted">
-          <p>
-            They are also in {OWNER_FIRST_NAME}&apos;s Stremio addon. Add it once, and every translated episode shows up there automatically.
-          </p>
+          <p>{ready.addonNote(OWNER_FIRST_NAME)}</p>
           <details className="mt-1">
-            <summary className="min-h-11 content-center text-accent">Did Stremio not open?</summary>
-            <p className="mb-3">Copy this address and paste it in the search box of the Addons page in Stremio.</p>
-            <CopyField label="Addon address" value={addon.manifest} />
+            <summary className="min-h-11 content-center text-accent">{ready.addonHelp}</summary>
+            <p className="mb-3">{ready.addonHelpText}</p>
+            <CopyField label={ready.addonAddress} value={addon.manifest} />
           </details>
         </div>
       )}

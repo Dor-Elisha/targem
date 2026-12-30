@@ -33,14 +33,14 @@ export class ReplayRuns implements Runs {
   async start({ target }: Video): Promise<StartResult> {
     const { run } = this.recording;
     if (!isSameVideo(target, run.target)) {
-      return { ok: false, activeId: null, error: `Only ${videoName(run)} is in the demo` };
+      return { ok: false, code: "demo_only", activeId: null, error: `Only ${videoName(run)} is in the demo` };
     }
     return { ok: true, id: this.idOf(this.now()) };
   }
 
   /** A replay never stops early, so there is nothing to resume. */
   async resume(): Promise<StartResult> {
-    return { ok: false, activeId: null, error: "This run cannot be resumed" };
+    return { ok: false, code: "cannot_resume", activeId: null, error: "This run cannot be resumed" };
   }
 
   async get(id: string): Promise<RunRecord | null> {

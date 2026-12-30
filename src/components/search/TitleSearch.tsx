@@ -1,16 +1,10 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
+import { useText } from "@/components/text/TextProvider";
 import { Poster } from "@/components/ui/Poster";
 import type { Suggestion } from "@/lib/movies";
 import { useSuggestions } from "./use-suggestions";
-
-const kinds = { series: "Series", movie: "Movie" };
-
-const words = {
-  series: { label: "Series", placeholder: "Search for a series", nothing: "No series found" },
-  both: { label: "Series or movie", placeholder: "Search for a series or a movie", nothing: "No series or movies found" },
-};
 
 type TitleSearchProps = {
   /** Whether movies are part of the search. */
@@ -20,7 +14,8 @@ type TitleSearchProps = {
 
 /** A text field that suggests titles while typing. Follows the ARIA combobox pattern. */
 export function TitleSearch({ hasMovies, onChoose }: TitleSearchProps) {
-  const { label, placeholder, nothing } = hasMovies ? words.both : words.series;
+  const { search } = useText();
+  const { label, placeholder, nothing } = hasMovies ? search.both : search.series;
   const id = useId();
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -68,6 +63,8 @@ export function TitleSearch({ hasMovies, onChoose }: TitleSearchProps) {
           aria-expanded={isListShown}
           aria-controls={`${id}-list`}
           aria-activedescendant={isListShown ? optionId(activeIndex) : undefined}
+          // Names are typed in English also where the page reads from the right.
+          dir={text ? "auto" : undefined}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -100,8 +97,10 @@ export function TitleSearch({ hasMovies, onChoose }: TitleSearchProps) {
                 className="flex cursor-pointer items-center gap-4 px-3.5 py-2 text-lg aria-selected:bg-tint sm:px-5"
               >
                 <Poster src={title.poster} />
-                <span className="min-w-0 font-medium break-words">{title.name}</span>{" "}
-                <span className="ms-auto shrink-0 text-base text-muted tabular-nums">{[title.kind && kinds[title.kind], title.year].filter(Boolean).join(" · ")}</span>
+                <span className="min-w-0 font-medium break-words">
+                  <bdi>{title.name}</bdi>
+                </span>{" "}
+                <span className="ms-auto shrink-0 text-base text-muted tabular-nums">{[title.kind && search.kinds[title.kind], title.year].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>

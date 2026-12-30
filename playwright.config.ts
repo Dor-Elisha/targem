@@ -4,6 +4,7 @@ const port = 3201;
 const demoPort = 3202;
 const hostedPort = 3203;
 const localPort = 3204;
+const hebrewPort = 3205;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -50,6 +51,12 @@ export default defineConfig({
       command: `npx next start -H 127.0.0.1 -p ${localPort}`,
       env: { ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "", GEMINI_API_KEY: "", ADMIN_PASSWORD: "", TARGEM_ORIGIN: "" },
       url: `http://127.0.0.1:${localPort}`,
+      timeout: 30_000,
+    },
+    {
+      command: `npx next start -H 127.0.0.1 -p ${hebrewPort}`,
+      env: { TARGEM_FAKE: "1" },
+      url: `http://127.0.0.1:${hebrewPort}`,
       timeout: 30_000,
     },
   ],

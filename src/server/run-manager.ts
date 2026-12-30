@@ -6,12 +6,13 @@ import type { EngineDeps, LibraryEntry, RunStore } from "@/engine/ports";
 import { OWNER, type RunRecord } from "@/engine/run";
 import type { RunEvent, VideoRef } from "@/engine/types";
 import { isMovie, isSameVideo, type Video } from "@/engine/video";
+import type { Failure, FailureCode } from "@/lib/failure";
 import type { Kv } from "@/providers/storage/kv";
 import type { Access, Guest } from "./access";
 
 export type Person = { kind: "owner" } | { kind: "guest"; guest: Guest };
 export type FinishedFile = { entry: LibraryEntry; srt: string };
-export type StartResult = { ok: true; id: string } | { ok: false; activeId: string | null; error: string };
+export type StartResult = { ok: true; id: string } | ({ ok: false } & Failure);
 
 /** What pages and routes need, whether runs are real or replayed. */
 export interface Runs {
@@ -51,7 +52,7 @@ const locksOf = (run: RunRecord) => [personLock(run.startedBy), seriesLock(run.t
 const holderOf = (runId: string, attempt: string) => `${runId}:${attempt}`;
 const runOf = (holder: string | null | undefined) => holder?.split(":")[0] ?? null;
 const idOf = (person: Person) => (person.kind === "owner" ? OWNER : person.guest.id);
-const refuse = (error: string, activeId: string | null = null): StartResult => ({ ok: false, activeId, error });
+const refuse = (code: FailureCode, error: string, activeId: string | null = null): StartResult => ({ ok: false, code, activeId, error });
 
 /** Decides who may run what, and does the work of a run slice by slice. */
 export class RunManager {
@@ -102,9 +103,9 @@ export class RunManager {
   }
 
   private async resume(run: RunRecord | null, person: Person): Promise<StartResult> {
-    if (!run || run.status === "uploaded") return refuse("This run cannot be resumed");
+    if (!run || run.status === "uploaded") return refuse("cannot_resume", "This run cannot be resumed");
     const isOverLimit = run.stop?.reason === "budget";
-    if (isOverLimit && person.kind === "guest") return refuse("This episode needs more work than one run allows");
+    if (isOverLimit && person.kind === "guest") return refuse("over_limit", "This episode needs more work than one run allows");
     const { capUsd: limit } = this.options;
     const capUsd = limit === null ? null : isOverLimit ? run.spentUsd + limit : run.capUsd;
     return this.begin({ ...run, capUsd, status: "running", stop: null }, person);
@@ -112,7 +113,7 @@ export class RunManager {
 
   private async begin(run: RunRecord, person: Person): Promise<StartResult> {
     const { runs, access, kv, createDeps, launch, allowsMovies } = this.options;
-    if (isMovie(run.target) && !allowsMovies) return refuse("Movies can only be translated on your own computer");
+    if (isMovie(run.target) && !allowsMovies) return refuse("movies_local_only", "Movies can only be translated on your own computer");
     // Fails here when a setting is missing, before anything is stored.
     createDeps();
     const attempt = randomBytes(6).toString("hex");
@@ -120,21 +121,21 @@ export class RunManager {
     if (!(await kv.hold([personLock(run.startedBy)], holder, LOCK_SECONDS))) {
       const activeId = runOf(await kv.get(personLock(run.startedBy)));
       const active = activeId && (await runs.get(activeId));
-      return refuse(`Another ${active && isMovie(active.target) ? "movie" : "episode"} is being translated`, activeId);
+      return refuse("other_active", `Another ${active && isMovie(active.target) ? "movie" : "episode"} is being translated`, activeId);
     }
     try {
       if (!(await kv.hold([seriesLock(run.target.imdb)], holder, LOCK_SECONDS))) {
         await this.release(run, attempt);
-        return refuse("This series is being translated right now. Try again in a few minutes");
+        return refuse("series_busy", "This series is being translated right now. Try again in a few minutes");
       }
       // Checked while holding the place, so two requests cannot both take the last episode.
       if (person.kind === "guest" && !(await access.canUse(person.guest, run.id))) {
         await this.release(run, attempt);
-        return refuse("You have used all your episodes");
+        return refuse("no_episodes_left", "You have used all your episodes");
       }
       if (person.kind === "guest" && !(await this.mayStartToday(person.guest))) {
         await this.release(run, attempt);
-        return refuse("You have started many runs today. Try again tomorrow");
+        return refuse("daily_limit", "You have started many runs today. Try again tomorrow");
       }
       await runs.save(run);
       await launch(run.id, attempt);

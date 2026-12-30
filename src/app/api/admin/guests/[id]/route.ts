@@ -6,9 +6,9 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/ad
   const { id } = await params;
   return handleChange(request, settings(), {
     schema: emptyRequest,
-    invalid: "This guest could not be removed",
+    invalid: { code: "unknown", error: "This guest could not be removed" },
     work: async () => {
-      if (!settings().access || (await currentViewer()).kind !== "owner") return problem(403, "Log in again");
+      if (!settings().access || (await currentViewer()).kind !== "owner") return problem(403, "log_in_again", "Log in again");
       await guests().revoke(id);
       return Response.json({});
     },

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { sendJson, type Failure } from "@/lib/send-json";
+import type { Failure } from "@/lib/failure";
+import { sendJson } from "@/lib/send-json";
 
 /** Sends one request at a time and keeps the reason when it fails. */
 export function useSend<T>(onSuccess: (value: T) => void) {

@@ -9,9 +9,9 @@ export function POST(request: Request) {
   const { access } = settings();
   return handleChange(request, settings(), {
     schema: acceptRequest,
-    invalid: "This link no longer works",
+    invalid: { code: "link_ended", error: "This link no longer works" },
     work: async ({ token }) => {
-      if (!access || !(await guests().find(token))) return problem(404, "This link no longer works");
+      if (!access || !(await guests().find(token))) return problem(404, "link_ended", "This link no longer works");
       (await cookies()).set(guestCookie(token, access.origin));
       return Response.json({});
     },

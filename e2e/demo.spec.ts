@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectOnlyHebrew, overflow, useHebrew } from "./hebrew-page";
 
 test.use({ baseURL: "http://127.0.0.1:3202" });
 
@@ -148,4 +149,25 @@ test("allows the second address that the poster service redirects to", async ({ 
   const images = policy.split("; ").find((rule) => rule.startsWith("img-src"));
   expect(images).toContain("https://images.metahub.space");
   expect(images).toContain("https://live.metahub.space");
+});
+
+test("plays in Hebrew from the start page to the end", async ({ page, context }) => {
+  await useHebrew(context, "http://127.0.0.1:3202");
+  const main = page.getByRole("main");
+  await page.goto("/");
+  await expect(title(page)).toHaveText("איזה פרק לתרגם לעברית?");
+  await expect(page.getByRole("link", { name: "בקש גישה" })).toBeVisible();
+  await expectOnlyHebrew(main);
+  await page.getByRole("button", { name: "הפעל את הדמו" }).click();
+  await expect(agent(page, "locate")).toContainText("בעבודה");
+  await expectOnlyHebrew(main);
+
+  await page.goto(startedAgo(25_000));
+  await expect(page.getByText(/^\d מתוך 8 סצנות מוכנות$/)).toBeVisible();
+  await page.goto(startedAgo(600_000));
+  await expect(title(page)).toHaveText("הכתוביות שלך מוכנות");
+  await expect(main).toContainText("אלה שורות אמיתיות מהתרגום.");
+  await expectOnlyHebrew(main);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

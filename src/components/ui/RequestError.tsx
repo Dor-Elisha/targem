@@ -1,15 +1,19 @@
+"use client";
+
 import Link from "next/link";
-import type { Failure } from "@/lib/send-json";
+import { useText } from "@/components/text/TextProvider";
+import type { Failure } from "@/lib/failure";
 
 export function RequestError({ failure }: { failure: Failure | null }) {
+  const text = useText();
   return (
     <div role="alert" className="text-bad">
       {failure && (
         <p className="mt-3">
-          {failure.error}.{" "}
+          {text.failure(failure)}.{" "}
           {failure.activeId && (
             <Link href={`/runs/${failure.activeId}`} className="underline">
-              Open the active run
+              {text.openActiveRun}
             </Link>
           )}
         </p>

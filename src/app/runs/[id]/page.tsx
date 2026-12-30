@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RunView } from "@/components/run/RunView";
-import { videoName } from "@/engine/video";
 import { toRunDetails, toVisibleEvent } from "@/lib/run-view";
 import { addonLinkFor, currentViewer, servicesForRun } from "@/server/services";
+import { currentText } from "@/server/text";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
   const { id } = await params;
   const run = await servicesForRun(await currentViewer(), id).runs.get(id);
-  return { title: run ? videoName(run) : "Run not found" };
+  const text = await currentText();
+  return { title: run ? text.videoShort(run) : text.run.notFound };
 }
 
 /** Read once for each request, after the run was loaded. */

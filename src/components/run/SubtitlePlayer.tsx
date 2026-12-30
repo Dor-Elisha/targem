@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { useText } from "@/components/text/TextProvider";
 
 const LINE_MS = 3_500;
 
@@ -14,6 +15,7 @@ type SubtitlePlayerProps = {
 
 /** A small screen with translated lines, as they look in a player. With reduced motion they are all there at once. */
 export function SubtitlePlayer({ lines, poster }: SubtitlePlayerProps) {
+  const text = useText();
   const [shown, setShown] = useState(0);
   const { length } = lines;
   useEffect(() => {
@@ -24,7 +26,7 @@ export function SubtitlePlayer({ lines, poster }: SubtitlePlayerProps) {
   return (
     <div
       role="group"
-      aria-label="Translated lines"
+      aria-label={text.ready.translatedLines}
       className="relative grid aspect-video w-full content-end overflow-hidden rounded-xl bg-black motion-reduce:aspect-auto"
     >
       <Image src={poster} alt="" fill unoptimized referrerPolicy="no-referrer" className="scale-125 object-cover object-[center_25%] blur-lg brightness-60" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useText } from "@/components/text/TextProvider";
 import { Screen } from "@/components/ui/Screen";
 import type { Suggestion } from "@/lib/movies";
 import { ChosenMovie } from "./ChosenMovie";
@@ -20,6 +21,7 @@ type StartScreenProps = {
 
 /** Two stages on one page: find a title, then choose an episode of a series or see what is known about a movie. */
 export function StartScreen({ canTranslate, hasMovies, action, children }: StartScreenProps) {
+  const { home } = useText();
   const [chosen, setChosen] = useState<Suggestion | null>(null);
   const more = <div className="grid gap-9 sm:gap-11">{children}</div>;
   if (chosen) {
@@ -28,7 +30,7 @@ export function StartScreen({ canTranslate, hasMovies, action, children }: Start
   }
   return (
     <Screen
-      title={hasMovies ? "What do you want in Hebrew?" : "Which episode do you want in Hebrew?"}
+      title={hasMovies ? home.titleWithMovies : home.title}
       note={<TitleSearch hasMovies={hasMovies} onChoose={setChosen} />}
       action={action}
     >

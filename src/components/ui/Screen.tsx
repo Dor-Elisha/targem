@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LanguageSwitch } from "@/components/text/LanguageSwitch";
 
 type ScreenProps = {
   /** The heading of the page. */
@@ -20,14 +21,18 @@ const column = "mx-auto w-full max-w-[50.5rem] px-6";
 
 /** The frame of every page: a navy band that keeps its height from page to page, and one white column under it. */
 export function Screen({ title, picture, note, action, children }: ScreenProps) {
-  const heading = "font-bold tracking-[-0.035em] break-words";
+  const heading = "font-bold tracking-[-0.035em] break-words rtl:tracking-[-0.01em]";
   return (
     <>
-      <header data-band className="flex h-16 items-center justify-between gap-4 bg-ink px-6 text-white sm:h-24 sm:px-16">
+      {/* The row keeps its order in both languages, so the name of the app never moves. */}
+      <header data-band className="flex h-16 items-center justify-between gap-4 bg-ink px-6 text-white sm:h-24 sm:px-16 rtl:flex-row-reverse">
         <Link href="/" className="inline-flex min-h-11 items-center text-2xl font-bold tracking-tight">
           Targem
         </Link>
-        {action && <div className="sm:text-lg">{action}</div>}
+        <div className="flex items-center gap-4 sm:gap-8 sm:text-lg rtl:flex-row-reverse">
+          {action}
+          <LanguageSwitch />
+        </div>
       </header>
       <main>
         <div data-band className="flex min-h-50 bg-ink pb-7 text-white sm:min-h-76 sm:pb-10">

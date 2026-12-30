@@ -7,10 +7,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/runs
   const { id } = await params;
   return handleChange(request, settings(), {
     schema: emptyRequest,
-    invalid: "This run cannot be resumed",
+    invalid: { code: "cannot_resume", error: "This run cannot be resumed" },
     work: async () => {
       const viewer = await currentViewer();
-      if (isRevoked(viewer)) return problem(403, "Your invite no longer works");
+      if (isRevoked(viewer)) return problem(403, "invite_ended", "Your invite no longer works");
       return runResponse(await servicesForRun(viewer, id).runs.resume(id), 202);
     },
   });

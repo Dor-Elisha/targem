@@ -73,10 +73,11 @@ it("refuses other episodes, resuming and ids it did not make", async () => {
   const other = { ...episode, target: { ...episode.target, episode: 1 } };
   await expect(runs.start(other)).resolves.toEqual({
     ok: false,
+    code: "demo_only",
     activeId: null,
     error: "Only Black Clover S02E12 is in the demo",
   });
-  await expect(runs.resume()).resolves.toMatchObject({ ok: false, activeId: null });
+  await expect(runs.resume()).resolves.toMatchObject({ ok: false, code: "cannot_resume", activeId: null });
   const future = `demo-${(clock.now + 3_600_000).toString(36)}`;
   for (const id of ["", "demo-", "demo-!", "../x", future]) await expect(runs.get(id)).resolves.toBeNull();
 });

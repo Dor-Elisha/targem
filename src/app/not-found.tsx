@@ -1,11 +1,13 @@
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Screen } from "@/components/ui/Screen";
+import { currentText } from "@/server/text";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { notFound } = await currentText();
   return (
-    <Screen title="This page does not exist">
+    <Screen title={notFound.title}>
       <ButtonLink href="/" size="big">
-        Go to the start
+        {notFound.back}
       </ButtonLink>
     </Screen>
   );

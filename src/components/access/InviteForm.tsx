@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useText } from "@/components/text/TextProvider";
 import { Button } from "@/components/ui/Button";
 import { CopyField } from "@/components/ui/CopyField";
 import { RequestError } from "@/components/ui/RequestError";
@@ -11,6 +12,7 @@ import { DEFAULT_EPISODES, MAX_EPISODES } from "@/lib/invites";
 
 /** Creates an invite. The link is shown once, because only its hash is stored. */
 export function InviteForm() {
+  const text = useText();
   const router = useRouter();
   const [name, setName] = useState("");
   const [episodes, setEpisodes] = useState(String(DEFAULT_EPISODES));
@@ -31,9 +33,9 @@ export function InviteForm() {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-          <TextField label="Name" required maxLength={60} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+          <TextField label={text.admin.name} required maxLength={60} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
           <TextField
-            label="Episodes"
+            label={text.admin.episodes}
             type="number"
             required
             min={1}
@@ -44,15 +46,15 @@ export function InviteForm() {
         </div>
         <div className="mt-5">
           <Button type="submit" disabled={isPending}>
-            Create link
+            {text.admin.createLink}
           </Button>
         </div>
         <RequestError failure={failure} />
       </form>
       {created && (
-        <section aria-label="New link" className="mt-6 rounded-[10px] bg-tint p-5">
-          <CopyField label={`Link for ${created.name}`} value={created.url} />
-          <p className="mt-3 text-sm text-muted">Copy it now. It is not shown again, and anyone who has it can use these episodes.</p>
+        <section aria-label={text.admin.newLink} className="mt-6 rounded-[10px] bg-tint p-5">
+          <CopyField label={text.admin.linkFor(created.name)} value={created.url} />
+          <p className="mt-3 text-sm text-muted">{text.admin.linkNote}</p>
         </section>
       )}
     </>

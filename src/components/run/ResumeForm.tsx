@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useText } from "@/components/text/TextProvider";
 import { Button } from "@/components/ui/Button";
 import { RequestError } from "@/components/ui/RequestError";
 import { useSend } from "@/components/ui/use-send";
 
 export function ResumeForm({ runId }: { runId: string }) {
+  const text = useText();
   const router = useRouter();
   const { send, isPending, failure } = useSend(() => router.refresh());
 
@@ -17,7 +19,7 @@ export function ResumeForm({ runId }: { runId: string }) {
       }}
     >
       <Button type="submit" size="big" disabled={isPending}>
-        Continue
+        {text.stopped.resume}
       </Button>
       <RequestError failure={failure} />
     </form>

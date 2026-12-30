@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CopyField } from "@/components/ui/CopyField";
 import { Section } from "@/components/ui/Section";
 import { TextLink } from "@/components/ui/TextLink";
+import { currentText } from "@/server/text";
 
 type KeyPanelProps = {
   companies: { name: string; keyPage: string }[];
@@ -10,13 +11,14 @@ type KeyPanelProps = {
 };
 
 /** Shown on a person's own computer until there is a key to translate with. */
-export function KeyPanel({ companies, command }: KeyPanelProps) {
+export async function KeyPanel({ companies, command }: KeyPanelProps) {
+  const { key } = await currentText();
   return (
-    <Section title="Add your API key to translate">
-      <p className="mt-2 text-muted sm:text-lg">You do this once, and it takes a few minutes.</p>
+    <Section title={key.title}>
+      <p className="mt-2 text-muted sm:text-lg">{key.note}</p>
       <ol className="mt-7 grid gap-8">
-        <Step number={1} title="Get a key">
-          <p>An API key is a secret code that lets Targem use an AI model. Sign in to one of these and create a key:</p>
+        <Step number={1} title={key.get}>
+          <p>{key.getText}</p>
           <ul className="flex flex-wrap gap-x-7">
             {companies.map(({ name, keyPage }) => (
               <li key={name}>
@@ -26,17 +28,17 @@ export function KeyPanel({ companies, command }: KeyPanelProps) {
               </li>
             ))}
           </ul>
-          <p>A ChatGPT, Claude or Gemini subscription is not a key.</p>
+          <p>{key.getNote}</p>
         </Step>
-        <Step number={2} title="Give it to Targem">
-          <p>Open the Terminal app (Command Prompt on Windows), paste this line and press Enter:</p>
+        <Step number={2} title={key.give}>
+          <p>{key.giveText}</p>
           <div className="mt-3 text-ink">
-            <CopyField label="Line to paste" value={command} />
+            <CopyField label={key.line} value={command} />
           </div>
-          <p>A text file opens. Paste your key right after the = sign of its company, and save the file.</p>
+          <p>{key.giveNote}</p>
         </Step>
-        <Step number={3} title="Refresh this page">
-          <p>These steps disappear, and you can translate. If they are still here, close Targem and start it again.</p>
+        <Step number={3} title={key.refresh}>
+          <p>{key.refreshText}</p>
         </Step>
       </ol>
     </Section>

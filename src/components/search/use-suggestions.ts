@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useText } from "@/components/text/TextProvider";
 import { getJson } from "@/lib/get-json";
 import type { Suggestion } from "@/lib/movies";
 import { MIN_QUERY_LENGTH } from "@/lib/series";
@@ -12,6 +13,7 @@ type Suggestions = { items: Suggestion[]; message: string | null };
 
 /** Searches after a short pause in typing. Earlier suggestions stay until new ones arrive. */
 export function useSuggestions(text: string, nothingFound: string): Suggestions {
+  const { search } = useText();
   const query = text.trim();
   const isLongEnough = query.length >= MIN_QUERY_LENGTH;
   const [result, setResult] = useState<Result | null>(null);
@@ -37,6 +39,6 @@ export function useSuggestions(text: string, nothingFound: string): Suggestions 
   if (!isLongEnough) return { items: [], message: null };
   const items = result?.items ?? [];
   if (items.length > 0) return { items, message: null };
-  if (result?.query !== query) return { items, message: "Searching…" };
-  return { items, message: result.hasFailed ? "The search is not responding. Try again in a moment." : nothingFound };
+  if (result?.query !== query) return { items, message: search.searching };
+  return { items, message: result.hasFailed ? search.failed : nothingFound };
 }
