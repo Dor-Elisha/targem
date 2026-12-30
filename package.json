@@ -1,8 +1,18 @@
 {
   "name": "targem",
   "version": "0.1.0",
+  "description": "Hebrew subtitles for TV series and anime, translated by AI agents",
   "private": true,
   "license": "MIT",
+  "author": "Dor Elisha",
+  "homepage": "https://targem.dorelisha.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dor-Elisha/targem.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3200",
     "build": "next build",
@@ -40,5 +50,13 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@oclif/core": {
+      "minimatch": "^11.0.31"
+    },
+    "@vercel/queue": {
+      "minimatch": "^11.0.31"
+    }
   }
 }
