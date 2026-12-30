@@ -4,7 +4,7 @@
 
 It is free and open source, and runs on your own computer. *Targem* (תרגם) is Hebrew for "translate". To see it work without installing anything, open the [online demo](https://targem.dorelisha.dev), which replays a real translation.
 
-![A finished run: the six steps and a line that the review corrected](docs/run.png)
+![An episode being translated: Locate and Analyze are done, and Translate is writing the Hebrew scene by scene](docs/run.png)
 
 **Why not translate line by line?** Hebrew marks gender in "you", in verbs and in adjectives, and English hides it. A line-by-line translation therefore often addresses a woman as a man. Targem first reads the whole episode, together with the same subtitles in other languages, and works out who is speaking to whom. Only then does it translate.
 
